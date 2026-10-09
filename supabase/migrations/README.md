@@ -86,7 +86,7 @@ behind by accident.
 | `20261008090000_a-set-counts-for-fewer-reps.sql` | yes |
 | `20261009090000_a-like-notifies-the-poster.sql` | yes |
 | `20261010090000_more-catalog-exercises.sql` | yes |
-| `20261011090000_the-web-planner-keeps-its-items.sql` | no |
+| `20261011090000_the-web-planner-keeps-its-items.sql` | yes |
 `20260917120000_gyms-and-lift-verification.sql` and
 `20260917120100_workout-music.sql` carry version 2.0: centres, the workout ->
 centre match, per-centre lift leaderboards with video verification, and what
@@ -497,7 +497,7 @@ past the highest id first. With it the catalog has 2101 muscle rows, past
 PostgREST's 1000-row cap; apps before 2.17.6 read only the first 1000, so
 the new exercises show no muscles there until the API's max rows is raised.
 
-`20261011090000_the-web-planner-keeps-its-items.sql` has not been run yet. It adds
+`20261011090000_the-web-planner-keeps-its-items.sql` was run on 2026-10-09. It adds
 `public.web_planner_items`, a shared store for the marketing planner on the
 website's developer panel, which has kept everything in the browser's
 localStorage. One row per post, campaign, release, library entry, week plan or
@@ -508,7 +508,7 @@ invoker trigger that sets `updated_at`. The app does not read it, so it can run 
 any time; run it after `20261001080000_the-admin-guard-runs-as-its-caller.sql`,
 which it trusts. Safe to run twice. `scripts/test-web-planner-items.js` reads the
 file for RLS, anon, the policies and the trigger; the checks to run afterwards are
-at the bottom of it. Mark it `yes` here once it has been run.
+at the bottom of it.
 
 This has not been reconciled with Supabase's own migration tracking
 (`supabase_migrations.schema_migrations`), so `supabase db push` would try to
