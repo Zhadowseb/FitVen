@@ -133,6 +133,8 @@ export default {
     emptyBody: "Termina un entrenamiento y aparecerá aquí para quienes te siguen.",
     findPeople: "Buscar gente a quien seguir",
     startWorkout: "Empezar un entrenamiento",
+    loadFailed: "No se pudo cargar el feed. Comprueba tu conexión.",
+    tryAgain: "Reintentar",
   },
   summary: {
     workoutSummary: "Resumen del entrenamiento",

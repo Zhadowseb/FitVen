@@ -133,6 +133,8 @@ export default {
     emptyBody: "Fullfør en økt, så dukker den opp her for de som følger deg.",
     findPeople: "Finn folk å følge",
     startWorkout: "Start en økt",
+    loadFailed: "Feeden kunne ikke lastes. Sjekk tilkoblingen din.",
+    tryAgain: "Prøv igjen",
   },
   summary: {
     workoutSummary: "Øktsammendrag",

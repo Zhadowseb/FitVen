@@ -123,6 +123,8 @@ export default {
     emptyBody: "Afslut en træning, så vises den her for dem, der følger dig.",
     findPeople: "Find folk at følge",
     startWorkout: "Start en træning",
+    loadFailed: "Feedet kunne ikke hentes. Tjek din forbindelse.",
+    tryAgain: "Prøv igen",
   },
   summary: {
     workoutSummary: "Træningsopsummering",

@@ -120,6 +120,8 @@ export default {
     emptyBody: "Schließe ein Workout ab, dann erscheint es hier für alle, die dir folgen.",
     findPeople: "Personen zum Folgen finden",
     startWorkout: "Workout starten",
+    loadFailed: "Der Feed konnte nicht geladen werden. Prüfe deine Verbindung.",
+    tryAgain: "Erneut versuchen",
   },
   summary: {
     workoutSummary: "Workout-Zusammenfassung",

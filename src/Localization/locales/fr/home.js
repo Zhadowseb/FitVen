@@ -133,6 +133,8 @@ export default {
     emptyBody: "Termine une séance et elle apparaît ici pour les personnes qui te suivent.",
     findPeople: "Trouver des personnes à suivre",
     startWorkout: "Démarrer une séance",
+    loadFailed: "Le fil n'a pas pu être chargé. Vérifie ta connexion.",
+    tryAgain: "Réessayer",
   },
   summary: {
     workoutSummary: "Résumé de séance",

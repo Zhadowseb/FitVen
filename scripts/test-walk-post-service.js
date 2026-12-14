@@ -267,6 +267,21 @@ async function main() {
   assert.strictEqual(post.workoutType, "Walk");
   assert.strictEqual(post.payload.distanceMeters, 3420);
 
+  // Where it lands in the feed, which goes by created_at. A new post gets the
+  // database's own; a deleted one posted again starts now, at the top, rather
+  // than back at its old date; one that is out keeps its place.
+  assert.ok(!("created_at" in sent), "a new post leaves created_at to the database");
+  existingPost = { id: 501, body: "", visibility: "following", deleted_at: "2026-09-01T10:00:00.000Z", created_at: "2026-09-01T10:00:00.000Z" };
+  upserts.length = 0;
+  await posts.createWorkoutSummaryPostForCompletedWorkout(db, { workoutId, source: "manual" });
+  assert.strictEqual(upserts[0].row.created_at, upserts[0].row.updated_at, "a deleted post that is posted again starts now");
+  assert.strictEqual(upserts[0].row.deleted_at, null);
+  existingPost = { ...existingPost, deleted_at: null };
+  upserts.length = 0;
+  await posts.createWorkoutSummaryPostForCompletedWorkout(db, { workoutId, source: "manual" });
+  assert.ok(!("created_at" in upserts[0].row), "a post that is out keeps its place in the feed");
+  existingPost = null;
+
   // Without the route: the choice is kept in what is sent.
   upserts.length = 0;
   await posts.createWorkoutSummaryPostForCompletedWorkout(db, { workoutId, source: "manual", shareRoute: false });

@@ -45,6 +45,7 @@ import {
   normalizeStoredTimestampSeconds,
 } from "../../Utils/timeUtils";
 import { requestOpenQuickWorkoutMenu } from "../../Utils/quickWorkoutMenuEvents";
+import { getWorkoutPostStatus, subscribeWorkoutPost } from "@utils/workoutPostEvents";
 import { workoutDisplayName, workoutTypeLabel } from "@utils/workoutTypeLabel";
 
 import {
@@ -174,6 +175,8 @@ export default function FeedPage() {
   useEffect(() => musicService.subscribeNowPlaying(setOwnNowPlaying), []);
   const [workoutSummaryPosts, setWorkoutSummaryPosts] = useState([]);
   const [hasLoadedWorkoutSummaryFeed, setHasLoadedWorkoutSummaryFeed] =
+    useState(false);
+  const [workoutSummaryFeedFailed, setWorkoutSummaryFeedFailed] =
     useState(false);
   const [hasLoadedHomeSnapshot, setHasLoadedHomeSnapshot] = useState(false);
   const [homeSnapshotError, setHomeSnapshotError] = useState("");
@@ -512,6 +515,7 @@ export default function FeedPage() {
     workoutSummaryFeedPendingResetRef.current = false;
     setWorkoutSummaryPosts([]);
     setWorkoutSummaryLoadingMore(false);
+    setWorkoutSummaryFeedFailed(false);
   }, []);
 
   const loadWorkoutSummaryFeed = useCallback(async ({ reset = false } = {}) => {
@@ -570,12 +574,16 @@ export default function FeedPage() {
 
       workoutSummaryFeedOffsetRef.current = offset + posts.length;
       workoutSummaryFeedHasMoreRef.current = hasMore;
+      setWorkoutSummaryFeedFailed(false);
     } catch (error) {
       console.error("Could not load workout summary feed:", error);
+      // A refresh that fails keeps the posts already on screen and says so.
+      // It used to empty the list, and an empty feed reads "Nothing shared
+      // yet": a dropped connection looked like a post that never went out.
+      // Paging stops until a refresh works, as it did.
       if (reset) {
-        workoutSummaryFeedOffsetRef.current = 0;
         workoutSummaryFeedHasMoreRef.current = false;
-        setWorkoutSummaryPosts([]);
+        setWorkoutSummaryFeedFailed(true);
       }
     } finally {
       workoutSummaryFeedLoadingRef.current = false;
@@ -593,6 +601,24 @@ export default function FeedPage() {
   // refresh above does not need the callback as a dependency of itself.
   const loadWorkoutSummaryFeedRef = useRef(null);
   loadWorkoutSummaryFeedRef.current = loadWorkoutSummaryFeed;
+
+  // A post from the share sheet goes out in the background (Home's bar shows
+  // it) and waits in the sync queue behind the workout's own upload. The feed
+  // loaded only when it was opened, so opened while the post was still on its
+  // way it never showed it. It loads again the moment the post is out.
+  useEffect(() => {
+    let previousState = getWorkoutPostStatus()?.state ?? null;
+
+    return subscribeWorkoutPost((status) => {
+      const state = status?.state ?? null;
+
+      if (state === "posted" && previousState !== "posted") {
+        void loadWorkoutSummaryFeedRef.current?.({ reset: true });
+      }
+
+      previousState = state;
+    });
+  }, []);
 
   // Repairs own posts written before the progression bar existed. Its own
   // effect on purpose, so it is not tied to a particular feed load.
@@ -908,17 +934,38 @@ export default function FeedPage() {
     });
   }, [activeProgramSnapshot, navigation]);
 
-  // The feed's own header: a title and nothing else. Everything that used to
-  // sit above these posts is Home's, and Home is a different tab now.
+  // The feed's own header: a title, and under it a line when a refresh failed,
+  // above whatever posts were already there, with a way to try again.
+  // Everything that used to sit above these posts is Home's, and Home is a
+  // different tab now.
   const renderFeedHeader = useCallback(
     () => (
       <View style={styles.feedHeader}>
         <ThemedText style={styles.feedTitle} setColor={theme.title}>
           {t("home.feed.title")}
         </ThemedText>
+
+        {workoutSummaryFeedFailed ? (
+          <View style={styles.feedFailed}>
+            <ThemedText style={styles.feedFailedText} setColor={theme.danger}>
+              {t("home.feed.loadFailed")}
+            </ThemedText>
+
+            <TouchableOpacity
+              accessibilityRole="button"
+              activeOpacity={0.8}
+              hitSlop={8}
+              onPress={() => loadWorkoutSummaryFeed({ reset: true })}
+            >
+              <ThemedText style={styles.feedFailedAction} setColor={primaryTextColor}>
+                {t("home.feed.tryAgain")}
+              </ThemedText>
+            </TouchableOpacity>
+          </View>
+        ) : null}
       </View>
     ),
-    [t, theme]
+    [loadWorkoutSummaryFeed, primaryTextColor, t, theme, workoutSummaryFeedFailed]
   );
 
   // Your own post goes to the same page, which sends you on to your profile.
@@ -959,7 +1006,9 @@ export default function FeedPage() {
   // Without this the feed just stops after the friends row, with no hint that
   // the area exists or what puts anything in it.
   const renderWorkoutSummaryEmpty = useCallback(() => {
-    if (!hasLoadedWorkoutSummaryFeed) {
+    // Not "Nothing shared yet" when the feed could not be read at all: the
+    // header says what happened.
+    if (!hasLoadedWorkoutSummaryFeed || workoutSummaryFeedFailed) {
       return null;
     }
 
@@ -1015,6 +1064,7 @@ export default function FeedPage() {
     primaryTextColor,
     t,
     theme,
+    workoutSummaryFeedFailed,
   ]);
 
   return (
