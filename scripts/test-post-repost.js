@@ -35,7 +35,8 @@ assert.strictEqual(noteForKeptPost(kept, undefined), null);
 assert.strictEqual(noteForKeptPost(kept, "Heavy day"), null, "the same note: nothing to write");
 assert.strictEqual(noteForKeptPost(kept, "  Heavy day \n"), null, "compared trimmed, as it is stored");
 assert.strictEqual(noteForKeptPost(kept, " New PR! "), "New PR!", "a new note goes on the kept post, trimmed");
-assert.strictEqual(noteForKeptPost(kept, ""), "", "an empty note clears it, as it does on a new post");
+assert.strictEqual(noteForKeptPost(kept, ""), null, "a blank note leaves the kept one alone: nothing was typed");
+assert.strictEqual(noteForKeptPost(kept, "   "), null);
 assert.strictEqual(noteForKeptPost({ id: 2, body: null }, ""), null, "no note on either side: nothing to write");
 assert.strictEqual(noteForKeptPost({ id: 2 }, "First words"), "First words");
 

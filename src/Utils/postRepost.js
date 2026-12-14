@@ -24,9 +24,10 @@ export function createdAtForRepost(existingPost, now) {
  * A post that is out is kept, payload and all, when this phone would send a
  * poorer one (fewer exercises or top sets). The note somebody just typed on the
  * share sheet used to be dropped with it, while Home said "posted". Null when
- * there is nothing to write: no note was given (null), or it is the one the
- * post already has. Otherwise the note, trimmed - the same rule as a new post,
- * so an empty note clears the old one there as well.
+ * there is nothing to write: no note was given, it is blank, or it is the one
+ * the post already has. A blank note leaves the old one alone: the share sheet
+ * always starts empty, so blank means nothing was typed, and the kept post
+ * kept its note before this too. Otherwise the note, trimmed.
  */
 export function noteForKeptPost(existingPost, note) {
   if (note === null || note === undefined) {
@@ -35,5 +36,5 @@ export function noteForKeptPost(existingPost, note) {
 
   const next = String(note).trim();
 
-  return next === String(existingPost?.body ?? "") ? null : next;
+  return next === "" || next === String(existingPost?.body ?? "") ? null : next;
 }
