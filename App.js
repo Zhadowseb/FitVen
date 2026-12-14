@@ -10,7 +10,7 @@ import { SQLiteProvider } from 'expo-sqlite';
 import { initializeDatabase } from './src/Database/db';
 import { Linking, View, useColorScheme } from "react-native"
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { KeyboardProvider, KeyboardToolbar } from "react-native-keyboard-controller";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 import * as ScreenOrientation from "expo-screen-orientation";
 
 
@@ -45,6 +45,10 @@ import ExerciseLibraryPage from "./src/Pages/ExerciseLibraryPage/ExerciseLibrary
 import PersonalRecordsPage from "./src/Pages/PersonalRecordsPage/PersonalRecordsPage";
 import RecordsExercisePage from "./src/Pages/RecordsExercisePage/RecordsExercisePage";
 import StatisticsPage from "./src/Pages/StatisticsPage/StatisticsPage";
+import StepsPage from "./src/Pages/StepsPage/StepsPage";
+import AskPage from "./src/Pages/AskPage/AskPage";
+import KnowledgePage from "./src/Pages/KnowledgePage/KnowledgePage";
+import KnowledgeArticlePage from "./src/Pages/KnowledgeArticlePage/KnowledgeArticlePage";
 import StatisticsDetailPage from "./src/Pages/StatisticsDetailPage/StatisticsDetailPage";
 import WorkoutLibraryPage from "./src/Pages/WorkoutLibraryPage/WorkoutLibraryPage";
 import WorkoutCalendarPage from "./src/Pages/WorkoutCalendarPage/WorkoutCalendarPage";
@@ -65,23 +69,24 @@ import MusicSettingsPage from "./src/Pages/MusicSettingsPage/MusicSettingsPage";
 import DevDashboardPage from "./src/Pages/DevDashboardPage/DevDashboardPage";
 
 import { Colors } from './src/Resources/GlobalStyling/colors';
-import {
-  ThemedBottomNavigation,
-  ThemedText,
-  ThemedView,
-} from './src/Resources/ThemedComponents';
+import RestoringSession from './src/Resources/Components/RestoringSession/RestoringSession';
+import { ThemedBottomNavigation } from './src/Resources/ThemedComponents';
 import {
   getDatabaseNameForUserId,
   migrateLegacySharedDatabaseToUserDatabase,
   setActiveDatabaseName,
 } from "./src/Database/localDatabase";
-import { locationService, notificationService } from "./src/Services";
+import { cheerService, locationService, notificationService } from "./src/Services";
+// Defines the task a walk's location updates are delivered to; it has to run
+// when the app loads, not when a walk starts.
+import "./src/Services/walkLocationTask";
 import { AuthProvider, useAuth } from './src/Contexts/AuthContext';
 import { ThemeModeProvider, useThemeMode } from './src/Contexts/ThemeContext';
-import { LocalizationProvider, useTranslation } from './src/Localization';
+import { LocalizationProvider, t, useTranslation } from './src/Localization';
 import { ExerciseViewSettingsProvider } from './src/Contexts/ExerciseViewSettingsContext';
 import PrivacyConsentGate from "./src/Resources/Components/PrivacyConsentGate/PrivacyConsentGate";
-import ToastHost from "./src/Resources/Components/Toast/Toast";
+import ToastHost, { showToast } from "./src/Resources/Components/Toast/Toast";
+import SetEditorKeyboardToolbar from "./src/Resources/Components/SetEditorBar/SetEditorBar";
 import ExerciseLibrarySync from "./src/Sync/ExerciseLibrarySync";
 import PushNotificationRegistrationSync from "./src/Sync/PushNotificationRegistrationSync";
 import SetSync from "./src/Sync/SetSync";
@@ -90,15 +95,20 @@ import WorkoutTypeInstanceSync from "./src/Sync/WorkoutTypeInstanceSync";
 import WorkoutMusicSync from "./src/Sync/WorkoutMusicSync";
 import GymMatchSync from "./src/Sync/GymMatchSync";
 import AppOpenSync from "./src/Sync/AppOpenSync";
+import DailyStepsSync from "./src/Sync/DailyStepsSync";
+import WatchWalkPrompt from "./src/Resources/Components/WatchWalkPrompt/WatchWalkPrompt";
+import { isCheerAction } from "./src/Utils/cheers";
 import { parseLiveWorkoutFinishUrl } from "./src/Utils/liveWorkout";
 import { pushNotificationTarget } from "./src/Utils/notificationHistory";
 import LiveWorkoutSync from "./src/Sync/LiveWorkoutSync";
 
-// Older builds tracked runs with a background location task, and Android
-// restores a registered task on launch. Stop any such leftover once, so
-// nothing can start the location foreground service this app no longer
-// declares a permission for.
+// Older builds tracked runs with a background location task, and a task that
+// is registered is restored natively on launch. Stop any such leftover once,
+// so nothing starts a location foreground service that nobody asked for. The
+// same goes for a walk's task: a walk that was open when the app was closed
+// comes back paused, so nothing is left to track it.
 void locationService.stopLegacyRunLocationTask();
+void locationService.stopWalkLocationTask();
 
 const Stack = createNativeStackNavigator();
 const navigationRef = createNavigationContainerRef();
@@ -192,6 +202,20 @@ function RootNavigator() {
 
   const openNotificationHistoryFromResponse = useCallback((response) => {
     if (!response) {
+      return;
+    }
+
+    // A reply button on a workout-started push ("💪 Good workout!") sends a
+    // cheer and nothing else: it must not open the notification history or
+    // count as reading it. cheerService says whether it sent, ignored it or
+    // failed.
+    if (isCheerAction(response?.actionIdentifier)) {
+      void cheerService.handleCheerResponse(response).then((result) => {
+        if (result === cheerService.CHEER_RESULT.SENT) {
+          showToast(t("cheers.sent"));
+        }
+      });
+      notificationService.clearLastNotificationResponse();
       return;
     }
 
@@ -351,13 +375,7 @@ function RootNavigator() {
   }, [currentRouteName]);
 
   if (isAuthLoading) {
-    return (
-      <ThemedView style={{ alignItems: "center", justifyContent: "center" }}>
-        <ThemedText setColor={theme.quietText ?? theme.iconColor}>
-          Restoring session...
-        </ThemedText>
-      </ThemedView>
-    );
+    return <RestoringSession />;
   }
   
   return (
@@ -411,6 +429,10 @@ function RootNavigator() {
                 <Stack.Screen name="PersonalRecordsPage" component={PersonalRecordsPage} options={{ headerShown: false }} />
                 <Stack.Screen name="RecordsExercisePage" component={RecordsExercisePage} options={{ headerShown: false }} />
                 <Stack.Screen name="StatisticsPage" component={StatisticsPage} options={{ headerShown: false }} />
+                <Stack.Screen name="StepsPage" component={StepsPage} options={{ headerShown: false }} />
+                <Stack.Screen name="AskPage" component={AskPage} options={{ headerShown: false }} />
+                <Stack.Screen name="KnowledgePage" component={KnowledgePage} options={{ headerShown: false }} />
+                <Stack.Screen name="KnowledgeArticlePage" component={KnowledgeArticlePage} options={{ headerShown: false }} />
                 <Stack.Screen name="StatisticsDetailPage" component={StatisticsDetailPage} options={{ headerShown: false }} />
                 <Stack.Screen name="WorkoutLibraryPage" component={WorkoutLibraryPage} options={{ headerShown: false }} />
                 <Stack.Screen name="WorkoutPostsPage" component={WorkoutPostsPage} options={{ headerShown: false }} />
@@ -459,7 +481,11 @@ function RootNavigator() {
           </NavigationContainer>
         </View>
 
-        {isAuthenticated && currentRouteName !== RUN_HEART_RATE_CHART_ROUTE ? (
+        {/* The chat has its own input bar at the bottom, as in its design, and the
+            keyboard goes over where the tabs would be. */}
+        {isAuthenticated &&
+        currentRouteName !== RUN_HEART_RATE_CHART_ROUTE &&
+        currentRouteName !== "AskPage" ? (
           <ThemedBottomNavigation
             currentRouteName={currentRouteName}
             navigationRef={navigationRef}
@@ -471,17 +497,16 @@ function RootNavigator() {
         {isAuthenticated ? <ToastHost /> : null}
       </View>
 
-      {/* Gives every field - numeric ones included - a Done button. */}
-      <KeyboardToolbar />
+      {/* Gives every field - numeric ones included - a Done button, and the
+          weight bar of a set being edited in its middle. */}
+      <SetEditorKeyboardToolbar />
     </KeyboardProvider>
   );
 }
 
 function UserScopedDatabaseApp() {
-  const colorScheme = useColorScheme();
-  const theme = Colors[colorScheme] ?? Colors.light;
   const { accentTheme, isThemeLoading } = useThemeMode();
-  const { language, isLanguageLoading, t } = useTranslation();
+  const { language, isLanguageLoading } = useTranslation();
   const { user, isAuthLoading } = useAuth();
   const userId = user?.id ?? null;
   const databaseName = getDatabaseNameForUserId(userId);
@@ -506,13 +531,7 @@ function UserScopedDatabaseApp() {
   // waiting for auth. The language is the same story: without the wait the
   // first screen is painted in English and repainted in Danish a tick later.
   if (isAuthLoading || isThemeLoading || isLanguageLoading) {
-    return (
-      <ThemedView style={{ alignItems: "center", justifyContent: "center" }}>
-        <ThemedText setColor={theme.quietText ?? theme.iconColor}>
-          {t("common.restoringSession")}
-        </ThemedText>
-      </ThemedView>
-    );
+    return <RestoringSession />;
   }
 
   return (
@@ -528,11 +547,14 @@ function UserScopedDatabaseApp() {
       <WorkoutMusicSync />
       <GymMatchSync />
       <AppOpenSync />
+      <DailyStepsSync />
       <LiveWorkoutSync />
       <PrivacyConsentGate>
         {/* Keyed on the language too: a screen's header options and anything
             else the navigator captured at mount are rebuilt in the new one. */}
         <RootNavigator key={`accent-${accentTheme}-${language}`} />
+        {/* A walk found on the phone: add it to FitVen? After the policy is accepted. */}
+        <WatchWalkPrompt />
       </PrivacyConsentGate>
     </SQLiteProvider>
   );

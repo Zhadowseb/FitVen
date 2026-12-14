@@ -2,7 +2,7 @@
   "expo": {
     "name": "FitVen",
     "slug": "programapp",
-    "version": "2.17.5",
+    "version": "2.17.6",
     "scheme": "fitven",
     "orientation": "default",
     "icon": "./assets/icon_v1.0.png",
@@ -18,7 +18,7 @@
       "supportsTablet": false,
       "requireFullScreen": true,
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "FitVen uses your location to match a workout to the fitness centre you are in.",
+        "NSLocationWhenInUseUsageDescription": "FitVen uses your location to match a workout to the fitness centre you are in, and to draw the route and measure the distance of a walk while it is running, also with the screen off.",
         "ITSAppUsesNonExemptEncryption": false,
         "NSSupportsLiveActivities": true
       },
@@ -46,11 +46,14 @@
       "package": "com.anonymous.programapp",
       "permissions": [
         "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.ACCESS_COARSE_LOCATION"
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACTIVITY_RECOGNITION",
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_EXERCISE",
+        "android.permission.health.READ_DISTANCE"
       ],
       "blockedPermissions": [
-        "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_LOCATION"
+        "android.permission.ACCESS_BACKGROUND_LOCATION"
       ]
     },
     "web": {
@@ -58,7 +61,6 @@
     },
     "plugins": [
       "./plugins/withDevAppVariant",
-      "./plugins/withoutLocationForegroundService",
       "expo-sqlite",
       [
         "react-native-ble-plx",
@@ -78,10 +80,27 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "FitVen uses your location to match a workout to the fitness centre you are in.",
-          "isIosBackgroundLocationEnabled": false,
+          "locationWhenInUsePermission": "FitVen uses your location to match a workout to the fitness centre you are in, and to draw the route and measure the distance of a walk while it is running, also with the screen off.",
+          "locationAlwaysAndWhenInUsePermission": "FitVen reads your location while a walk is running, also with the screen off, to draw its route and measure its distance. It stops when you pause or finish the walk.",
+          "locationAlwaysPermission": "FitVen reads your location while a walk is running, also with the screen off, to draw its route and measure its distance. It stops when you pause or finish the walk.",
+          "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": false,
-          "isAndroidForegroundServiceEnabled": false
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "FitVen uses your motion and fitness data to count the steps of a walk and show your cadence, and - if you allow it - to show your daily steps when you do not use Apple Health."
+        }
+      ],
+      "react-native-health-connect",
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "FitVen reads your daily steps from the Health app, to show how active your days are next to your workouts. It never writes to Health.",
+          "NSHealthUpdateUsageDescription": false,
+          "background": false
         }
       ],
       [
@@ -100,7 +119,8 @@
         "expo-build-properties",
         {
           "android": {
-            "enableMinifyInReleaseBuilds": true
+            "enableMinifyInReleaseBuilds": true,
+            "minSdkVersion": 26
           }
         }
       ]

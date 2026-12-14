@@ -64,6 +64,9 @@ const ALLOWED_IN_FILE = {
   "src/Pages/MusicSettingsPage/MusicSettingsPage.js": [
     "Spotify needs a client id in the app config and this redirect URI registered in the Spotify dashboard:",
   ],
+  // A code, not a sentence: the post bar on Home says it in the person's
+  // language (home.backgroundPost.tookTooLong).
+  "src/Services/syncScheduler.js": ["sync-timeout"],
 };
 
 // Files whose text is not for translation here.
@@ -77,6 +80,10 @@ const SKIPPED_FILES = [
   // The privacy policy and the terms are legal texts; they stay in English
   // until a Danish version has been read by a person.
   /\/Resources\/Legal\//,
+  // The Knowledge articles are content, not interface: each is written in
+  // English and Danish side by side and chosen by language (Utils/knowledge.js,
+  // localizeArticle), not looked up through t().
+  /\/Resources\/Knowledge\//,
   /\/PrivacyPolicyPage\//,
   /\/TermsOfUsePage\//,
   /\/PrivacyPolicyBody\//,

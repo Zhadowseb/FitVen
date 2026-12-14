@@ -86,7 +86,12 @@ behind by accident.
 | `20261008090000_a-set-counts-for-fewer-reps.sql` | yes |
 | `20261009090000_a-like-notifies-the-poster.sql` | yes |
 | `20261010090000_more-catalog-exercises.sql` | yes |
-| `20261011090000_the-web-planner-keeps-its-items.sql` | yes |
+| `20261011090000_daily-steps.sql` | yes |
+| `20261011100000_the-web-planner-keeps-its-items.sql` | yes |
+| `20261012090000_cheers-from-a-notification.sql` | yes |
+| `20261014090000_a-step-per-exercise.sql` | no |
+| `20261016090000_popular-exercises.sql` | no |
+| `20261026090000_ask-fitven.sql` | no |
 `20260917120000_gyms-and-lift-verification.sql` and
 `20260917120100_workout-music.sql` carry version 2.0: centres, the workout ->
 centre match, per-centre lift leaderboards with video verification, and what
@@ -497,7 +502,10 @@ past the highest id first. With it the catalog has 2101 muscle rows, past
 PostgREST's 1000-row cap; apps before 2.17.6 read only the first 1000, so
 the new exercises show no muscles there until the API's max rows is raised.
 
-`20261011090000_the-web-planner-keeps-its-items.sql` was run on 2026-10-09. It adds
+`20261011100000_the-web-planner-keeps-its-items.sql` was run on 2026-10-09, under
+the name `20261011090000_the-web-planner-keeps-its-items.sql`; it was renamed on
+2026-12-14 because `20261011090000_daily-steps.sql` has the same timestamp. Same
+file, so it does not need to run again. It adds
 `public.web_planner_items`, a shared store for the marketing planner on the
 website's developer panel, which has kept everything in the browser's
 localStorage. One row per post, campaign, release, library entry, week plan or
@@ -542,3 +550,14 @@ to point a tool at.
 
 `docs/export-user-programs.sql` is a read-only query for pulling one user's
 program data out by hand. It changes nothing, so it stays in `docs/`.
+
+`20261011090000_daily-steps.sql` was run on 2026-10-12. It creates `public.daily_steps`, one row for each person and day
+(steps and the source they came from: health, motion, sensor), owner-only under row level security, and a write needs the
+privacy policy to have been accepted. Before it had run, a phone on the version that has the daily steps kept its days on
+the phone and tried again at the next start - nothing broke, and nothing was lost. It is idempotent and gives up
+after five seconds if the table is busy, so run it again then. Deleting an account removes the rows
+(the delete-account function deletes every row with the user's id, and `on delete cascade` covers the rest).
+
+`20261012090000_cheers-from-a-notification.sql` was run on 2026-10-16. It creates `public.workout_cheer` and the triggers that
+prepare a cheer and notify the person it is for. The `send-cheer-notification` function, its webhook on `workout_cheer` and a new
+deploy of the workout-started function still have to be done for a cheer to reach a phone.

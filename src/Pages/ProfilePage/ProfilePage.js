@@ -42,6 +42,7 @@ import {
   ThemedView,
 } from "@resources/ThemedComponents";
 import AccentThemePicker from "./Components/AccentThemePicker";
+import AskFitvenSwitch from "./Components/AskFitvenSwitch";
 import InsetDivider from "./Components/InsetDivider";
 import ProfileAvatarButton from "./Components/ProfileAvatarButton";
 import SectionEyebrow from "./Components/SectionEyebrow";
@@ -112,6 +113,11 @@ export default function ProfilePage() {
     { value: "system", label: t("profile.language.system") },
     { value: "da", label: t("profile.language.da") },
     { value: "en", label: t("profile.language.en") },
+    { value: "sv", label: t("profile.language.sv") },
+    { value: "nb", label: t("profile.language.nb") },
+    { value: "de", label: t("profile.language.de") },
+    { value: "fr", label: t("profile.language.fr") },
+    { value: "es", label: t("profile.language.es") },
   ];
   const appearanceOptions = [
     { value: "dark", label: t("profile.appearance.dark") },
@@ -861,6 +867,12 @@ export default function ProfilePage() {
               </ThemedText>
               <ChevronRight width={16} height={16} color={theme.chevron} />
             </TouchableOpacity>
+
+            <InsetDivider />
+
+            {/* Ask FitVen's AI reading your training data: the yes the first
+                question asks for, and where it is taken back. */}
+            <AskFitvenSwitch />
 
             <InsetDivider />
 

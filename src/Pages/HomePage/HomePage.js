@@ -16,15 +16,18 @@ import { useTranslation } from "@localization";
 import styles from "./HomePageStyle";
 import GreetingHeader from "./Components/GreetingHeader/GreetingHeader";
 import HomeSkeleton from "./Components/HomeSkeleton/HomeSkeleton";
+import AskBar from "./Components/AskBar/AskBar";
 import BackgroundPostBar from "./Components/BackgroundPostBar/BackgroundPostBar";
 import DaysSinceCard from "./Components/DaysSinceCard/DaysSinceCard";
 import QuickStartCard from "./Components/QuickStartCard/QuickStartCard";
 import SplitCards from "./Components/SplitCards/SplitCards";
+import StepsCard from "./Components/StepsCard/StepsCard";
 import ExploreCarousel from "./Components/ExploreCarousel/ExploreCarousel";
 import FriendsActivity from "@resources/Components/FriendsActivity/FriendsActivity";
 import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
 import { ThemedText, ThemedView } from "@resources/ThemedComponents";
 import {
+  askService,
   gymService,
   musicService,
   notificationService,
@@ -35,6 +38,7 @@ import {
   workoutService,
 } from "@services";
 import { getTodaysDate } from "@utils/dateUtils";
+import { requestOpenQuickWorkoutMenu } from "@utils/quickWorkoutMenuEvents";
 import { STARTED_FROM } from "@utils/startedFrom";
 import { subscribeWorkoutSetChanges } from "@utils/workoutSetEvents";
 import { useAuth } from "../../Contexts/AuthContext";
@@ -53,10 +57,6 @@ import { useAuth } from "../../Contexts/AuthContext";
  * the app this morning gets her first workout to press, the week her split
  * waits for, and Explore - not a row of zeroes.
  */
-
-// An empty workout has to be some type, and Resistance is the only strength
-// type the app offers today.
-const EMPTY_WORKOUT_TYPE = "Resistance";
 
 export default function HomePage() {
   const { t } = useTranslation();
@@ -95,6 +95,9 @@ export default function HomePage() {
   const [isStarting, setIsStarting] = useState(false);
   const [homeError, setHomeError] = useState("");
   const [openToday, setOpenToday] = useState(null);
+  // Ask FitVen's bar is there until it is turned off under Profile. Read from
+  // the phone, so it does not wait for the network.
+  const [askEnabled, setAskEnabled] = useState(true);
   // The running workout's sets, for the Quick start panel while it runs, and
   // the set the workout screen reported last - so "finished last" is the one
   // just ticked off, and a record can be celebrated for it.
@@ -311,6 +314,25 @@ export default function HomePage() {
     }, [loadCirclePreview, loadHome, refreshUnreadNotificationCount])
   );
 
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+
+      askService
+        .isAskEntryEnabled({ userId: user?.id ?? null })
+        .then((enabled) => {
+          if (active) {
+            setAskEnabled(enabled);
+          }
+        })
+        .catch(() => {});
+
+      return () => {
+        active = false;
+      };
+    }, [user?.id])
+  );
+
   const handleRefresh = useCallback(async () => {
     setIsRefreshing(true);
     setExploreRefreshKey((key) => key + 1);
@@ -391,16 +413,12 @@ export default function HomePage() {
     [db, startWorkout, user?.id]
   );
 
+  // An empty workout is whichever type is chosen, and there are two now, so
+  // this opens the same start sheet as the centre button (which makes the
+  // workout, as an empty one) instead of making a Resistance workout itself.
   const openEmptyWorkout = useCallback(() => {
-    startWorkout(() =>
-      programService.createQuickWorkout(db, {
-        date: getTodaysDate(),
-        workoutType: EMPTY_WORKOUT_TYPE,
-        label: null,
-        startedFrom: STARTED_FROM.EMPTY,
-      })
-    );
-  }, [db, startWorkout]);
+    requestOpenQuickWorkoutMenu();
+  }, []);
 
   // Nothing is created here - the workout is already there, so this only
   // navigates. startWorkout is for the two buttons that make one.
@@ -509,6 +527,9 @@ export default function HomePage() {
               />
             </View>
 
+            {/* Today's steps: the phone's count, with training added in orange. */}
+            <StepsCard refreshKey={exploreRefreshKey} />
+
             <SplitCards
               groups={splitGroups}
               // Planned today: Quick start shows that one, so the split marks
@@ -518,6 +539,9 @@ export default function HomePage() {
               onOpenGroup={openWorkoutFromSplit}
               onOpenAll={() => navigation.navigate("WorkoutLibraryPage")}
             />
+
+            {/* One quiet way into Ask FitVen, between the split and the friends. */}
+            {askEnabled ? <AskBar /> : null}
           </>
         ) : (
           <HomeSkeleton />
