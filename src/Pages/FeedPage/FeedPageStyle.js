@@ -11,6 +11,22 @@ export default StyleSheet.create({
     fontWeight: "800",
     letterSpacing: -0.4,
   },
+  feedFailed: {
+    marginTop: 6,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  feedFailedText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "600",
+  },
+  feedFailedAction: {
+    fontSize: 13,
+    fontWeight: "800",
+  },
   container: {
     flex: 1,
   },

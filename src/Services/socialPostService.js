@@ -9,6 +9,7 @@ import { normalizeElapsedDurationSeconds } from "../Utils/timeUtils";
 import { ensureOwnProfile } from "./socialService";
 import { formatOptionalNumber } from "../Utils/numberUtils";
 import { TOTAL, convertWeight, totalLoadSql, weightModeOf } from "@utils/weightMode";
+import { createdAtForRepost, noteForKeptPost } from "@utils/postRepost";
 import { attachAvatarUrls } from "./avatarUrls";
 import * as walkPostService from "./walkPostService";
 
@@ -1267,7 +1268,26 @@ export async function createWorkoutSummaryPostForCompletedWorkout(
       visibility: selectedPostVisibility,
     })
   ) {
-    return withAuthorAvatar(mapSocialPostRow(existingPost));
+    // The post that is out is kept, but the note just typed goes on it.
+    const keptBody = noteForKeptPost(existingPost, note);
+
+    if (keptBody === null) {
+      return withAuthorAvatar(mapSocialPostRow(existingPost));
+    }
+
+    const { data: kept, error: keptError } = await supabase
+      .from(SOCIAL_POST_TABLE)
+      .update({ body: keptBody, updated_at: new Date().toISOString() })
+      .eq("id", existingPost.id)
+      .eq("author_id", user.id)
+      .select(SOCIAL_POST_SELECT_FIELDS)
+      .single();
+
+    if (keptError) {
+      throw normalizeSocialPostError(keptError);
+    }
+
+    return withAuthorAvatar(mapSocialPostRow(kept));
   }
 
   const now = new Date().toISOString();
@@ -1275,6 +1295,9 @@ export async function createWorkoutSummaryPostForCompletedWorkout(
   const existingBody =
     existingPost && !existingPost.deleted_at ? existingPost.body ?? "" : "";
   const body = note === null ? existingBody : normalizePostNote(note);
+  // A deleted post that is posted again goes to the top of the feed, not back
+  // to its old date (Utils/postRepost.js).
+  const createdAt = createdAtForRepost(existingPost, now);
   const { data, error } = await supabase
     .from(SOCIAL_POST_TABLE)
     .upsert(
@@ -1290,6 +1313,7 @@ export async function createWorkoutSummaryPostForCompletedWorkout(
         completed_at: now,
         updated_at: now,
         deleted_at: null,
+        ...(createdAt ? { created_at: createdAt } : {}),
       },
       {
         onConflict: "author_id,post_type,source_workout_type_instance_id",
