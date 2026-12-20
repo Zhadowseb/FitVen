@@ -325,4 +325,14 @@ export default {
     reorderInvalidId: "Exercise reorder payload contains an invalid exercise id.",
     reorderMismatch: "Exercise reorder payload does not match this workout.",
   },
+  // "Still training?" six hours into a workout (workoutCheckInService).
+  checkIn: {
+    channelName: "Still training?",
+    title: "Still training?",
+    notificationBody: "Your workout has been running for 6 hours. Tap to answer.",
+    message: "Your workout has been running for 6 hours. If you don't answer within half an hour, we'll end it at {time}, when you last had the app open.",
+    stillTraining: "Yes, still training",
+    end: "No, end it",
+    ended: "Your workout was ended. Its time is set to {time}, when you last had the app open.",
+  },
 };

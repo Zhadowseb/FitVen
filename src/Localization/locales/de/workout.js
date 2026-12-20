@@ -311,4 +311,14 @@ export default {
     reorderInvalidId: "Die Daten zur Übungsreihenfolge enthalten eine ungültige Übungs-ID.",
     reorderMismatch: "Die Daten zur Übungsreihenfolge passen nicht zu diesem Workout.",
   },
+  // "Trainierst du noch?" sechs Stunden nach Trainingsbeginn (workoutCheckInService).
+  checkIn: {
+    channelName: "Trainierst du noch?",
+    title: "Trainierst du noch?",
+    notificationBody: "Dein Training läuft seit 6 Stunden. Tippe, um zu antworten.",
+    message: "Dein Training läuft seit 6 Stunden. Wenn du nicht innerhalb einer halben Stunde antwortest, beenden wir es mit der Zeit {time} – als du die App zuletzt geöffnet hattest.",
+    stillTraining: "Ja, ich trainiere noch",
+    end: "Nein, beenden",
+    ended: "Dein Training wurde beendet. Die Zeit ist auf {time} gesetzt – als du die App zuletzt geöffnet hattest.",
+  },
 };

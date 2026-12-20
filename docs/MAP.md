@@ -61,6 +61,7 @@ aliasing rule in the root guide).
 | Notifications | `src/Services/notificationService.js`, `src/Services/liveWorkoutService.js` | - | `src/Pages/NotificationSettingsPage/`, `src/Pages/NotificationHistoryPage/` |
 | Music | `src/Services/musicService.js` | - | `src/Pages/MusicSettingsPage/` |
 | Lock-screen workout card | `src/Services/liveWorkoutService.js` | - | `src/Utils/liveWorkout.js`, `modules/live-workout/`, `targets/` |
+| "Are you still training?" after six hours, and the end of a workout left running | `src/Services/workoutCheckInService.js` (the record on this phone, the reminder, the end for each kind) | - | `src/Utils/workoutCheckIn.js` (the rules), `src/Resources/Components/WorkoutCheckIn/` (the dialog, mounted in `App.js`) |
 | Dev dashboard, admin | `src/Services/adminService.js` | - | `src/Pages/DevDashboardPage/` |
 | Static pages | none | - | `src/Pages/PrivacyPolicyPage/`, `src/Pages/TermsOfUsePage/`, `src/Pages/OneRepMaxCalculatorPage/`, `src/Pages/ExerciseMapPage/` |
 

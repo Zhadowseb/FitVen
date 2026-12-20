@@ -89,6 +89,7 @@ import { LocalizationProvider, t, useTranslation } from './src/Localization';
 import { ExerciseViewSettingsProvider } from './src/Contexts/ExerciseViewSettingsContext';
 import PrivacyConsentGate from "./src/Resources/Components/PrivacyConsentGate/PrivacyConsentGate";
 import ToastHost, { showToast } from "./src/Resources/Components/Toast/Toast";
+import WorkoutCheckIn from "./src/Resources/Components/WorkoutCheckIn/WorkoutCheckIn";
 import SetEditorKeyboardToolbar from "./src/Resources/Components/SetEditorBar/SetEditorBar";
 import ExerciseLibrarySync from "./src/Sync/ExerciseLibrarySync";
 import PushNotificationRegistrationSync from "./src/Sync/PushNotificationRegistrationSync";
@@ -223,10 +224,13 @@ function RootNavigator() {
     }
 
     // The rest-is-over reminder only brings the app back to where it was:
-    // the workout, not the notification history.
+    // the workout, not the notification history. So does "Are you still
+    // training?" - the question is asked over whatever screen that is.
+    const responseKind = response?.notification?.request?.content?.data?.kind;
+
     if (
-      response?.notification?.request?.content?.data?.kind ===
-      notificationService.REST_FINISHED_NOTIFICATION_KIND
+      responseKind === notificationService.REST_FINISHED_NOTIFICATION_KIND ||
+      responseKind === notificationService.WORKOUT_CHECK_IN_NOTIFICATION_KIND
     ) {
       return;
     }
@@ -501,6 +505,10 @@ function RootNavigator() {
         {/* Over every screen, the navigation included: "Added to your
             exercises" on the screen you went back to. */}
         {isAuthenticated ? <ToastHost /> : null}
+
+        {/* "Are you still training?" six hours into a workout, over every
+            screen - and the workout ended when nobody says yes. */}
+        {isAuthenticated ? <WorkoutCheckIn /> : null}
       </View>
 
       {/* Gives every field - numeric ones included - a Done button, and the

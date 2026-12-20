@@ -325,4 +325,14 @@ export default {
     reorderInvalidId: "Los datos de reordenación de ejercicios contienen un id de ejercicio no válido.",
     reorderMismatch: "Los datos de reordenación de ejercicios no coinciden con este entrenamiento.",
   },
+  // "¿Sigues entrenando?" a las seis horas de un entrenamiento (workoutCheckInService).
+  checkIn: {
+    channelName: "¿Sigues entrenando?",
+    title: "¿Sigues entrenando?",
+    notificationBody: "Tu entrenamiento lleva 6 horas en marcha. Toca para responder.",
+    message: "Tu entrenamiento lleva 6 horas en marcha. Si no respondes en media hora, lo terminaremos con el tiempo {time}, de la última vez que tuviste la app abierta.",
+    stillTraining: "Sí, sigo entrenando",
+    end: "No, terminar",
+    ended: "Tu entrenamiento ha terminado. El tiempo se ha fijado en {time}, de la última vez que tuviste la app abierta.",
+  },
 };
