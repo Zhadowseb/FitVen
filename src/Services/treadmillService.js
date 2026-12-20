@@ -446,6 +446,11 @@ export async function completeCurrentStep(db, workoutId, { timeline: knownTimeli
   });
   await planChanged(db, workoutId);
 
+  // The screen read the steps again when the session moved on above, before
+  // this one was written as done. Told once more, it reads it done: the
+  // interval just run is green during the rest that follows it.
+  emit();
+
   if (next.status === "done") {
     await finishWorkout(db, workoutId);
     return true;
