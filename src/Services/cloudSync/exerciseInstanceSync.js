@@ -9,6 +9,7 @@ import {
 import { withTransaction } from "@services/shared";
 import { startBackgroundSync } from "@services/syncScheduler";
 import { notifyWorkoutDataChanged } from "@utils/workoutDataEvents";
+import { chunkIds } from "@utils/strengthBackfill";
 import {
   createWeightModeCloudColumn,
   normalizeInstanceWeightMode,
@@ -255,22 +256,51 @@ export async function uploadDirtyExerciseInstances(
   return uploadedCount;
 }
 
-async function reconcileExerciseInstancesFromCloud(db, userId) {
-  const cloudExercises = await weightModeColumn.withFallback(async () => {
-    const { data, error } = await supabase
-      .from(EXERCISE_INSTANCE_CLOUD_TABLE)
-      .select(weightModeColumn.selectColumns(EXERCISE_INSTANCE_CLOUD_SYNC_SELECT))
-      .eq("user_id", userId)
-      .order("cloud_workout_type_instance_id", { ascending: true })
-      .order("exercise_order", { ascending: true })
-      .order("id", { ascending: true });
+// Every exercise of the user, or with `cloudWorkoutIds` only the exercises of
+// those workouts, fifty workouts a request.
+async function fetchCloudExerciseInstances(userId, cloudWorkoutIds) {
+  return weightModeColumn.withFallback(async () => {
+    const chunks = cloudWorkoutIds ? chunkIds(cloudWorkoutIds) : [null];
+    const rows = [];
 
-    if (error) {
-      throw error;
+    for (const chunk of chunks) {
+      let query = supabase
+        .from(EXERCISE_INSTANCE_CLOUD_TABLE)
+        .select(weightModeColumn.selectColumns(EXERCISE_INSTANCE_CLOUD_SYNC_SELECT))
+        .eq("user_id", userId);
+
+      if (chunk) {
+        query = query.in("cloud_workout_type_instance_id", chunk);
+      }
+
+      const { data, error } = await query
+        .order("cloud_workout_type_instance_id", { ascending: true })
+        .order("exercise_order", { ascending: true })
+        .order("id", { ascending: true });
+
+      if (error) {
+        throw error;
+      }
+
+      rows.push(...(data ?? []));
     }
 
-    return data;
+    return rows;
   });
+}
+
+// Only the cloud rows it fetched are looked at: a local row the cloud did not
+// send is left alone, so a pass over some workouts is safe.
+// Exported for pullMissingStrengthDataFromCloud in setSync.js.
+export async function reconcileExerciseInstancesFromCloud(
+  db,
+  userId,
+  { cloudWorkoutIds = null } = {}
+) {
+  const cloudExercises = await fetchCloudExerciseInstances(
+    userId,
+    cloudWorkoutIds
+  );
 
   await claimCloudWatchers({
     userId,
