@@ -123,4 +123,3 @@ function ringDistance(index, front, count) {
 
   return Math.min(distance, count - distance);
 }
-
