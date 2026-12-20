@@ -1,0 +1,5 @@
+### Fixed
+- **A strength workout that comes down from the cloud now brings its exercises and sets, on a phone that only looks.** The workout rows were pulled on every launch, but nothing mounted pulled what is under them: `SetSync` only pushes, and exercises and sets came only when the workout was opened, or as a side effect of a write on that phone. A second phone, or a new install, held finished workouts with nothing in them, and Home, statistics and records read them as empty. After each workout pull, `WorkoutTypeInstanceSync` now asks the cloud for the exercises of the strength workouts that have none on the phone, and then for the sets of the exercises that have none: fifty at a time, through the same reconciles the full sync runs, and with nothing uploaded. A workout that is empty in the cloud as well is asked about once per app session, and again only when its row changes.
+
+### Known
+- An exercise added on another phone to a workout this phone already holds exercises for still comes only when the workout is opened, as before.
