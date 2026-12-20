@@ -20,7 +20,10 @@ const COMING_SOON_TYPES = new Set(["run", "runs", "running"]);
 // Treadmill (WorkoutTypes/Treadmill/) is being built. A development build
 // offers it, so it can be tried on a phone; a release build leaves it out
 // like Run until it is finished and this entry is removed.
-const PREVIEW_TYPES = new Set(["treadmill"]);
+// Internal test build (integration/internal-test-3, never merged): the
+// treadmill is offered in this release build too, so it can be tried on a
+// phone from Play's internal test track.
+const PREVIEW_TYPES = new Set([]);
 
 const isDevelopmentBuild = () => typeof __DEV__ !== "undefined" && __DEV__ === true;
 
