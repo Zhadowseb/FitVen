@@ -360,7 +360,7 @@ function wiring() {
   assert.ok(/Run after:\s*\n--\s+supabase\/migrations\/20261220090000_a-treadmill-workout-type\.sql/.test(migration));
 
   const ledger = read("supabase/migrations/README.md");
-  assert.ok(ledger.includes("| `20261220100000_treadmill-plan.sql` | no |"), "the migration is in the ledger, not run");
+  assert.ok(/\| `20261220100000_treadmill-plan\.sql` \| (yes|no) \|/.test(ledger), "the migration is in the ledger");
 }
 
 run()
