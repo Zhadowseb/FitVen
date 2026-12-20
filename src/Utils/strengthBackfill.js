@@ -93,8 +93,13 @@ export function findWorkoutsMissingExercises({
 }
 
 /**
- * The exercises with a cloud row, sets planned, and not one set row on this
- * phone. `exerciseIdsWithSets` holds the local exercise ids that have any.
+ * The exercises with a cloud row and not one set row on this phone.
+ * `exerciseIdsWithSets` holds the local exercise ids that have any.
+ *
+ * Their planned count is not asked: opening a workout runs
+ * refreshExerciseDerivedFieldsFromSets over every exercise on the phone, which
+ * writes `sets = 0` on each one whose sets have not come down yet. An exercise
+ * that is empty in the cloud too is asked about once, like an empty workout.
  */
 export function findExercisesMissingSets({
   exercises = [],
@@ -116,7 +121,6 @@ export function findExercisesMissingSets({
       exerciseId === null ||
       seen.has(cloudId) ||
       isDeleted(exercise) ||
-      !(Number(exercise?.sets) > 0) ||
       withSets.has(exerciseId)
     ) {
       continue;

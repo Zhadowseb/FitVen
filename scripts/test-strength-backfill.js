@@ -12,7 +12,7 @@
 // app's own schema and a small in-memory cloud standing in for Supabase:
 //
 //   1. the planner picks exactly the strength workouts with no exercise rows,
-//      and the exercises with sets planned and none on the phone;
+//      and the exercises with no set rows on the phone;
 //   2. the gap is real: the workout pull alone leaves the exercises behind;
 //   3. the pull fills it, asking only for those workouts and uploading nothing;
 //   4. a second pass asks nothing, an empty workout is asked about again only
@@ -258,6 +258,9 @@ const { pullMissingStrengthDataFromCloud } = loadAppModule(
 const { pushDirtyStrengthHierarchyWithCloud } = loadAppModule(
   "src/Services/cloudSync/hierarchy.js"
 );
+const weightliftingRepository = loadAppModule(
+  "src/Repository/weightliftingRepository.js"
+);
 
 /* ------------------------------------------------------------ a phone -- */
 
@@ -474,7 +477,8 @@ function plannerTests() {
     { exercise_instance_id: 1, cloud_id: 101, sync_version: 1, sets: 3 },
     { exercise_instance_id: 2, cloud_exercise_instance_id: 102, sync_version: 1, sets: 2 },
     { exercise_instance_id: 3, cloud_id: 103, sync_version: 1, sets: 3 },
-    // Nothing planned: nothing to fetch.
+    // Planned 0: what refreshExerciseDerivedFieldsFromSets writes on an
+    // exercise whose sets have not come down. Still asked for.
     { exercise_instance_id: 4, cloud_id: 104, sync_version: 1, sets: 0 },
     { exercise_instance_id: 5, cloud_id: null, sync_version: 1, sets: 3 },
     { exercise_instance_id: 6, cloud_id: 106, sync_version: 1, sets: 3, deleted_at: 9 },
@@ -484,8 +488,8 @@ function plannerTests() {
       exercises: exerciseRows,
       exerciseIdsWithSets: new Set([3]),
     }).map((entry) => entry.cloudId),
-    [101, 102],
-    "the exercises with sets planned and none on the phone"
+    [101, 102, 104],
+    "the exercises with a cloud row and no set on the phone, whatever count they carry"
   );
 
   assert.deepStrictEqual(chunkIds([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
@@ -633,11 +637,19 @@ function plannerTests() {
   assert.strictEqual(count(unluckyPhone, '"Set"'), 5);
 
   // 5. Exercises that came down without their sets - here by the full exercise
-  // sync, which stops above the sets - get them.
+  // sync, which stops above the sets - get them, whatever count they carry.
   const halfPhone = createDatabase("half");
   await syncExerciseInstancesWithCloud(halfPhone);
   assert.strictEqual(count(halfPhone, "Exercise_Instance"), 3);
   assert.strictEqual(count(halfPhone, '"Set"'), 0, "the exercises came, the sets did not");
+  // Opening any workout runs this over every exercise on the phone, and writes
+  // sets = 0 on each one whose sets have not come down. They must still come.
+  await weightliftingRepository.refreshExerciseDerivedFieldsFromSets(halfPhone);
+  assert.deepStrictEqual(
+    all(halfPhone, "SELECT DISTINCT sets FROM Exercise_Instance;").map((row) => row.sets),
+    [0],
+    "the refresh wrote a planned count of 0 on every exercise without sets"
+  );
 
   const halfPass = await requestsDuring(() =>
     pullMissingStrengthDataFromCloud(halfPhone)
