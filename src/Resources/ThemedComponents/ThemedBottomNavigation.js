@@ -1,34 +1,34 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
-  Animated,
   AppState,
-  Easing,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
   useColorScheme,
 } from "react-native";
-import { Rect } from "react-native-svg";
-import PassThroughSvg from "@resources/Components/PassThroughSvg";
 import { useSQLiteContext } from "expo-sqlite";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "@localization";
 
-import { Colors, withAlpha } from "../GlobalStyling/colors";
+import { Colors } from "../GlobalStyling/colors";
 import StartWorkoutSheet from "../Components/StartWorkoutSheet";
+import WorkoutPlayerBar, { positionText } from "../Components/WorkoutPlayerBar/WorkoutPlayerBar";
+import useWorkoutPosition from "../Components/WorkoutPlayerBar/useWorkoutPosition";
 import {
   isWorkoutComingSoon,
   isWorkoutTypeComingSoon,
 } from "../../Utils/workoutTypeAvailability";
-import { usePulseAnimation } from "../Components/animationHooks";
 import Home from "../Icons/UI-icons/Home";
 import Note from "../Icons/UI-icons/Note";
-import Plus from "../Icons/UI-icons/Plus";
 import Search from "../Icons/UI-icons/Search";
 import UpwardGraf from "../Icons/UI-icons/UpwardGraf";
-import { notificationService, programService, workoutService } from "../../Services";
+import {
+  notificationService,
+  programService,
+  workoutPlayerService,
+  workoutService,
+} from "../../Services";
 import { useAuth } from "../../Contexts/AuthContext";
 import {
   getTodaysDate,
@@ -58,22 +58,9 @@ import { workoutDisplayName } from "@utils/workoutTypeLabel";
 const RECENT_WORKOUT_PREVIEW_LIMIT = 2;
 const RECENT_WORKOUT_PAGE_SIZE = 10;
 
-const LIVE_TIMER_SIZE = 66;
-const LIVE_RING_STROKE = 3;
-// The running timer is the plus with a countdown in it, so it is the same
-// shape as the plus: a rounded square, not a circle. The ring around it is a
-// rounded rect for the same reason - a circular ring around a square button
-// read as a different control appearing mid-workout.
-const LIVE_RING_CORNER = 16;
-const LIVE_RING_INSET = LIVE_RING_STROKE / 2 + 3;
-const LIVE_RING_SIDE = LIVE_TIMER_SIZE - 2 * LIVE_RING_INSET;
-// A rounded rect's outline: the four straight runs plus the four corner
-// quarters, which together are one full circle of the corner radius. The rest
-// countdown depletes this the same way it depleted the circumference.
-const LIVE_RING_CIRCUMFERENCE =
-  4 * (LIVE_RING_SIDE - 2 * LIVE_RING_CORNER) + 2 * Math.PI * LIVE_RING_CORNER;
-
-const AnimatedRect = Animated.createAnimatedComponent(Rect);
+// No labels under the tabs (the design leaves them out), so the icons carry
+// the row on their own and are drawn a little larger than before.
+const TAB_ICON_SIZE = 26;
 
 function getWorkoutType(workout) {
   return workout?.workout_type ?? workout?.label ?? null;
@@ -144,6 +131,11 @@ const LIBRARY_ROUTES = new Set([
   // Your own exercise - what it is, and whether others can find it - is
   // opened from your exercise library.
   "MyExercisePage",
+  // "New workout" on the Train page: the workout types, and the treadmill's
+  // own choices under it.
+  "NewWorkoutPage",
+  "TreadmillPage",
+  "TreadmillIntervalsPage",
 ]);
 // Somebody's profile and their posts are opened from a name anywhere - the
 // feed, a leaderboard, Explore - and stay under the tab they were opened from.
@@ -170,7 +162,7 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
   const insets = useSafeAreaInsets();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const [quickWorkoutModalVisible, setQuickWorkoutModalVisible] =
     useState(false);
   const [isCreatingQuickWorkout, setIsCreatingQuickWorkout] = useState(false);
@@ -236,7 +228,7 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
     }
   }, [currentRouteName, resolvedTab]);
   // The active tab is the theme's title colour, not the accent: the accent is
-  // now only the rule above it and the plus. Contrast comes for free, which
+  // now only the rule above it. Contrast comes for free, which
   // the accent never had on the light bar - #F7742E is 2.8:1 there, worse than
   // the inactive grey it is meant to stand out from.
   const activeColor = theme.title ?? theme.text;
@@ -246,15 +238,10 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
   const barBackground =
     theme.navBackground ?? theme.cardBackground ?? theme.background;
   const barBorder = theme.hairline ?? theme.cardBorder ?? theme.iconColor;
-  const plusBackground = theme.primary;
-  const plusIconColor = theme.textInverted ?? theme.cardBackground;
-  const fabBorderColor = theme.background ?? barBackground;
   // The workout in progress is running or paused. Paused, its clock stands
-  // still at what it had banked - it used to vanish, and the square went back
-  // to the plus - and counts on from there once it is resumed.
+  // still at what it had banked, in the bar above the tabs, and counts on
+  // from there once it is resumed.
   const isActiveWorkoutRunning = isWorkoutClockRunning(activeWorkoutTimer);
-  const isActiveWorkoutPaused =
-    Boolean(activeWorkoutTimer) && !isActiveWorkoutRunning;
   const activeWorkoutElapsed = getWorkoutClockSeconds(
     activeWorkoutTimer,
     timerTick
@@ -263,46 +250,6 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
     ? Math.max(0, activeRestTimer.endsAt - timerTick)
     : 0;
   const isRestTimerActive = restTimerRemaining > 0;
-  const shouldShowCenterTimer = Boolean(activeWorkoutTimer) || isRestTimerActive;
-  const centerTimerText = isRestTimerActive
-    ? formatCountdownTime(restTimerRemaining)
-    : formatElapsedTime(activeWorkoutElapsed);
-  const restDurationSeconds = activeRestTimer
-    ? Math.max(
-        1,
-        normalizeElapsedDurationSeconds(activeRestTimer.durationSeconds, 0)
-      )
-    : 1;
-  const restRingFraction = isRestTimerActive
-    ? Math.max(0, Math.min(1, restTimerRemaining / restDurationSeconds))
-    : 0;
-
-  // A paused clock does not pulse: nothing is counting.
-  const fabPulse = usePulseAnimation(isActiveWorkoutRunning || isRestTimerActive);
-  const restRingOffset = useRef(new Animated.Value(0)).current;
-  const restRingTimerIdRef = useRef(null);
-
-  useEffect(() => {
-    if (!isRestTimerActive || !activeRestTimer) {
-      restRingTimerIdRef.current = null;
-      return;
-    }
-
-    const targetOffset = LIVE_RING_CIRCUMFERENCE * (1 - restRingFraction);
-
-    if (restRingTimerIdRef.current !== activeRestTimer.id) {
-      restRingTimerIdRef.current = activeRestTimer.id;
-      restRingOffset.setValue(targetOffset);
-      return;
-    }
-
-    Animated.timing(restRingOffset, {
-      toValue: targetOffset,
-      duration: 1000,
-      easing: Easing.linear,
-      useNativeDriver: false,
-    }).start();
-  }, [activeRestTimer, isRestTimerActive, restRingFraction, restRingOffset]);
 
   // The tabs keep the stack at [Home] or [Home, that tab], and Home is never
   // rebuilt to get there.
@@ -415,7 +362,9 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
     goToTab("ExerciseLibraryPage");
   };
 
-  const handleCenterButtonPress = () => {
+  // The bar above the tabs, pressed anywhere but its square: the workout in
+  // progress, or the one a rest counts down for.
+  const handleOpenWorkoutInProgress = () => {
     if (activeWorkoutTimer && navigationRef?.isReady?.()) {
       navigationRef.navigate("WorkoutPage", {
         workout_id: activeWorkoutTimer.workout_id,
@@ -436,10 +385,55 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
       navigationRef?.isReady?.()
     ) {
       navigationRef.navigate("WorkoutPage", activeRestTimer.navigationTarget);
+    }
+  };
+
+  // Its square: pause or resume, through whoever keeps that workout's clock
+  // (workoutPlayerService). A kind only its own screen can pause - the run -
+  // is opened instead.
+  const [isTogglingWorkoutClock, setIsTogglingWorkoutClock] = useState(false);
+  const handleToggleWorkoutInProgress = async () => {
+    if (!activeWorkoutTimer || isTogglingWorkoutClock) {
+      handleOpenWorkoutInProgress();
       return;
     }
 
-    handleQuickWorkoutPress();
+    setIsTogglingWorkoutClock(true);
+
+    try {
+      const toggled = await workoutPlayerService.toggleWorkoutClock(
+        db,
+        activeWorkoutTimer
+      );
+
+      if (!toggled) {
+        handleOpenWorkoutInProgress();
+        return;
+      }
+
+      await loadActiveWorkoutTimer();
+    } catch (error) {
+      console.error("Failed to pause or resume the workout from the bar:", error);
+    } finally {
+      setIsTogglingWorkoutClock(false);
+    }
+  };
+
+  // A workout planned for today and not started: the bar opens it as it is,
+  // and its square starts it (handleStartWorkoutTimer).
+  const handleOpenStartableWorkout = () => {
+    if (!startableWorkout || !navigationRef?.isReady?.()) {
+      return;
+    }
+
+    navigationRef.navigate("WorkoutPage", {
+      workout_id: startableWorkout.workout_id,
+      workout_label: startableWorkout.label ?? startableWorkout.workout_type,
+      workout_type: startableWorkout.workout_type ?? startableWorkout.label,
+      day: startableWorkout.day,
+      date: startableWorkout.date,
+      program_id: startableWorkout.program_id,
+    });
   };
 
   const loadPlannedShortcut = useCallback(async (workoutDate) => {
@@ -939,8 +933,79 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
     }
   };
 
+  // The bar above the tabs (Components/WorkoutPlayerBar): the workout in
+  // progress, running or paused; or, with none, a rest still counting down;
+  // or, with neither, today's planned workout, ready to start.
+  const playerPosition = useWorkoutPosition(db, activeWorkoutTimer);
+  const playerWorkout =
+    activeWorkoutTimer ??
+    (isRestTimerActive ? activeRestTimer?.navigationTarget ?? null : null) ??
+    startableWorkout;
+  const playerMode = activeWorkoutTimer
+    ? isActiveWorkoutRunning
+      ? "running"
+      : "paused"
+    : isRestTimerActive
+      ? "running"
+      : startableWorkout
+        ? "ready"
+        : null;
+  const playerWorkoutId = playerWorkout?.workout_id ?? null;
+  // Not on that workout's own page, which shows all of it already.
+  const currentRouteParams = navigationRef?.isReady?.()
+    ? navigationRef.getCurrentRoute?.()?.params ?? null
+    : null;
+  const isOnPlayerWorkoutPage =
+    currentRouteName === "WorkoutPage" &&
+    playerWorkoutId !== null &&
+    Number(currentRouteParams?.workout_id) === Number(playerWorkoutId);
+  const showPlayer = Boolean(playerMode && playerWorkout) && !isOnPlayerWorkoutPage;
+  const playerTitle = playerWorkout
+    ? workoutDisplayName(
+        playerWorkout.label ?? playerWorkout.workout_label,
+        t,
+        playerWorkout.workout_type
+      )
+    : "";
+  const playerLine = positionText(playerPosition, t, language);
+  const playerSubtitle =
+    playerMode === "ready"
+      ? t("nav.player.ready")
+      : isRestTimerActive
+        ? [t("nav.player.rest"), playerLine].filter(Boolean).join(" · ")
+        : playerLine;
+  const playerTime = isRestTimerActive
+    ? formatCountdownTime(restTimerRemaining)
+    : activeWorkoutTimer
+      ? formatElapsedTime(activeWorkoutElapsed)
+      : null;
+
   return (
     <>
+      {showPlayer ? (
+        <WorkoutPlayerBar
+          title={playerTitle}
+          subtitle={playerSubtitle}
+          timeText={playerTime}
+          mode={playerMode}
+          isRest={isRestTimerActive}
+          disabled={
+            playerMode === "ready"
+              ? isStartingWorkoutTimer
+              : isTogglingWorkoutClock || isCreatingQuickWorkout
+          }
+          onOpen={
+            playerMode === "ready"
+              ? handleOpenStartableWorkout
+              : handleOpenWorkoutInProgress
+          }
+          onToggle={
+            playerMode === "ready"
+              ? handleStartWorkoutTimer
+              : handleToggleWorkoutInProgress
+          }
+        />
+      ) : null}
       <View
         style={[
           styles.container,
@@ -954,6 +1019,9 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
         <View style={styles.itemsRow}>
           <TouchableOpacity
             activeOpacity={0.82}
+            accessibilityRole="button"
+            accessibilityLabel={t("nav.tabs.home")}
+            accessibilityState={{ selected: isHomeActive }}
             onPress={handleHomePress}
             style={styles.tab}
           >
@@ -967,26 +1035,20 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
             />
             <View style={styles.tabIcon}>
               <Home
-                width={23}
-                height={23}
+                width={TAB_ICON_SIZE}
+                height={TAB_ICON_SIZE}
                 color={isHomeActive ? activeColor : inactiveColor}
 
                 thickness={1.8}
               />
             </View>
-            <Text
-              style={[
-                styles.tabLabel,
-                styles.tabLabelSpacing,
-                { color: isHomeActive ? activeColor : inactiveColor },
-              ]}
-            >
-              {t("nav.tabs.home")}
-            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             activeOpacity={0.82}
+            accessibilityRole="button"
+            accessibilityLabel={t("nav.tabs.train")}
+            accessibilityState={{ selected: isLibraryActive }}
             onPress={handleLibraryPress}
             style={styles.tab}
           >
@@ -1000,193 +1062,20 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
             />
             <View style={styles.tabIcon}>
               <UpwardGraf
-                width={23}
-                height={23}
+                width={TAB_ICON_SIZE}
+                height={TAB_ICON_SIZE}
                 color={isLibraryActive ? activeColor : inactiveColor}
 
                 thickness={1.6}
               />
             </View>
-            <Text
-              style={[
-                styles.tabLabel,
-                styles.tabLabelSpacing,
-                { color: isLibraryActive ? activeColor : inactiveColor },
-              ]}
-            >
-              {t("nav.tabs.train")}
-            </Text>
           </TouchableOpacity>
-
-          <View
-            style={[
-              styles.plusSlot,
-              shouldShowCenterTimer && styles.plusSlotLiveTimer,
-            ]}
-          >
-            {shouldShowCenterTimer ? (
-              <View style={styles.liveTimerWrap}>
-                <Animated.View
-                  pointerEvents="none"
-                  style={[
-                    styles.liveTimerPulse,
-                    {
-                      backgroundColor: withAlpha(plusBackground, 0.5),
-                      opacity: fabPulse.opacity,
-                      transform: [{ scale: fabPulse.scale }],
-                    },
-                  ]}
-                />
-                <TouchableOpacity
-                  activeOpacity={0.86}
-                  accessibilityLabel={
-                    isRestTimerActive
-                      ? t("nav.centerButton.activeRestTimer", {
-                          time: centerTimerText,
-                        })
-                      : isActiveWorkoutPaused
-                        ? t("nav.centerButton.pausedWorkoutTimer", {
-                            time: centerTimerText,
-                          })
-                        : t("nav.centerButton.activeWorkoutTimer", {
-                            time: centerTimerText,
-                          })
-                  }
-                  accessibilityRole="button"
-                  disabled={isCreatingQuickWorkout}
-                  onPress={handleCenterButtonPress}
-                  style={[
-                    styles.liveTimerButton,
-                    {
-                      backgroundColor: plusBackground,
-                      borderColor: fabBorderColor,
-                      shadowColor: plusBackground,
-                      opacity: isCreatingQuickWorkout ? 0.72 : 1,
-                    },
-                  ]}
-                >
-                  <Text
-                    adjustsFontSizeToFit
-                    numberOfLines={1}
-                    style={[styles.liveTimerValue, { color: plusIconColor }]}
-                  >
-                    {centerTimerText}
-                  </Text>
-                </TouchableOpacity>
-                {isRestTimerActive ? (
-                  <PassThroughSvg
-                    width={LIVE_TIMER_SIZE}
-                    height={LIVE_TIMER_SIZE}
-                    viewBox={`0 0 ${LIVE_TIMER_SIZE} ${LIVE_TIMER_SIZE}`}
-                    style={styles.liveTimerRing}
-                  >
-                    <Rect
-                      x={LIVE_RING_INSET}
-                      y={LIVE_RING_INSET}
-                      width={LIVE_RING_SIDE}
-                      height={LIVE_RING_SIDE}
-                      rx={LIVE_RING_CORNER}
-                      fill="none"
-                      stroke={withAlpha(plusBackground, 0.25)}
-                      strokeWidth={LIVE_RING_STROKE}
-                    />
-                    <AnimatedRect
-                      x={LIVE_RING_INSET}
-                      y={LIVE_RING_INSET}
-                      width={LIVE_RING_SIDE}
-                      height={LIVE_RING_SIDE}
-                      rx={LIVE_RING_CORNER}
-                      fill="none"
-                      stroke={plusBackground}
-                      strokeWidth={LIVE_RING_STROKE}
-                      strokeLinecap="round"
-                      strokeDasharray={`${LIVE_RING_CIRCUMFERENCE}`}
-                      strokeDashoffset={restRingOffset}
-                    />
-                  </PassThroughSvg>
-                ) : (
-                  <PassThroughSvg
-                    width={LIVE_TIMER_SIZE}
-                    height={LIVE_TIMER_SIZE}
-                    viewBox={`0 0 ${LIVE_TIMER_SIZE} ${LIVE_TIMER_SIZE}`}
-                    style={styles.liveTimerRing}
-                  >
-                    {/* Workout running: the whole outline. Paused: only the
-                        faint track, as the clock inside stands still. Rest
-                        counts down as a depleting one in the branch above. */}
-                    <Rect
-                      x={LIVE_RING_INSET}
-                      y={LIVE_RING_INSET}
-                      width={LIVE_RING_SIDE}
-                      height={LIVE_RING_SIDE}
-                      rx={LIVE_RING_CORNER}
-                      fill="none"
-                      stroke={
-                        isActiveWorkoutPaused
-                          ? withAlpha(plusBackground, 0.25)
-                          : plusBackground
-                      }
-                      strokeWidth={LIVE_RING_STROKE}
-                    />
-                  </PassThroughSvg>
-                )}
-              </View>
-            ) : startableWorkout ? (
-              <TouchableOpacity
-                activeOpacity={0.86}
-                accessibilityLabel={t("nav.centerButton.startWorkout", {
-                  workout: workoutDisplayName(
-                    startableWorkout.label,
-                    t,
-                    startableWorkout.workout_type
-                  ),
-                })}
-                accessibilityRole="button"
-                disabled={isStartingWorkoutTimer}
-                onPress={handleStartWorkoutTimer}
-                style={[
-                  styles.plusButton,
-                  {
-                    backgroundColor: plusBackground,
-                    borderColor: fabBorderColor,
-                    shadowColor: plusBackground,
-                    opacity: isStartingWorkoutTimer ? 0.72 : 1,
-                  },
-                ]}
-              >
-                <View
-                  style={[styles.playIcon, { borderLeftColor: plusIconColor }]}
-                />
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity
-                activeOpacity={0.86}
-                accessibilityLabel={t("nav.centerButton.createWorkout")}
-                accessibilityRole="button"
-                disabled={isCreatingQuickWorkout}
-                onPress={handleCenterButtonPress}
-                style={[
-                  styles.plusButton,
-                  {
-                    backgroundColor: plusBackground,
-                    borderColor: fabBorderColor,
-                    shadowColor: plusBackground,
-                    opacity: isCreatingQuickWorkout ? 0.72 : 1,
-                  },
-                ]}
-              >
-                <Plus
-                  width={26}
-                  height={26}
-                  color={plusIconColor}
-                  thickness={2.4}
-                />
-              </TouchableOpacity>
-            )}
-          </View>
 
           <TouchableOpacity
             activeOpacity={0.82}
+            accessibilityRole="button"
+            accessibilityLabel={t("nav.tabs.feed")}
+            accessibilityState={{ selected: isFeedActive }}
             onPress={handleFeedPress}
             style={styles.tab}
           >
@@ -1200,8 +1089,8 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
             />
             <View style={styles.tabIcon}>
               <Note
-                width={23}
-                height={23}
+                width={TAB_ICON_SIZE}
+                height={TAB_ICON_SIZE}
                 color={isFeedActive ? activeColor : inactiveColor}
                 thickness={1.5}
               />
@@ -1215,19 +1104,13 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
                 />
               ) : null}
             </View>
-            <Text
-              style={[
-                styles.tabLabel,
-                styles.tabLabelSpacing,
-                { color: isFeedActive ? activeColor : inactiveColor },
-              ]}
-            >
-              {t("nav.tabs.feed")}
-            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             activeOpacity={0.82}
+            accessibilityRole="button"
+            accessibilityLabel={t("nav.tabs.explore")}
+            accessibilityState={{ selected: isExploreActive }}
             onPress={handleExplorePress}
             style={styles.tab}
           >
@@ -1241,21 +1124,12 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
             />
             <View style={styles.tabIcon}>
               <Search
-                width={23}
-                height={23}
+                width={TAB_ICON_SIZE}
+                height={TAB_ICON_SIZE}
                 color={isExploreActive ? activeColor : inactiveColor}
                 thickness={1.8}
               />
             </View>
-            <Text
-              style={[
-                styles.tabLabel,
-                styles.tabLabelSpacing,
-                { color: isExploreActive ? activeColor : inactiveColor },
-              ]}
-            >
-              {t("nav.tabs.explore")}
-            </Text>
           </TouchableOpacity>
 
         </View>
@@ -1323,98 +1197,5 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 4,
     borderWidth: 2,
-  },
-  tabLabelSpacing: {
-    marginTop: 3,
-  },
-  tabLabel: {
-    fontSize: 11,
-    lineHeight: 12,
-    fontWeight: "800",
-    letterSpacing: 0.3,
-    textTransform: "uppercase",
-  },
-  plusSlot: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "flex-start",
-  },
-  // In the line, not over it. It used to be 56 dp with a 5 dp cut-out in the
-  // bar's top edge, which made the bar look broken on a screen where nothing
-  // else breaks a line. 48 dp, square-ish, sitting where the icons sit, with
-  // the top padding that lines it up with them.
-  plusButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: -4,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.5,
-    shadowRadius: 20,
-    elevation: 10,
-  },
-  playIcon: {
-    width: 0,
-    height: 0,
-    borderTopWidth: 11,
-    borderBottomWidth: 11,
-    borderLeftWidth: 18,
-    borderTopColor: "transparent",
-    borderBottomColor: "transparent",
-    marginLeft: 5,
-  },
-  // The timer stands 13 dp taller than the plus. The lift is on the slot, not
-  // on the wrap inside it: with the margin on the wrap, the top 10 dp of the
-  // button stuck out of the slot, and on iOS a touch outside a parent's bounds
-  // reaches the child only while nothing up the tree clips. Inside the slot it
-  // does not depend on that. Same place on screen either way.
-  plusSlotLiveTimer: {
-    marginTop: -13,
-  },
-  liveTimerWrap: {
-    width: LIVE_TIMER_SIZE,
-    height: LIVE_TIMER_SIZE,
-  },
-  liveTimerPulse: {
-    position: "absolute",
-    top: 3,
-    left: 3,
-    right: 3,
-    bottom: 3,
-    borderRadius: LIVE_RING_CORNER,
-  },
-  liveTimerButton: {
-    position: "absolute",
-    top: 3,
-    left: 3,
-    right: 3,
-    bottom: 3,
-    borderRadius: LIVE_RING_CORNER,
-    borderWidth: 4,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 1,
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.4,
-    shadowRadius: 26,
-    elevation: 12,
-  },
-  liveTimerValue: {
-    maxWidth: 48,
-    fontSize: 13,
-    lineHeight: 16,
-    fontWeight: "800",
-    letterSpacing: -0.2,
-    fontVariant: ["tabular-nums"],
-    textAlign: "center",
-  },
-  liveTimerRing: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    width: LIVE_TIMER_SIZE,
-    height: LIVE_TIMER_SIZE,
   },
 });

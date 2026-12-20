@@ -27,6 +27,7 @@ import WorkoutCopyTargetModal from "../../Resources/Components/WorkoutCopyTarget
 import { programService, walkTrackerService, workoutService } from "../../Services";
 import { formatDate } from "../../Utils/dateUtils";
 import { STARTED_FROM } from "@utils/startedFrom";
+import { TREADMILL_WORKOUT_TYPE } from "../../Utils/treadmillPlan";
 import {
   isAppWorkoutName,
   strengthWorkoutTypeTag,
@@ -36,6 +37,7 @@ import { useTranslation } from "@localization";
 
 import Run from "./WorkoutTypes/Run/Run";
 import Walk from "./WorkoutTypes/Walk/Walk";
+import Treadmill from "./WorkoutTypes/Treadmill/Treadmill";
 import Resistance from "./WorkoutTypes/Resistance/Resistance";
 
 const WorkoutPage = ({ route }) => {
@@ -119,14 +121,16 @@ const WorkoutPage = ({ route }) => {
   const headerEyebrowColor = theme.quietText ?? theme.iconColor;
   const isRunWorkout = workoutType === "Run";
   const isWalkWorkout = workoutType === "Walk";
+  const isTreadmillWorkout = workoutType === TREADMILL_WORKOUT_TYPE;
   const isStrengthWorkout =
     workoutType === "Resistance" ||
     workoutType === "Upperbody" ||
     workoutType === "Legs" ||
     workoutType === "StrengthTraining";
   const supportsTimerRestart =
-    isRunWorkout || isWalkWorkout || isStrengthWorkout;
-  const canRepostWorkoutSummary = workoutType === "Resistance" || isWalkWorkout;
+    isRunWorkout || isWalkWorkout || isTreadmillWorkout || isStrengthWorkout;
+  const canRepostWorkoutSummary =
+    workoutType === "Resistance" || isWalkWorkout || isTreadmillWorkout;
 
   const openLabelModal = () => {
     // A workout nobody named is labelled with its type id ("Resistance"),
@@ -506,6 +510,23 @@ const WorkoutPage = ({ route }) => {
     return (
       <ThemedView safe={["top", "left", "right"]}>
         <Walk
+          workout_id={workout_id}
+          title={workoutDisplayName(workoutLabel, t, workoutType)}
+          restartRequestKey={restartRequestKey}
+          onOpenOptions={() => setOptionsBottomsheetVisible(true)}
+        />
+
+        {overlays}
+      </ThemedView>
+    );
+  }
+
+  // A treadmill run draws its own header too: the plan, the run and the end
+  // (WorkoutTypes/Treadmill/Treadmill.js).
+  if (isTreadmillWorkout) {
+    return (
+      <ThemedView safe={["top", "left", "right"]}>
+        <Treadmill
           workout_id={workout_id}
           title={workoutDisplayName(workoutLabel, t, workoutType)}
           restartRequestKey={restartRequestKey}

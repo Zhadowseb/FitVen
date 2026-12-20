@@ -30,7 +30,7 @@ This file applies to everything inside `src/`.
 - Keep `Workout_Type_Instance` cloud sync focused on workout-level fields such as workout type, label, date, completion, and timer state.
 - Changes to `Exercise_Instance` should update local state immediately and sync the owning exercise row without bypassing the established repository and service layers.
 - Changes to `Set` rows should update local state immediately, keep the owning `Exercise_Instance` derived fields in sync locally, and then sync both levels in the correct parent-first order.
-- Keep `Run` data on its own workout-level sync path until a lower-level running sync exists.
+- Keep `Run` data on its own workout-level sync path until a lower-level running sync exists. A treadmill workout's `Run` rows are the one exception: they go up whole, as one row per workout in `public.treadmill_plan` (`Services/cloudSync/treadmillPlanSync.js`), marked in `Treadmill_Plan_Sync` when they change. A run's and a walk's rows stay on the phone.
 
 ## Blocking
 
@@ -123,7 +123,10 @@ Five names, and they are not interchangeable:
 - The global bottom navigation and the whole start-a-workout flow live in
   `src/Resources/ThemedComponents/ThemedBottomNavigation.js` and
   `src/Resources/Components/StartWorkoutSheet.js` — not in `src/Pages/`. The
-  navigation is mounted in `App.js` outside the navigator.
+  navigation is mounted in `App.js` outside the navigator. The workout in
+  progress is the bar above its tabs (`Resources/Components/WorkoutPlayerBar/`),
+  and its pause goes through `Services/workoutPlayerService.js` to whoever
+  keeps that workout's clock.
 - The run screen is split, but only its pure parts. `Run.js` is still ~4,500
   lines because the Bluetooth hooks and the run-tracking calls are wired into
   its state and cannot move without a device to test on. GPS tracking for a run is

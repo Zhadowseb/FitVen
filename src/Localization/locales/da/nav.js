@@ -9,11 +9,19 @@ export default {
     profile: "PROFIL",
   },
   centerButton: {
-    activeRestTimer: "Aktiv pausetimer {time}",
-    activeWorkoutTimer: "Aktiv træningstimer {time}",
-    pausedWorkoutTimer: "Træning sat på pause {time}",
     startWorkout: "Start træning {workout}",
     createWorkout: "Opret træning",
+  },
+  // Bjælken over menuen, mens en træning er i gang.
+  player: {
+    set: "{exercise} · sæt {number} af {count}",
+    allDone: "Alle sæt er taget",
+    rest: "Pause",
+    paused: "På pause",
+    ready: "Planlagt i dag",
+    open: "Åbn {workout}",
+    pause: "Sæt {workout} på pause",
+    resume: "Fortsæt {workout}",
   },
   quickWorkout: {
     createFailedTitle: "Kunne ikke oprette træning",

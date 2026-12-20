@@ -7,7 +7,7 @@ import {
   getWalkPostShareRoute,
 } from "./socialPostService";
 
-const SUPPORTED_WORKOUT_TYPES = ["Resistance", "Walk"];
+const SUPPORTED_WORKOUT_TYPES = ["Resistance", "Walk", "Treadmill"];
 
 /**
  * Every completed workout the user owns, rendered as a post whether or not it

@@ -20,10 +20,23 @@ export const runningSchemaSql = `
       actual_distance REAL,
       actual_duration_seconds INTEGER,
       actual_pace REAL,
-      -- A walk's step count (Services/walkService.js). Run and Walk are not in
-      -- the cloud, so this stays on the phone like the distance beside it.
+      -- A walk's step count (Services/walkService.js). A run's and a walk's
+      -- rows are not in the cloud, so this stays on the phone like the
+      -- distance beside it. (A treadmill plan's rows are; see below.)
       actual_steps INTEGER,
 
       done INTEGER NOT NULL DEFAULT 0
+  );
+
+  -- A treadmill workout whose plan (its Run rows) has changed since it was
+  -- last sent to the cloud (public.treadmill_plan, Services/cloudSync/
+  -- treadmillPlanSync.js). One row per workout; gone once the cloud has it.
+  -- Every change counts the version up, and the mark is only taken off for
+  -- the version that was sent: a change made while it was on its way stays
+  -- marked. Only the treadmill's rows go up: a run's and a walk's stay on
+  -- the phone.
+  CREATE TABLE IF NOT EXISTS Treadmill_Plan_Sync (
+      workout_id INTEGER PRIMARY KEY,
+      version INTEGER NOT NULL DEFAULT 1
   );
 `;

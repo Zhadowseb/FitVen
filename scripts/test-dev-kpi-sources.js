@@ -693,6 +693,10 @@ const PATHS = {
     ["copyMicrocycleWorkouts", null],
     ["copyProgramWorkoutToDate", "PROGRAM"],
   ],
+  // "New workout" on the Train page: a workout type, or a treadmill workout
+  // built from nothing. Both start empty.
+  "src/Pages/NewWorkoutPage/NewWorkoutPage.js": [["createQuickWorkout", "EMPTY"]],
+  "src/Pages/TreadmillIntervalsPage/TreadmillIntervalsPage.js": [["createQuickWorkout", "EMPTY"]],
   // "Copy to date" on the workout's own page.
   "src/Pages/WorkoutPage/WorkoutPage.js": [
     ["copyWorkoutToProgramDay", "OTHER"],

@@ -5,7 +5,9 @@ import { useTranslation } from "@localization";
 import styles from "./WorkoutSummaryCardStyle";
 import PostHeaderGlow from "./PostHeaderGlow";
 import ProgressionBar from "./ProgressionBar";
+import TreadmillSummaryBody from "./TreadmillSummaryBody";
 import WalkSummaryBody from "./WalkSummaryBody";
+import TreadmillIcon from "../../../../Resources/Icons/WorkoutLabels/Treadmil";
 import WalkIcon from "../../../../Resources/Icons/WorkoutLabels/Walk";
 import Checkmark from "../../../../Resources/Icons/UI-icons/Checkmark";
 import Star from "../../../../Resources/Icons/UI-icons/Star";
@@ -175,10 +177,16 @@ export default function WorkoutSummaryCard({
 
   // A walk post is the same card in green where a strength post is orange: the
   // avatar ring, the glow, the type label and the note rule. The like and the
-  // "Post" button stay in the accent, so nothing else changes colour.
+  // "Post" button stay in the accent, so nothing else changes colour. A
+  // treadmill run is the same again in the treadmill's own colour.
   const isWalk = workoutType.toLowerCase() === "walk";
+  const isTreadmill = workoutType.toLowerCase() === "treadmill";
   const accent = theme.primary;
-  const tone = isWalk ? theme.secondary ?? accent : accent;
+  const tone = isWalk
+    ? theme.secondary ?? accent
+    : isTreadmill
+      ? theme.workoutTreadmill ?? accent
+      : accent;
   const gold = theme.planned;
   const titleColor = theme.title;
   const bodyText = theme.textStrong ?? titleColor;
@@ -255,6 +263,16 @@ export default function WorkoutSummaryCard({
                       ) : null}
                       {isWalk ? (
                         <WalkIcon width={13} height={13} primaryColor={tone} />
+                      ) : null}
+                      {/* Without a fill of its own: the icon paints a square
+                          of card colour, which would cut into the glow. */}
+                      {isTreadmill ? (
+                        <TreadmillIcon
+                          width={13}
+                          height={13}
+                          primaryColor={tone}
+                          backgroundColor="transparent"
+                        />
                       ) : null}
                       {/* Stored, and posted, as the English id. */}
                       <ThemedText style={styles.workoutType} setColor={tone}>
@@ -334,7 +352,9 @@ export default function WorkoutSummaryCard({
             </View>
           ) : null}
 
-          {isWalk ? null : (
+          {/* Sets across exercises is a strength workout's line. A walk and a
+              treadmill run say their own numbers in the body below. */}
+          {isWalk || isTreadmill ? null : (
           <View style={styles.statsRow}>
             <View style={styles.statsGroup}>
               {durationParts.map((part) => (
@@ -378,6 +398,16 @@ export default function WorkoutSummaryCard({
             authorName={authorName}
             theme={theme}
             green={tone}
+            divider={divider}
+          />
+        ) : null}
+
+        {isTreadmill ? (
+          <TreadmillSummaryBody
+            payload={payload}
+            authorName={authorName}
+            theme={theme}
+            tone={tone}
             divider={divider}
           />
         ) : null}

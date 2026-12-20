@@ -382,29 +382,21 @@ assert.ok(
   "Profile is back in the bar, where it was reached by nobody"
 );
 
-// The running timer is the plus with a countdown in it, so it has to be the
-// same shape. It used to turn back into a circle the moment a workout started,
-// which read as a different control appearing mid-session - and the ring
-// around it was a circle drawn around a square button.
+// The workout in progress is a bar above the tabs, like the bar under a song
+// that is playing (Components/WorkoutPlayerBar) - not a square in the middle
+// of them. It is not shown on that workout's own page, which shows all of it.
 assert.ok(
-  !/borderRadius: 999/.test(navSource),
-  "the running timer is a circle again, while the plus beside it is a rounded square"
+  /<WorkoutPlayerBar/.test(navSource) && !/liveTimerButton|plusSlot/.test(navSource),
+  "the workout in progress is back as a square between the tabs"
 );
-
 assert.ok(
-  !/<Circle|AnimatedCircle/.test(navSource),
-  "the timer ring is a circle again"
+  /isOnPlayerWorkoutPage/.test(navSource) && /!isOnPlayerWorkoutPage/.test(navSource),
+  "the bar shows on the page of the very workout it is about"
 );
-
-// The countdown depletes a dash the length of the outline. A rounded rect's
-// outline is its four straight runs plus four corner quarters - one full
-// circle of the corner radius - and getting that wrong leaves the rest timer
-// finishing early or never.
+// Paused from the bar, through whoever keeps that workout's clock.
 assert.ok(
-  /4 \* \(LIVE_RING_SIDE - 2 \* LIVE_RING_CORNER\) \+ 2 \* Math\.PI \* LIVE_RING_CORNER/.test(
-    navSource
-  ),
-  "the ring length is not the rounded rect's outline, so the rest countdown does not match it"
+  /workoutPlayerService\.toggleWorkoutClock\(/.test(navSource),
+  "the bar's square no longer pauses the workout"
 );
 
 // Switching tabs must not rebuild Home. handleHomePress used to call

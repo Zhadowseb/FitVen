@@ -9,11 +9,18 @@ export default {
     profile: "PROFIL",
   },
   centerButton: {
-    activeRestTimer: "Aktiv vilotimer {time}",
-    activeWorkoutTimer: "Aktiv passtimer {time}",
-    pausedWorkoutTimer: "Passet är pausat {time}",
     startWorkout: "Starta pass {workout}",
     createWorkout: "Skapa pass",
+  },
+  player: {
+    set: "{exercise} · set {number} av {count}",
+    allDone: "Alla set klara",
+    rest: "Vila",
+    paused: "Pausad",
+    ready: "Planerat i dag",
+    open: "Öppna {workout}",
+    pause: "Pausa {workout}",
+    resume: "Fortsätt {workout}",
   },
   quickWorkout: {
     createFailedTitle: "Passet kunde inte skapas",

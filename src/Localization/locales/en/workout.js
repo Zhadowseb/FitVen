@@ -96,6 +96,16 @@ export default {
     repostedMessage: "The workout summary has been regenerated.",
     repostFailedTitle: "Could not repost summary",
     repostFailedMessage: "The workout summary could not be regenerated.",
+    // Why a post was not made, shown when posting or reposting it fails.
+    repostSkipped: {
+      signedOut: "You need to be signed in to repost a workout summary.",
+      notCompleted: "Finish the workout before reposting its summary.",
+      noSetsLogged: "There is nothing to post yet - this workout has no completed sets.",
+      nothingRecorded: "There is nothing to post: this phone has no record of this workout.",
+      unsupportedWorkoutType: "Summaries cannot be posted for this kind of workout yet.",
+      missingCloudWorkoutId: "This workout has not synced to the cloud yet. Try again in a moment.",
+      error: "Could not repost the workout summary.",
+    },
     deleteTitle: "Delete workout?",
     deleteMessage: "This removes the workout and all sets saved inside it.",
     deleteConfirm: "Delete workout",

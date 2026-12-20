@@ -12,4 +12,5 @@ export default {
   mobility: "Movilidad",
   run: "Carrera",
   walk: "Caminata",
+  treadmill: "Cinta de correr",
 };

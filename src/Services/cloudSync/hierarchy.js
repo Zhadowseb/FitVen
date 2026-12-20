@@ -27,6 +27,7 @@ import {
   processQueuedWorkoutTypeInstanceDeletes,
   uploadDirtyWorkoutTypeInstances,
 } from "./workoutTypeInstanceSync";
+import { pushTreadmillPlans } from "./treadmillPlanSync";
 
 async function pushDirtyProgramHierarchyWithCloudInternal(db) {
   const userId = await getAuthenticatedUserId();
@@ -79,6 +80,14 @@ async function pushDirtyProgramHierarchyWithCloudInternal(db) {
   uploadedCount += await uploadDirtySets(db, userId, {
     allowParentRepair: true,
   });
+
+  // Treadmill plans last: they point at a workout, which went up above. Its
+  // table may not be in the cloud yet, and nothing here may stop the rest.
+  try {
+    uploadedCount += await pushTreadmillPlans(db, userId);
+  } catch (error) {
+    console.warn("Treadmill plan cloud push failed:", error);
+  }
 
   return {
     changed: deletedCount > 0 || uploadedCount > 0,

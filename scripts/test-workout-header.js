@@ -92,7 +92,7 @@ const read = (relativePath) =>
     "Restart is in the sheet"
   );
   assert.ok(
-    /const supportsTimerRestart =\s*isRunWorkout \|\| isWalkWorkout \|\| isStrengthWorkout;/.test(page),
+    /const supportsTimerRestart =\s*isRunWorkout \|\| isWalkWorkout \|\| isTreadmillWorkout \|\| isStrengthWorkout;/.test(page),
     "Restart is offered on a strength workout"
   );
   assert.ok(

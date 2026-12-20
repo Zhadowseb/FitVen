@@ -1,7 +1,7 @@
 // What a workout type, and a workout named after one, is called on screen.
 //
 // The types are stored in English - `Resistance`, `Upperbody`, `Legs`,
-// `StrengthTraining`, `Run`, `Walk` and the rest - in Workout_Type.name, in a
+// `StrengthTraining`, `Run`, `Walk`, `Treadmill` and the rest - in Workout_Type.name, in a
 // workout's `workout_type`, and often in its `label` too. They reached Danish
 // users as "Resistance" and "Upperbody". What is stored does not change: only
 // what is drawn goes through here.
@@ -15,9 +15,15 @@
 
 import { WORKOUT_CLASSIFICATION_LABELS } from "./workoutClassification";
 
+// The lists below are copied into the workout-started push
+// (supabase/functions/send-workout-started-notification/message.ts), which
+// names the workout in each follower's language by the same rule. They are
+// exported so scripts/test-workout-started-push-language.js can hold that copy
+// to these: a type added here has to be added there.
+
 // Lower-case id -> key in locales/<language>/workoutTypes.js. StrengthTraining
 // is an older id for the same thing as Resistance, and gets the same name.
-const WORKOUT_TYPE_KEYS = {
+export const WORKOUT_TYPE_KEYS = {
   resistance: "workoutTypes.resistance",
   strengthtraining: "workoutTypes.resistance",
   upperbody: "workoutTypes.upperbody",
@@ -29,11 +35,12 @@ const WORKOUT_TYPE_KEYS = {
   mobility: "workoutTypes.mobility",
   run: "workoutTypes.run",
   walk: "workoutTypes.walk",
+  treadmill: "workoutTypes.treadmill",
 };
 
 // The types reclassifyWorkoutLabel (weightliftingService) names after their
 // exercises - its CLASSIFIABLE_WORKOUT_TYPES, lower-cased.
-const AUTO_NAMED_WORKOUT_TYPES = new Set([
+export const AUTO_NAMED_WORKOUT_TYPES = new Set([
   "resistance",
   "strengthtraining",
   "upperbody",
@@ -45,7 +52,7 @@ const AUTO_NAMED_WORKOUT_TYPES = new Set([
 const AUTO_NAMES = new Set(WORKOUT_CLASSIFICATION_LABELS);
 
 // Every id spelled as the app stores it, for a caller with no type to compare.
-const STORED_SPELLINGS = new Set([
+export const STORED_SPELLINGS = new Set([
   "Resistance",
   "StrengthTraining",
   "Upperbody",
@@ -57,6 +64,7 @@ const STORED_SPELLINGS = new Set([
   "Mobility",
   "Run",
   "Walk",
+  "Treadmill",
 ]);
 
 function cleanText(value) {

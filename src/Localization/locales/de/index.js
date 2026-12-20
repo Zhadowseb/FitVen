@@ -21,6 +21,7 @@ import liveWorkout from "./liveWorkout";
 import music from "./music";
 import myExercise from "./myExercise";
 import nav from "./nav";
+import newWorkout from "./newWorkout";
 import notifications from "./notifications";
 import profile from "./profile";
 import programs from "./programs";
@@ -33,6 +34,8 @@ import statistics from "./statistics";
 import steps from "./steps";
 import time from "./time";
 import train from "./train";
+import treadmill from "./treadmill";
+import treadmillPost from "./treadmillPost";
 import trainCalendar from "./trainCalendar";
 import trainLibrary from "./trainLibrary";
 import walk from "./walk";
@@ -64,6 +67,7 @@ export default {
   music,
   myExercise,
   nav,
+  newWorkout,
   notifications,
   profile,
   programs,
@@ -76,6 +80,8 @@ export default {
   steps,
   time,
   train,
+  treadmill,
+  treadmillPost,
   trainCalendar,
   trainLibrary,
   walk,

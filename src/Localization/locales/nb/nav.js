@@ -9,11 +9,18 @@ export default {
     profile: "PROFIL",
   },
   centerButton: {
-    activeRestTimer: "Aktiv hviletimer {time}",
-    activeWorkoutTimer: "Aktiv økttimer {time}",
-    pausedWorkoutTimer: "Økt satt på pause {time}",
     startWorkout: "Start økten {workout}",
     createWorkout: "Opprett økt",
+  },
+  player: {
+    set: "{exercise} · sett {number} av {count}",
+    allDone: "Alle sett er tatt",
+    rest: "Pause",
+    paused: "På pause",
+    ready: "Planlagt i dag",
+    open: "Åpne {workout}",
+    pause: "Sett {workout} på pause",
+    resume: "Fortsett {workout}",
   },
   quickWorkout: {
     createFailedTitle: "Kunne ikke opprette økten",

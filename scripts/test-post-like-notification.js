@@ -110,7 +110,7 @@ assert.deepStrictEqual(
 assert.deepStrictEqual(
   history.describeNotification({ eventType: "workout_started", title: "Run started", body: "Bo has started a run workout!", data: {} }, da),
   { title: "Run started", body: "Bo has started a run workout!" },
-  "a kind without words of its own is shown as the server wrote it"
+  "a row without what its words need (here a workout start with no workout in data) is shown as the server wrote it"
 );
 
 /* --------------------------------------------------------- the route -- */

@@ -90,6 +90,16 @@ export default {
     repostedMessage: "Die Workout-Zusammenfassung wurde neu erstellt.",
     repostFailedTitle: "Zusammenfassung konnte nicht erneut gepostet werden",
     repostFailedMessage: "Die Workout-Zusammenfassung konnte nicht neu erstellt werden.",
+    // Why a post was not made, shown when posting or reposting it fails.
+    repostSkipped: {
+      signedOut: "Du musst angemeldet sein, um die Workout-Zusammenfassung zu posten.",
+      notCompleted: "Beende das Workout, bevor du seine Zusammenfassung postest.",
+      noSetsLogged: "Noch nichts zu posten - dieses Workout hat keine abgeschlossenen Sätze.",
+      nothingRecorded: "Nichts zu posten: Dieses Workout ist auf diesem Handy nicht gespeichert.",
+      unsupportedWorkoutType: "Für diese Art von Workout können noch keine Zusammenfassungen gepostet werden.",
+      missingCloudWorkoutId: "Dieses Workout ist noch nicht synchronisiert. Versuche es gleich noch einmal.",
+      error: "Die Workout-Zusammenfassung konnte nicht erneut gepostet werden.",
+    },
     deleteTitle: "Workout löschen?",
     deleteMessage: "Das entfernt das Workout und alle darin gespeicherten Sätze.",
     deleteConfirm: "Workout löschen",

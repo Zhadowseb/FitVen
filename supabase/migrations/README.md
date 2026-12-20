@@ -91,6 +91,9 @@ behind by accident.
 | `20261014090000_a-step-per-exercise.sql` | no |
 | `20261016090000_popular-exercises.sql` | no |
 | `20261026090000_ask-fitven.sql` | no |
+| `20261220090000_a-treadmill-workout-type.sql` | no |
+| `20261220100000_treadmill-plan.sql` | no |
+| `20261220110000_push-token-language.sql` | no |
 `20260917120000_gyms-and-lift-verification.sql` and
 `20260917120100_workout-music.sql` carry version 2.0: centres, the workout ->
 centre match, per-centre lift leaderboards with video verification, and what
