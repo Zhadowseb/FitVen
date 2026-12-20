@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, TouchableOpacity, View, useColorScheme } from "react-native";
+import { ScrollView, View, useColorScheme } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { formatNumber, useTranslation } from "@localization";
 
 import styles, { RAIL_GAP } from "./ExploreCarouselStyle";
 import ExploreCarouselCard, { ExploreCarouselCardPlaceholder } from "./ExploreCarouselCard";
 import { CARD_WIDTH } from "./ExploreCarouselCardStyle";
+import HomeGymCard from "../HomeGymCard/HomeGymCard";
+import HomeSectionHeader from "../HomeSectionHeader/HomeSectionHeader";
 import { useAuth } from "@contexts/AuthContext";
 import { homeExploreService } from "@services";
 import { Colors } from "@resources/GlobalStyling/colors";
@@ -17,6 +19,7 @@ import { muscleToneToken, primaryMuscleKey } from "@utils/customExercises";
 import { formatTimeAgo } from "@utils/dateUtils";
 import { formatWeightKg } from "@utils/gymUtils";
 import { buildHomeExploreCards, localDayNumber } from "@utils/homeExploreCards";
+import { countFriendsTrainingAt } from "@utils/homeSections";
 import { getWorkoutCoverImage } from "@utils/workoutCoverImages";
 import { workoutDisplayName } from "@utils/workoutTypeLabel";
 
@@ -24,8 +27,6 @@ import { workoutDisplayName } from "@utils/workoutTypeLabel";
 // minute, unless Home is pulled to refresh.
 const REFRESH_INTERVAL_MS = 60 * 1000;
 const PLACEHOLDER_COUNT = 2;
-// "Open" is one short word in small type: this makes it 44 pt to hit.
-const OPEN_HIT_SLOP = { top: 15, bottom: 15, left: 12, right: 12 };
 
 // What the rail last showed, whose it was and when it last asked. Outside the
 // component, so a Home that is built again paints the cards it had at once
@@ -187,7 +188,7 @@ function describeCard(card, { t, theme, navigation }) {
 }
 
 /**
- * "From Explore" on Home, for everybody: a rail of cards from Explore - your
+ * Explore on Home, for everybody: a rail of cards from Explore - your
  * centre and its new records, the newest exercises people have shared, posts
  * from the centres you train in, one of Denmark's strongest - and the ways in
  * for somebody who has none of those yet. Which cards, and in what order, is
@@ -199,8 +200,11 @@ function describeCard(card, { t, theme, navigation }) {
  * The block never goes away and never shows an error: before the first answer
  * it is two still placeholders, and after it there are always cards, even when
  * every question failed.
+ *
+ * With a home centre, the rail starts with it (HomeGymCard): `people` are
+ * the friends Home has loaded, for how many of them are training there now.
  */
-export default function ExploreCarousel({ refreshKey = 0 }) {
+export default function ExploreCarousel({ refreshKey = 0, people = [] }) {
   const { t } = useTranslation();
   const navigation = useNavigation();
   const colorScheme = useColorScheme();
@@ -293,29 +297,15 @@ export default function ExploreCarousel({ refreshKey = 0 }) {
 
   return (
     <View>
-      <View style={styles.header}>
-        <ThemedText
-          style={styles.label}
-          setColor={theme.quietText}
-          accessibilityRole="header"
-          numberOfLines={1}
-        >
-          {t("homeExplore.title")}
-        </ThemedText>
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel={t("homeExplore.openA11y")}
-          hitSlop={OPEN_HIT_SLOP}
-          onPress={() => {
-            expireFeed();
-            navigation.navigate("ExplorePage");
-          }}
-        >
-          <ThemedText style={styles.action} setColor={theme.primaryText}>
-            {t("homeExplore.open")}
-          </ThemedText>
-        </TouchableOpacity>
-      </View>
+      <HomeSectionHeader
+        title={t("explore.title")}
+        actionLabel={t("common.seeAll")}
+        actionA11yLabel={t("homeExplore.openA11y")}
+        onAction={() => {
+          expireFeed();
+          navigation.navigate("ExplorePage");
+        }}
+      />
 
       <ScrollView
         horizontal
@@ -323,9 +313,20 @@ export default function ExploreCarousel({ refreshKey = 0 }) {
         snapToInterval={CARD_WIDTH + RAIL_GAP}
         snapToAlignment="start"
         decelerationRate="fast"
-        style={styles.railScroll}
         contentContainerStyle={styles.rail}
       >
+        {/* Your centre first: its name and who is there, before its records. */}
+        {feed?.homeGym?.id ? (
+          <HomeGymCard
+            gym={feed.homeGym}
+            friendsTrainingNow={countFriendsTrainingAt(people, feed.homeGym.id)}
+            onPress={() => {
+              expireFeed();
+              navigation.navigate("GymLeaderboardPage", { gym_id: feed.homeGym.id });
+            }}
+          />
+        ) : null}
+
         {cards ? (
           cards.map((card) => {
             const view = describeCard(card, { t, theme, navigation });

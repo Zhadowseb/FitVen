@@ -15,6 +15,9 @@ export default StyleSheet.create({
     alignItems: "center",
     gap: 10,
   },
+  barWithoutMic: {
+    paddingRight: 14,
+  },
   placeholder: {
     flex: 1,
     minWidth: 0,

@@ -1,98 +1,56 @@
 import { StyleSheet, View, useColorScheme } from "react-native";
 
-import { Colors } from "../../../../Resources/GlobalStyling/colors";
+import { Colors, withAlpha } from "../../../../Resources/GlobalStyling/colors";
+import { CARD_HEIGHT, CARD_STEP, CARD_WIDTH } from "../SplitFan/SplitFanStyle";
 
-// Placeholder shapes while the first load runs, so the week strip and today's
-// card do not sit empty with no explanation.
+// Where the split fan will be, while the first load runs: the card in front
+// and one behind on each side, still - a shimmer would be one more thing
+// moving on Home.
 export default function HomeSkeleton() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
-  const blockColor =
-    colorScheme === "light" ? "rgba(15,17,22,0.06)" : "rgba(255,255,255,0.06)";
+  const card = {
+    backgroundColor: theme.cardBackground,
+    borderColor: withAlpha(theme.title, 0.08),
+  };
 
   return (
-    <View>
-      <View style={styles.weekRow}>
-        {Array.from({ length: 7 }).map((_, index) => (
-          <View key={index} style={styles.weekCell}>
-            <View style={[styles.weekLabel, { backgroundColor: blockColor }]} />
-            <View style={[styles.weekNumber, { backgroundColor: blockColor }]} />
-          </View>
-        ))}
-      </View>
-
-      <View
-        style={[
-          styles.card,
-          {
-            backgroundColor: theme.cardBackground,
-            borderColor: theme.cardBorder,
-          },
-        ]}
-      >
-        <View style={[styles.cardImage, { backgroundColor: blockColor }]} />
-        <View style={styles.cardBody}>
-          <View style={[styles.cardTitle, { backgroundColor: blockColor }]} />
-          <View style={[styles.cardMeta, { backgroundColor: blockColor }]} />
-          <View style={[styles.cardButton, { backgroundColor: blockColor }]} />
-        </View>
-      </View>
+    <View style={styles.fan} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {[-1, 1, 0].map((offset) => (
+        <View
+          key={offset}
+          style={[
+            styles.card,
+            card,
+            {
+              transform: [
+                { translateX: offset * CARD_STEP },
+                { translateY: Math.abs(offset) * 20 },
+                { rotate: `${offset * 8}deg` },
+                { scale: 1 - Math.abs(offset) * 0.06 },
+              ],
+            },
+          ]}
+        />
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  weekRow: {
-    marginTop: 16,
-    marginHorizontal: 20,
-    flexDirection: "row",
-    gap: 6,
-  },
-  weekCell: {
-    flex: 1,
-    alignItems: "center",
-    gap: 6,
-    paddingTop: 6,
-  },
-  weekLabel: {
-    width: 18,
-    height: 7,
-    borderRadius: 4,
-  },
-  weekNumber: {
-    width: 14,
-    height: 11,
-    borderRadius: 2,
-  },
-  card: {
-    marginTop: 14,
-    marginHorizontal: 20,
-    borderRadius: 18,
-    borderWidth: 1,
+  fan: {
+    height: CARD_HEIGHT + 52,
+    marginTop: 6,
     overflow: "hidden",
   },
-  cardImage: {
-    height: 112,
-  },
-  cardBody: {
-    paddingHorizontal: 18,
-    paddingTop: 12,
-    paddingBottom: 12,
-    gap: 8,
-  },
-  cardTitle: {
-    width: "58%",
-    height: 18,
-    borderRadius: 6,
-  },
-  cardMeta: {
-    width: "38%",
-    height: 11,
-    borderRadius: 5,
-  },
-  cardButton: {
-    marginTop: 4,
-    height: 42,
-    borderRadius: 14,
+  card: {
+    position: "absolute",
+    top: 8,
+    left: "50%",
+    width: CARD_WIDTH,
+    height: CARD_HEIGHT,
+    marginLeft: -CARD_WIDTH / 2,
+    borderRadius: 22,
+    borderWidth: 1.5,
   },
 });

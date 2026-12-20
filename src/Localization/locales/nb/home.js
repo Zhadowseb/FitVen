@@ -173,4 +173,40 @@ export default {
     saveFailedMessage: "Notatet på innlegget kunne ikke oppdateres.",
     saving: "Lagrer...",
   },
+  // The Home sections (design/screens/flow-home.html, H1): who is training
+  // now, the friends row, your centre and the split as a fan of cards.
+  sections: {
+    // The friends training right now; {count} is how many.
+    trainingNow: "Trener nå · {count}",
+    friends: "Venner",
+    // Under a face in the friends row: when they last trained.
+    days: { one: "{count} dag", other: "{count} dager" },
+    followFriends: "Følg vennene dine",
+    followFriendsSub: "Se når de trener.",
+    followMore: "Følg flere",
+    followMoreFriends: "Følg flere venner",
+    findFriends: "Finn venner",
+    find: "Finn",
+    openFriend: "Åpne profilen til {name}, {when}",
+    // Under the numbers on your centre's card. The first counts only the
+    // people you follow - the app cannot see anybody else's workouts.
+    friendsTrainingNow: { one: "venn trener nå", other: "venner trener nå" },
+    fitvenUsers: { one: "bruker FitVen", other: "bruker FitVen" },
+    centreA11y: "Senteret ditt, {name}, {stats}",
+    // The split cards at the bottom.
+    emptyWorkoutSub: "Velg øvelser selv",
+    splitCardA11y: "Start {name}, {exercises}, omtrent {minutes} min",
+    showCard: "Vis {name}",
+    // Without a split: the last few workouts, each with Repeat.
+    recentWorkouts: "Dine siste økter",
+    freeWorkout: "Fri trening",
+    repeat: "Gjenta",
+    repeatA11y: "Gjenta {name}",
+    recentMeta: "{exercises} · {when}",
+    // Nothing trained yet.
+    firstWorkout: "Din første økt",
+    noWorkoutsYet: "Ingen økter ennå",
+    noWorkoutsYetSub: "Start en tom økt, og legg til øvelser underveis.",
+    cheerFailed: "Heiaropet ditt kunne ikke sendes.",
+  },
 };

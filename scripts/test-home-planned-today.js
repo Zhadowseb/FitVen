@@ -347,7 +347,6 @@ function checkTheCard() {
   const quickStart = read("src/Pages/HomePage/Components/QuickStartCard/QuickStartCard.js");
   const card = read("src/Pages/HomePage/Components/QuickStartCard/PlannedWorkoutCard.js");
   const cardStyle = read("src/Pages/HomePage/Components/QuickStartCard/PlannedWorkoutCardStyle.js");
-  const home = read("src/Pages/HomePage/HomePage.js");
   const split = read("src/Pages/HomePage/Components/SplitCards/SplitCards.js");
 
   const runningAt = quickStart.indexOf("if (runningWorkout) {");
@@ -437,11 +436,9 @@ function checkTheCard() {
   );
 
   // The split marks nothing as next while there is a plan, and its cards
-  // still open their session.
-  assert.ok(
-    /suppressUpNext=\{Boolean\(openToday\?\.first && !openToday\.first\.isRunning\)\}/.test(home),
-    "Home does not tell the split to stop marking a card as next while a workout is planned"
-  );
+  // still open their session. (Home itself no longer draws these cards: the
+  // H1 redesign shows a planned or running workout in the player bar over the
+  // tabs, and the split as a fan - scripts/test-home-sections.js.)
   assert.ok(
     /const isUpNext = Boolean\(group\.isUpNext\) && !suppressUpNext;/.test(split) &&
       !/group\.isUpNext \?/.test(split) &&
@@ -453,19 +450,6 @@ function checkTheCard() {
     "the split cards can no longer be pressed"
   );
 
-  // Opening the planned workout creates nothing, and hands WorkoutPage the
-  // same fields every other way in does.
-  const continueToday = home.slice(
-    home.indexOf("const continueToday = useCallback("),
-    home.indexOf("const upNext = ")
-  );
-
-  assert.ok(
-    !/startWorkout\(|createQuickWorkout|copyWorkoutToStandaloneDate/.test(continueToday) &&
-      /program_id: workout\.programId/.test(continueToday) &&
-      /date: workout\.date/.test(continueToday),
-    "opening today's planned workout makes a new one, or opens it without its day"
-  );
 
   // §6: the plus in the bottom bar still makes a new workout.
   const nav = read("src/Resources/ThemedComponents/ThemedBottomNavigation.js");
