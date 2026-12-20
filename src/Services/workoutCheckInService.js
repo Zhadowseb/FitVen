@@ -29,7 +29,7 @@ import {
   markCheckInPrompted,
   markCheckInSeen,
 } from "@utils/workoutCheckIn";
-import { getWorkoutClockSeconds, isWorkoutClockRunning } from "@utils/workoutClock";
+import { getWorkoutClockSeconds } from "@utils/workoutClock";
 import { subscribeWorkoutDataChanges } from "@utils/workoutDataEvents";
 import * as notificationService from "./notificationService";
 import * as restCountUpService from "./restCountUpService";
@@ -173,10 +173,37 @@ function createController(db, listener) {
     publish({ status: "ended", workout, endsAt: null, elapsedTime: endClock, record });
   }
 
+  // The workout in progress - or, with none, the one the stored record is
+  // about, if it is still not finished: a walk left running comes back
+  // paused with the night banked when it is opened again, and a paused
+  // workout started more than eight hours ago is no longer "in progress".
+  async function findWorkout(now) {
+    const inProgress = await workoutService.getWorkoutInProgress(db, { now });
+
+    if (inProgress) {
+      return inProgress;
+    }
+
+    const stored = await readRecord();
+
+    if (!stored?.workoutId) {
+      return null;
+    }
+
+    const row = await workoutService.getCheckInWorkout(db, stored.workoutId);
+
+    if (!row || Number(row.done) === 1) {
+      await writeRecord(null);
+      return null;
+    }
+
+    return row;
+  }
+
   // The app is in front: is there a question to ask, or a workout to end?
   async function check() {
     const now = getCurrentStoredTimestampSeconds();
-    const workout = await workoutService.getWorkoutInProgress(db, { now });
+    const workout = await findWorkout(now);
 
     if (!workout) {
       if (shown.status !== "ended") {
@@ -186,18 +213,6 @@ function createController(db, listener) {
     }
 
     let record = checkInRecordFor(await readRecord(), workout);
-
-    if (!isWorkoutClockRunning(workout)) {
-      // Paused by hand once the question was due: somebody is there.
-      if (record.promptedAt !== null || getWorkoutClockSeconds(workout, now) >= record.askAtClock) {
-        record = markCheckInAnswered(record, { workout, nowSeconds: now });
-        await writeRecord(record);
-      }
-
-      publish(NONE);
-      return;
-    }
-
     const status = checkInStatus({ workout, record, nowSeconds: now });
 
     if (status.status === "end") {
@@ -283,7 +298,7 @@ function createController(db, listener) {
     answer(stillTraining) {
       return run(async () => {
         const now = getCurrentStoredTimestampSeconds();
-        const workout = await workoutService.getActiveWorkoutTimer(db);
+        const workout = await findWorkout(now);
 
         if (!workout) {
           publish(NONE);

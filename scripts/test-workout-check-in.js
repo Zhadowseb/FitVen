@@ -1,6 +1,6 @@
 // "Are you still training?" for a workout left running. What must hold:
-// - nothing is asked before the clock has run six hours, and a paused clock
-//   never counts;
+// - nothing is asked before the clock has run six hours; a clock stopped
+//   before them is left alone, one stopped past them is asked about too;
 // - the half hour counts from when the question is shown, not from the six
 //   hours, so a workout is never ended without having been asked;
 // - "No", or no answer in half an hour, ends it with its clock as it was the
@@ -101,9 +101,18 @@ const running = (extra = {}) => ({
   assert.strictEqual(checkInStatus({ workout: resumed, record, nowSeconds: START + 8 * HOUR }).status, "ask");
   assert.strictEqual(checkInStatus({ workout: resumed, record, nowSeconds: START + 7 * HOUR }).status, "none");
 
-  // A paused clock is not being trained, however long ago it started.
-  const paused = running({ timer_start: null, elapsed_time: 9 * HOUR });
-  assert.strictEqual(checkInStatus({ workout: paused, record, nowSeconds: START + 20 * HOUR }).status, "none");
+  // A clock stopped before the six hours is left alone, however long ago it
+  // started, and needs no reminder.
+  const pausedEarly = running({ timer_start: null, elapsed_time: 2 * HOUR });
+  assert.deepStrictEqual(checkInStatus({ workout: pausedEarly, record, nowSeconds: START + 20 * HOUR }), {
+    status: "none",
+    askInSeconds: null,
+  });
+
+  // A clock stopped past them is asked about all the same: nobody has to have
+  // stopped it (a walk reopened comes back paused with the night banked).
+  const pausedLate = running({ timer_start: null, elapsed_time: 9 * HOUR });
+  assert.strictEqual(checkInStatus({ workout: pausedLate, record, nowSeconds: START + 20 * HOUR }).status, "ask");
 
   assert.strictEqual(checkInStatus({ workout: running({ done: 1 }), record, nowSeconds: START + 9 * HOUR }).status, "none");
   assert.strictEqual(checkInStatus({ workout: null, record, nowSeconds: START }).status, "none");
@@ -141,6 +150,43 @@ const running = (extra = {}) => ({
 
   // "No" at once: the same time.
   assert.strictEqual(checkInEndClock(record, 20 * HOUR), 90 * MINUTE);
+}
+
+/* --------------------- a walk reopened: its clock banked to now, stopped -- */
+
+{
+  let record = checkInRecordFor(null, running({ workout_type: "Walk" }));
+
+  record = markCheckInSeen(record, { workout: running({ workout_type: "Walk" }), nowSeconds: START + 90 * MINUTE });
+
+  // Opened 20 hours in: the walk screen banks the night and stops the clock
+  // before anything is asked.
+  const opened = START + 20 * HOUR;
+  const banked = running({ workout_type: "Walk", timer_start: null, elapsed_time: 20 * HOUR });
+
+  assert.strictEqual(markCheckInSeen(record, { workout: banked, nowSeconds: opened }), record, "not seen at 20 hours");
+  assert.strictEqual(checkInStatus({ workout: banked, record, nowSeconds: opened }).status, "ask");
+
+  record = markCheckInPrompted(record, { nowSeconds: opened });
+  assert.deepStrictEqual(checkInStatus({ workout: banked, record, nowSeconds: opened + 30 * MINUTE }), {
+    status: "end",
+    endClock: 90 * MINUTE,
+  });
+  assert.strictEqual(checkInEndClock(record, 20 * HOUR), 90 * MINUTE, "No at once: the same");
+}
+
+{
+  const service = read("src/Services/workoutCheckInService.js");
+
+  assert.ok(
+    /async function findWorkout[\s\S]*getCheckInWorkout\(db, stored\.workoutId\)/.test(service),
+    "with nothing in progress, the workout asked about is looked up by its id"
+  );
+  assert.ok(
+    /answer\(stillTraining\)[\s\S]*findWorkout\(now\)/.test(service),
+    "an answer finds a stopped workout too"
+  );
+  assert.ok(!/markCheckInAnswered[\s\S]{0,40}isWorkoutClockRunning/.test(service), "a stopped clock is no yes");
 }
 
 /* ------------------------------------------------------ the end's clock -- */

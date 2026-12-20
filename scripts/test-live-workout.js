@@ -750,9 +750,11 @@ const build = (rows, extra = {}) =>
   assert.match(app, /parseLiveWorkoutFinishUrl\(url\)/);
   assert.match(app, /Linking\.getInitialURL\(\)/);
   assert.match(app, /finishRequestKey: Date\.now\(\)/);
+  // A tap on the rest reminder goes back to the workout, not the history.
+  assert.match(app, /const responseKind = response\?\.notification\?\.request\?\.content\?\.data\?\.kind;/);
   assert.match(
     app,
-    /data\?\.kind ===\s*notificationService\.REST_FINISHED_NOTIFICATION_KIND\s*\) \{\s*return;/
+    /responseKind === notificationService\.REST_FINISHED_NOTIFICATION_KIND \|\|[\s\S]{0,120}\) \{\s*return;/
   );
   assert.match(
     read("src/Pages/WorkoutPage/WorkoutTypes/Resistance/Resistance.js"),

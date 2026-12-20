@@ -10,8 +10,12 @@
 // opened without being asked. The reminder that goes off at six hours while
 // the app is away (workoutCheckInService) only brings the question up.
 //
-// Only a running clock counts. A paused workout is not being trained, and it
-// stops being "the one in progress" after eight hours anyway (workoutClock).
+// It is the clock that counts, running or not: a clock that stopped past the
+// six hours is asked about too. Nobody has to have stopped it - a walk whose
+// clock was running when the app was closed comes back paused when it is
+// opened again, with the whole night banked (walkTrackerService.openWalk).
+// A clock stopped before the six hours is left alone; nothing is asked, and
+// no reminder is left for it.
 //
 // Pure: the service reads the workout and the stored record, passes the time
 // in, and writes back what these return.
@@ -81,13 +85,13 @@ export function checkInEndClock(record, clock) {
 
 /**
  * Where `workout` stands at `nowSeconds`:
- *   { status: "none" }                          not running, or not six hours yet
- *     with `askInSeconds` while it runs
+ *   { status: "none", askInSeconds }            not six hours yet; `askInSeconds`
+ *                                               while the clock runs, else null
  *   { status: "ask", endsInSeconds }            the question, and how long is left
  *   { status: "end", endClock }                 not answered in time: end it
  */
 export function checkInStatus({ workout, record, nowSeconds }) {
-  if (!workout || Number(workout.done) === 1 || !isWorkoutClockRunning(workout)) {
+  if (!workout || Number(workout.done) === 1) {
     return { status: "none", askInSeconds: null };
   }
 
@@ -96,7 +100,7 @@ export function checkInStatus({ workout, record, nowSeconds }) {
   const askAt = toSeconds(record?.askAtClock) ?? CHECK_IN_AFTER_SECONDS;
 
   if (clock < askAt) {
-    return { status: "none", askInSeconds: askAt - clock };
+    return { status: "none", askInSeconds: isWorkoutClockRunning(workout) ? askAt - clock : null };
   }
 
   const promptedAt = toSeconds(record?.promptedAt);
@@ -112,12 +116,12 @@ export function checkInStatus({ workout, record, nowSeconds }) {
 }
 
 /**
- * The app is open, with `workout` running: it has been seen. Nothing changes
- * once the question is due - opening the app to find the question is not
- * being seen training, or the time it ends with would be now.
+ * The app is open, with `workout` in progress: it has been seen. Nothing
+ * changes once the question is due - opening the app to find the question is
+ * not being seen training, or the time it ends with would be now.
  */
 export function markCheckInSeen(record, { workout, nowSeconds }) {
-  if (!workout || !isWorkoutClockRunning(workout)) {
+  if (!workout || Number(workout.done) === 1) {
     return record;
   }
 
@@ -139,10 +143,7 @@ export function markCheckInPrompted(record, { nowSeconds }) {
   return { ...record, promptedAt: Math.trunc(Number(nowSeconds) || 0) };
 }
 
-/**
- * "Yes, still training" - or the workout paused or resumed by hand, which
- * says as much: asked again six hours on, and seen now.
- */
+/** "Yes, still training": asked again six hours on, and seen now. */
 export function markCheckInAnswered(record, { workout, nowSeconds }) {
   const clock = getWorkoutClockSeconds(workout, nowSeconds);
 
