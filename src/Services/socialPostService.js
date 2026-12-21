@@ -343,18 +343,13 @@ function mapPostAuthor(row) {
   };
 }
 
-// Signing runs once over a whole list rather than per row, so a feed of twenty
-// posts is one request and not twenty.
+// One post's author, signed. A list is signed in one request for all of its
+// authors (mapPostsWithLikes), so a feed of twenty posts is one request and
+// not twenty.
 async function withAuthorAvatar(post) {
   await attachAvatarUrls([post], (entry) => entry.author);
 
   return post;
-}
-
-async function withAuthorAvatars(posts) {
-  await attachAvatarUrls(posts, (entry) => entry.author);
-
-  return posts;
 }
 
 function mapSocialPostRow(row, likesByPostId = new Map(), likedPostIds = new Set()) {
@@ -1364,15 +1359,8 @@ export async function deleteWorkoutSummaryPostForWorkout(db, { workoutId }) {
   return { skipped: false };
 }
 
-// Rows as cards: each post with its likes, whether the viewer has liked it,
-// and its author's avatar. The feed and the centre posts read it the same way.
-async function mapPostsWithLikes(posts, user) {
-  const postIds = (posts ?? []).map((post) => post.id).filter(Boolean);
-
-  if (!postIds.length) {
-    return [];
-  }
-
+// Each post's likes, and which of them the viewer has liked.
+async function fetchPostLikes(postIds, user) {
   const { data: likes, error: likesError } = await supabase
     .from(SOCIAL_POST_LIKE_TABLE)
     .select("post_id, user_id")
@@ -1397,9 +1385,7 @@ async function mapPostsWithLikes(posts, user) {
     }
   });
 
-  return withAuthorAvatars(
-    posts.map((post) => mapSocialPostRow(post, likesByPostId, likedPostIds))
-  );
+  return { likesByPostId, likedPostIds };
 }
 
 // Posts only know their centre once 20260925110000_a-post-knows-its-centre.sql
@@ -1423,15 +1409,17 @@ function mapPostGym(row) {
   };
 }
 
-/** The centre each post's workout was done in, as `post.gym`, or null. */
-async function attachPostGyms(posts) {
-  const ids = posts.map((post) => post.id).filter(Boolean);
-
-  if (postCentresUnavailable || ids.length === 0) {
-    return posts;
+/**
+ * The centre each post's workout was done in, by post id, or null when the
+ * centres cannot be read. Never throws: a card without its centre is still a
+ * card.
+ */
+async function fetchPostGyms(postIds) {
+  if (postCentresUnavailable) {
+    return null;
   }
 
-  const { data, error } = await supabase.from(SOCIAL_POST_TABLE).select(POST_GYM_SELECT).in("id", ids);
+  const { data, error } = await supabase.from(SOCIAL_POST_TABLE).select(POST_GYM_SELECT).in("id", postIds);
 
   if (error) {
     if (isMissingSocialPostSchemaError(error)) {
@@ -1440,12 +1428,45 @@ async function attachPostGyms(posts) {
       console.warn("Could not read the posts' centres:", error);
     }
 
-    return posts;
+    return null;
   }
 
-  const gymByPostId = new Map((data ?? []).map((row) => [row.id, mapPostGym(row)]));
+  return new Map((data ?? []).map((row) => [row.id, mapPostGym(row)]));
+}
 
-  return posts.map((post) => ({ ...post, gym: gymByPostId.get(post.id) ?? post.gym ?? null }));
+// Rows as cards: each post with its likes, whether the viewer has liked it,
+// its author's avatar and, as `post.gym`, its centre. The feed, the centre
+// posts and a person's posts all read them this way.
+//
+// The three need only the rows, not one another, so they are asked for at the
+// same time: one wait after the posts instead of three in a row. Likes that
+// cannot be read fail the list, as they always did; an avatar or a centre that
+// cannot be had is left off the card.
+async function mapPostsWithLikes(posts, user) {
+  const rows = posts ?? [];
+  const postIds = rows.map((post) => post.id).filter(Boolean);
+
+  if (!postIds.length) {
+    return [];
+  }
+
+  // The authors are signed in place while the likes and centres are on their
+  // way, and put on the cards once all three are in.
+  const authors = rows.map(mapPostAuthor);
+  const [{ likesByPostId, likedPostIds }, gymByPostId] = await Promise.all([
+    fetchPostLikes(postIds, user),
+    fetchPostGyms(postIds),
+    attachAvatarUrls(authors),
+  ]);
+
+  return rows.map((row, index) => {
+    const post = {
+      ...mapSocialPostRow(row, likesByPostId, likedPostIds),
+      author: authors[index],
+    };
+
+    return gymByPostId ? { ...post, gym: gymByPostId.get(row.id) ?? null } : post;
+  });
 }
 
 /**
@@ -1480,7 +1501,7 @@ export async function getCentrePosts({ user, gymIds = [], limit = 12 }) {
     throw normalizeSocialPostError(error);
   }
 
-  return attachPostGyms(await mapPostsWithLikes(posts ?? [], user));
+  return mapPostsWithLikes(posts ?? [], user);
 }
 
 /**
@@ -1529,7 +1550,7 @@ export async function getWorkoutSummaryPostsByAuthor({
     throw normalizeSocialPostError(error);
   }
 
-  const posts = await attachPostGyms(await mapPostsWithLikes(data ?? [], user));
+  const posts = await mapPostsWithLikes(data ?? [], user);
 
   return {
     posts,
@@ -1537,29 +1558,54 @@ export async function getWorkoutSummaryPostsByAuthor({
   };
 }
 
+// The users whose profile row the feed has seen to, by id. A profile does not
+// stop existing while the app runs, so the feed asks once per user rather than
+// in front of every page on every visit. A check that fails is forgotten, so
+// the next page asks again.
+const ownProfileChecks = new Map();
+
+function ensureOwnProfileOnce(user) {
+  if (!ownProfileChecks.has(user.id)) {
+    ownProfileChecks.set(
+      user.id,
+      ensureOwnProfile(user).catch((error) => {
+        ownProfileChecks.delete(user.id);
+        throw error;
+      })
+    );
+  }
+
+  return ownProfileChecks.get(user.id);
+}
+
 export async function getWorkoutSummaryFeed({ user, limit = 10, offset = 0 }) {
   if (!user?.id) {
     return [];
   }
 
-  await ensureOwnProfile(user);
   const normalizedLimit = Math.max(1, normalizeInteger(limit, 10));
   const normalizedOffset = Math.max(0, normalizeInteger(offset, 0));
 
-  const { data: posts, error: postsError } = await supabase
-    .from(SOCIAL_POST_TABLE)
-    .select(SOCIAL_POST_SELECT_FIELDS)
-    .eq("post_type", WORKOUT_SUMMARY_POST_TYPE)
-    .is("deleted_at", null)
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: false })
-    .range(normalizedOffset, normalizedOffset + normalizedLimit - 1);
+  // The profile is made on first use, but the posts do not wait for it: which
+  // posts the viewer may see is decided by follows (the post policies), not by
+  // the viewer's own profile row.
+  const [{ data: posts, error: postsError }] = await Promise.all([
+    supabase
+      .from(SOCIAL_POST_TABLE)
+      .select(SOCIAL_POST_SELECT_FIELDS)
+      .eq("post_type", WORKOUT_SUMMARY_POST_TYPE)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(normalizedOffset, normalizedOffset + normalizedLimit - 1),
+    ensureOwnProfileOnce(user),
+  ]);
 
   if (postsError) {
     throw normalizeSocialPostError(postsError);
   }
 
-  return attachPostGyms(await mapPostsWithLikes(posts ?? [], user));
+  return mapPostsWithLikes(posts ?? [], user);
 }
 
 export async function getWorkoutSummaryPostById({ user, postId }) {

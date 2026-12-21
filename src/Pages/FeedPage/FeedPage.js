@@ -1,9 +1,8 @@
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  AppState,
   FlatList,
   Pressable,
   RefreshControl,
@@ -17,36 +16,17 @@ import { useTranslation } from "@localization";
 
 import styles from './FeedPageStyle';
 import WorkoutSummaryCard from './Components/WorkoutSummaryCard/WorkoutSummaryCard';
+import FeedSkeleton from './Components/FeedSkeleton/FeedSkeleton';
 import EditPostNoteSheet from "../../Resources/Components/EditPostNoteSheet";
 import { Colors, withAlpha } from "../../Resources/GlobalStyling/colors";
 import Delete from "../../Resources/Icons/UI-icons/Delete";
 import EditSocialPost from "../../Resources/Icons/UI-icons/EditSocialPost";
 import Flag from "../../Resources/Icons/UI-icons/Flag";
-import {
-  gymService,
-  musicService,
-  notificationService,
-  programService,
-  socialPostService,
-  socialService,
-  weightliftingService,
-} from "../../Services";
-import {
-  formatDate,
-  getTodaysDate,
-  addDays,
-  getCurrentWeekRange,
-  normalizeIsoDateString,
-  parseCustomDate,
-} from "../../Utils/dateUtils";
-import {
-  formatClockTime,
-  normalizeElapsedDurationSeconds,
-  normalizeStoredTimestampSeconds,
-} from "../../Utils/timeUtils";
+import { socialPostService, socialService } from "../../Services";
 import { requestOpenQuickWorkoutMenu } from "../../Utils/quickWorkoutMenuEvents";
 import { getWorkoutPostStatus, subscribeWorkoutPost } from "@utils/workoutPostEvents";
-import { workoutDisplayName, workoutTypeLabel } from "@utils/workoutTypeLabel";
+import { workoutDisplayName } from "@utils/workoutTypeLabel";
+import { recallFeed, rememberFeed } from "@utils/feedMemory";
 
 import {
   ThemedBottomSheet,
@@ -58,17 +38,6 @@ import {
 import { useAuth } from '../../Contexts/AuthContext';
 
 const WORKOUT_SUMMARY_FEED_PAGE_SIZE = 6;
-const MINUTES_PER_SET_ESTIMATE = 2.5;
-const MINUTES_ROUNDING_STEP = 5;
-const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
-
-// Whole-day index (UTC midnight based) so week-boundary math is DST-safe.
-function getLocalDateIndex(date) {
-  return Math.floor(
-    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) /
-      MILLISECONDS_PER_DAY
-  );
-}
 
 function getWorkoutSummaryDisplayTitle(post, t) {
   const title = String(post?.title ?? "").trim();
@@ -82,105 +51,37 @@ function getWorkoutSummaryDisplayTitle(post, t) {
   return workoutDisplayName(title, t, workoutType) ?? title;
 }
 
-function getWorkoutTypeLabel(workoutType, t) {
-  return workoutTypeLabel(workoutType, t) ?? t("home.workoutType.workout");
-}
-
-// Monday-based index into the translated weekday labels, so the label is
-// looked up at render time and follows a language change.
-function getMondayBasedWeekdayIndex(date) {
-  return (date.getDay() + 6) % 7;
-}
-
-function getNextWorkoutDateParts(workout) {
-  if (!workout?.date) {
-    return null;
-  }
-
-  const workoutDate = parseCustomDate(workout.date);
-
-  return {
-    day: String(workoutDate.getDate()).padStart(2, "0"),
-    weekdayIndex: getMondayBasedWeekdayIndex(workoutDate),
-  };
-}
-
-function getCompletedWorkoutDetails(workout) {
-  const elapsedSeconds = normalizeElapsedDurationSeconds(workout?.elapsed_time, 0);
-  const startTimeSeconds = normalizeStoredTimestampSeconds(
-    workout?.original_start_time
-  );
-  const completedAt =
-    startTimeSeconds === null
-      ? ""
-      : formatClockTime(startTimeSeconds + elapsedSeconds);
-
-  return {
-    completedAt,
-    durationMinutes:
-      elapsedSeconds > 0 ? Math.max(1, Math.round(elapsedSeconds / 60)) : 0,
-  };
-}
-
-// The hero state holds numbers and raw labels; the text the card shows is
-// built here, at render time, so it is never frozen in the language the
-// snapshot was loaded in.
-function buildHeroCardWorkout(hero, t) {
-  const typeLabel = getWorkoutTypeLabel(hero.workoutType, t);
-  const metaItems = [];
-
-  if (hero.exerciseCount > 0) {
-    metaItems.push(t("common.exercises", { count: hero.exerciseCount }));
-  }
-
-  if (hero.totalSets > 0) {
-    metaItems.push(t("common.sets", { count: hero.totalSets }));
-
-    if (hero.estimatedMinutes > 0) {
-      metaItems.push(t("home.hero.estimatedMinutes", { count: hero.estimatedMinutes }));
-    }
-  }
-
-  return {
-    ...hero,
-    typeLabel,
-    title: hero.label ?? typeLabel,
-    metaItems,
-    durationLabel:
-      hero.durationMinutes > 0
-        ? t("home.hero.minutesShort", { count: hero.durationMinutes })
-        : "",
-  };
-}
-
 export default function FeedPage() {
   const { t } = useTranslation();
   const db = useSQLiteContext();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
   const primaryTextColor = theme.primaryText ?? theme.primary;
-  const todayDate = getTodaysDate();
-  const [circlePreview, setCirclePreview] = useState({
-    currentUser: null,
-    people: [],
-  });
-  const [isLoadingCirclePreview, setIsLoadingCirclePreview] = useState(true);
-  const [circlePreviewError, setCirclePreviewError] = useState("");
-  // What the viewer's own music poller last saw, for their own tile. Module
-  // state in musicService, mirrored here so a change re-renders the strip.
-  const [ownNowPlaying, setOwnNowPlaying] = useState(() =>
-    musicService.getCurrentNowPlaying()
+  const navigation = useNavigation();
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
+  // A token refresh hands the screen a new user object for the same person,
+  // about once an hour, and the feed used to load again from scratch each
+  // time. Read through this, the loader depends on who is signed in instead.
+  const userRef = useRef(user);
+  userRef.current = user;
+  // The tab is mounted from nothing on every visit. It starts from the page it
+  // showed last (Utils/feedMemory.js), and the focus load below replaces it.
+  const [rememberedPosts] = useState(() => recallFeed(userId));
+  const [workoutSummaryPosts, setWorkoutSummaryPosts] = useState(
+    () => rememberedPosts ?? []
   );
-
-  useEffect(() => musicService.subscribeNowPlaying(setOwnNowPlaying), []);
-  const [workoutSummaryPosts, setWorkoutSummaryPosts] = useState([]);
   const [hasLoadedWorkoutSummaryFeed, setHasLoadedWorkoutSummaryFeed] =
-    useState(false);
+    useState(() => rememberedPosts !== null);
   const [workoutSummaryFeedFailed, setWorkoutSummaryFeedFailed] =
     useState(false);
-  const [hasLoadedHomeSnapshot, setHasLoadedHomeSnapshot] = useState(false);
-  const [homeSnapshotError, setHomeSnapshotError] = useState("");
-  const [isRefreshingHome, setIsRefreshingHome] = useState(false);
+  // For the empty feed's card: true when the viewer follows nobody. Null until
+  // the feed has come back empty and that has been asked.
+  const [followsNobody, setFollowsNobody] = useState(null);
+  // Counts the refreshes that loaded, so an empty feed asks about follows
+  // again after each one - you may have followed somebody since.
+  const [feedLoadCount, setFeedLoadCount] = useState(0);
+  const [isRefreshingFeed, setIsRefreshingFeed] = useState(false);
   const [workoutSummaryLoadingMore, setWorkoutSummaryLoadingMore] =
     useState(false);
   const [updatingLikePostId, setUpdatingLikePostId] = useState(null);
@@ -196,317 +97,14 @@ export default function FeedPage() {
   const [reportReason, setReportReason] = useState(null);
   const [reportNote, setReportNote] = useState("");
   const [isReportWorking, setIsReportWorking] = useState(false);
-  const [weekDays, setWeekDays] = useState([]);
-  const [heroWorkout, setHeroWorkout] = useState(null);
-  const [nextWorkoutInfo, setNextWorkoutInfo] = useState(null);
-  const [activeProgramSnapshot, setActiveProgramSnapshot] = useState(null);
-  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const workoutSummaryFeedOffsetRef = useRef(0);
   const workoutSummaryFeedHasMoreRef = useRef(true);
   const workoutSummaryFeedLoadingRef = useRef(false);
   const workoutSummaryFeedPendingResetRef = useRef(false);
-  const navigation = useNavigation();
-  const { user } = useAuth();
-
-  // Today's snapshots are wanted twice in the same focus pass - once for the
-  // hero card and once for the activity ring - and building them is most of
-  // the work Home does. Overlapping calls share one fetch; anything that
-  // starts after it settles gets fresh data, so nothing is ever cached stale.
-  const todaySnapshotsRef = useRef(null);
-
-  const fetchTodaySnapshots = useCallback(() => {
-    const inFlight = todaySnapshotsRef.current;
-
-    if (inFlight && inFlight.date === todayDate) {
-      return inFlight.promise;
-    }
-
-    const promise = programService
-      .getTodayWorkoutSnapshots(db, { date: todayDate })
-      .finally(() => {
-        if (todaySnapshotsRef.current?.promise === promise) {
-          todaySnapshotsRef.current = null;
-        }
-      });
-
-    todaySnapshotsRef.current = { date: todayDate, promise };
-
-    return promise;
-  }, [db, todayDate]);
-
-  const loadCirclePreview = useCallback(async () => {
-    if (!user?.id) {
-      setCirclePreview({
-        currentUser: null,
-        people: [],
-      });
-      setIsLoadingCirclePreview(false);
-      setCirclePreviewError("");
-      return;
-    }
-
-    setIsLoadingCirclePreview(true);
-    setCirclePreviewError("");
-
-    try {
-      const [nextCirclePreview, todayActivitySummary] = await Promise.all([
-        socialService.getCirclePreview({
-          user,
-          limit: 12,
-          date: todayDate,
-        }),
-        fetchTodaySnapshots().then((snapshots) =>
-          programService.getTodayActivitySummary(db, {
-            date: todayDate,
-            snapshots,
-          })
-        ),
-      ]);
-
-      // The viewer's own centre line comes from the local workout, not the
-      // cloud: the workout the summary points at, or for a planned one with
-      // no position yet, the viewer's own centre.
-      const homeGym = nextCirclePreview.currentUser?.homeGym ?? null;
-      let ownGym = await gymService.getGymForActivityTile(
-        todayActivitySummary.gymId,
-        homeGym?.id ?? null
-      );
-
-      if (!ownGym && todayActivitySummary.activityState === "planned" && homeGym) {
-        ownGym = { id: homeGym.id, shortName: homeGym.shortName, isHomeGym: true };
-      }
-
-      setCirclePreview({
-        ...nextCirclePreview,
-        currentUser: nextCirclePreview.currentUser
-          ? {
-              ...nextCirclePreview.currentUser,
-              activityState: todayActivitySummary.activityState,
-              activityDetail: todayActivitySummary.detail,
-              workoutType: todayActivitySummary.workoutType,
-              workoutLabel: todayActivitySummary.workoutLabel,
-              workoutId: todayActivitySummary.workoutId,
-              gym: ownGym,
-            }
-          : null,
-      });
-    } catch (error) {
-      setCirclePreview({
-        currentUser: null,
-        people: [],
-      });
-      setCirclePreviewError(
-        error instanceof Error ? error.message : t("home.circleLoadFailed")
-      );
-    } finally {
-      setIsLoadingCirclePreview(false);
-    }
-  }, [db, fetchTodaySnapshots, t, todayDate, user]);
-
-  const loadHomeSnapshot = useCallback(async () => {
-    try {
-      setHomeSnapshotError("");
-      const today = parseCustomDate(todayDate);
-      const { monday, sunday } = getCurrentWeekRange(today);
-      const tomorrow = addDays(today, 1);
-      const rangeEnd = addDays(today, 180);
-
-      const [
-        weekWorkoutsResult,
-        todaySnapshotsResult,
-        nextWorkoutResult,
-        activeProgramsResult,
-        unreadCountResult,
-      ] = await Promise.allSettled([
-        programService.getWorkoutCalendarWorkouts(db, {
-          startIsoDate: normalizeIsoDateString(formatDate(monday)),
-          endIsoDate: normalizeIsoDateString(formatDate(sunday)),
-        }),
-        fetchTodaySnapshots(),
-        programService.getNextUnfinishedCalendarWorkout(db, {
-          startIsoDate: normalizeIsoDateString(formatDate(tomorrow)),
-          endIsoDate: normalizeIsoDateString(formatDate(rangeEnd)),
-        }),
-        programService.getProgramsOverview(db),
-        notificationService.getUnreadNotificationCount({ user }),
-      ]);
-
-      // --- Week strip ---
-      const weekWorkouts =
-        weekWorkoutsResult.status === "fulfilled" ? weekWorkoutsResult.value : [];
-      const doneIsoDates = new Set(
-        weekWorkouts
-          .filter((workout) => Number(workout.done) === 1)
-          .map((workout) => workout.date_iso)
-      );
-      const todayIso = normalizeIsoDateString(todayDate);
-      const nextWeekDays = Array.from({ length: 7 }, (_, index) => {
-        const cellDate = addDays(monday, index);
-        const cellIso = normalizeIsoDateString(formatDate(cellDate));
-        return {
-          dateIso: cellIso,
-          weekdayIndex: index,
-          day: String(cellDate.getDate()).padStart(2, "0"),
-          done: doneIsoDates.has(cellIso),
-          isToday: cellIso === todayIso,
-        };
-      });
-      setWeekDays(nextWeekDays);
-
-      // --- Today hero ---
-      const todaySnapshots =
-        todaySnapshotsResult.status === "fulfilled" ? todaySnapshotsResult.value : [];
-      const todaysWorkouts = todaySnapshots.flatMap((snapshot) =>
-        (snapshot.workouts ?? []).map((workout) => ({
-          ...workout,
-          program_id: snapshot.program?.program_id ?? workout.program_id ?? null,
-          day: snapshot.day,
-        }))
-      );
-      const targetWorkout =
-        todaysWorkouts.find((workout) => Number(workout.done) !== 1) ??
-        todaysWorkouts[0] ??
-        null;
-
-      if (targetWorkout) {
-        const isCompleted = Number(targetWorkout.done) === 1;
-        const exerciseCount = targetWorkout.previewItems?.length ?? 0;
-        let totalSets = 0;
-
-        if (!isCompleted && targetWorkout.workout_type === "StrengthTraining") {
-          try {
-            const summary = await weightliftingService.getStrengthWorkoutSummary(
-              db,
-              targetWorkout.workout_id
-            );
-            totalSets = Number(summary?.totalSets) || 0;
-          } catch (error) {
-            console.warn("Could not load set count for today's workout:", error);
-          }
-        }
-
-        const estimatedMinutes =
-          Math.round((totalSets * MINUTES_PER_SET_ESTIMATE) / MINUTES_ROUNDING_STEP) *
-          MINUTES_ROUNDING_STEP;
-
-        setHeroWorkout({
-          workoutId: targetWorkout.workout_id,
-          workoutType: targetWorkout.workout_type,
-          label: targetWorkout.label ?? null,
-          exerciseCount,
-          totalSets,
-          estimatedMinutes,
-          weekday: targetWorkout.day?.Weekday,
-          programId: targetWorkout.program_id ?? null,
-          isCompleted,
-          isStarted: targetWorkout.original_start_time !== null,
-          isRunning: targetWorkout.timer_start !== null,
-          ...getCompletedWorkoutDetails(targetWorkout),
-        });
-      } else {
-        setHeroWorkout(null);
-      }
-
-      // --- Up next ---
-      const nextWorkout =
-        nextWorkoutResult.status === "fulfilled" ? nextWorkoutResult.value : null;
-      const nextWorkoutDateParts = getNextWorkoutDateParts(nextWorkout);
-
-      setNextWorkoutInfo(
-        nextWorkout && nextWorkoutDateParts
-          ? {
-              ...nextWorkout,
-              weekdayIndex: nextWorkoutDateParts.weekdayIndex,
-              day: nextWorkoutDateParts.day,
-              rawWeekday: nextWorkout.weekday,
-            }
-          : null
-      );
-
-      // --- Active program snapshot ---
-      const programsOverview =
-        activeProgramsResult.status === "fulfilled" ? activeProgramsResult.value : [];
-      const activeProgram = programsOverview.find(
-        (program) => program.status === "ACTIVE"
-      );
-
-      if (activeProgram) {
-        const totalWorkouts = Number(activeProgram.workout_count) || 0;
-        const completedWorkouts = Number(activeProgram.completed_workout_count) || 0;
-        const totalWeeks = Number(activeProgram.week_count) || 0;
-        const start = parseCustomDate(activeProgram.start_date);
-        const elapsedDays = Number.isNaN(start.getTime())
-          ? 0
-          : getLocalDateIndex(today) - getLocalDateIndex(start);
-        const currentWeek =
-          totalWeeks > 0
-            ? Math.min(totalWeeks, Math.max(1, Math.floor(Math.max(0, elapsedDays) / 7) + 1))
-            : 0;
-
-        setActiveProgramSnapshot({
-          programId: activeProgram.program_id,
-          programName: activeProgram.program_name,
-          startDate: activeProgram.start_date,
-          currentWeek,
-          totalWeeks,
-          completedWorkouts,
-          totalWorkouts,
-          progress: totalWorkouts > 0 ? completedWorkouts / totalWorkouts : 0,
-        });
-      } else {
-        setActiveProgramSnapshot(null);
-      }
-
-      // --- Notifications ---
-      const unreadCount =
-        unreadCountResult.status === "fulfilled" ? unreadCountResult.value : 0;
-      setUnreadNotificationCount(unreadCount);
-    } catch (error) {
-      console.error("Could not load the home snapshot:", error);
-      setHomeSnapshotError(t("home.snapshotLoadFailed"));
-    } finally {
-      setHasLoadedHomeSnapshot(true);
-    }
-  }, [db, fetchTodaySnapshots, t, todayDate, user]);
-
-  // Translated at render, not when the snapshot loaded: see buildHeroCardWorkout.
-  const weekdayLabels = useMemo(
-    () => [
-      t("home.weekdays.mon"),
-      t("home.weekdays.tue"),
-      t("home.weekdays.wed"),
-      t("home.weekdays.thu"),
-      t("home.weekdays.fri"),
-      t("home.weekdays.sat"),
-      t("home.weekdays.sun"),
-    ],
-    [t]
-  );
-  const weekStripDays = useMemo(
-    () =>
-      weekDays.map((cell) => ({
-        ...cell,
-        weekday: weekdayLabels[cell.weekdayIndex],
-      })),
-    [weekDays, weekdayLabels]
-  );
-  const heroCardWorkout = useMemo(
-    () => (heroWorkout ? buildHeroCardWorkout(heroWorkout, t) : null),
-    [heroWorkout, t]
-  );
-  const nextWorkoutCard = useMemo(
-    () =>
-      nextWorkoutInfo
-        ? {
-            ...nextWorkoutInfo,
-            weekday: weekdayLabels[nextWorkoutInfo.weekdayIndex],
-            title:
-              nextWorkoutInfo.label ??
-              getWorkoutTypeLabel(nextWorkoutInfo.workout_type, t),
-          }
-        : null,
-    [nextWorkoutInfo, t, weekdayLabels]
-  );
+  // True while the list on screen is a page that loaded (and what was done to
+  // it since), so it is worth remembering. False from the start of a refresh
+  // until it succeeds: a refresh that fails is not remembered.
+  const feedTrustedRef = useRef(false);
 
   const resetWorkoutSummaryFeed = useCallback(() => {
     workoutSummaryFeedOffsetRef.current = 0;
@@ -519,7 +117,9 @@ export default function FeedPage() {
   }, []);
 
   const loadWorkoutSummaryFeed = useCallback(async ({ reset = false } = {}) => {
-    if (!user?.id) {
+    const currentUser = userRef.current;
+
+    if (!currentUser?.id) {
       resetWorkoutSummaryFeed();
       return;
     }
@@ -540,11 +140,16 @@ export default function FeedPage() {
 
     const offset = reset ? 0 : workoutSummaryFeedOffsetRef.current;
     workoutSummaryFeedLoadingRef.current = true;
+
+    if (reset) {
+      feedTrustedRef.current = false;
+    }
+
     setWorkoutSummaryLoadingMore(!reset);
 
     try {
       const fetchedPosts = await socialPostService.getWorkoutSummaryFeed({
-        user,
+        user: currentUser,
         limit: WORKOUT_SUMMARY_FEED_PAGE_SIZE,
         offset,
       });
@@ -556,6 +161,11 @@ export default function FeedPage() {
       );
 
       const hasMore = posts.length === WORKOUT_SUMMARY_FEED_PAGE_SIZE;
+
+      if (reset) {
+        feedTrustedRef.current = true;
+        setFeedLoadCount((count) => count + 1);
+      }
 
       setWorkoutSummaryPosts((currentPosts) => {
         if (reset) {
@@ -595,7 +205,7 @@ export default function FeedPage() {
       workoutSummaryFeedPendingResetRef.current = false;
       await loadWorkoutSummaryFeedRef.current?.({ reset: true });
     }
-  }, [db, resetWorkoutSummaryFeed, user]);
+  }, [db, resetWorkoutSummaryFeed, userId]);
 
   // The loader reaches its own latest version through this, so the deferred
   // refresh above does not need the callback as a dependency of itself.
@@ -623,7 +233,7 @@ export default function FeedPage() {
   // Repairs own posts written before the progression bar existed. Its own
   // effect on purpose, so it is not tied to a particular feed load.
   useEffect(() => {
-    if (!user?.id) {
+    if (!userId) {
       return undefined;
     }
 
@@ -643,7 +253,54 @@ export default function FeedPage() {
     return () => {
       cancelled = true;
     };
-  }, [db, loadWorkoutSummaryFeed, user?.id]);
+  }, [db, loadWorkoutSummaryFeed, userId]);
+
+  // Kept for the next visit once a page has loaded, likes and deletions
+  // included. Not the empty list the screen starts from, and not the list a
+  // failed refresh leaves (feedTrustedRef).
+  useEffect(() => {
+    if (feedTrustedRef.current) {
+      rememberFeed(userId, workoutSummaryPosts, {
+        pageSize: WORKOUT_SUMMARY_FEED_PAGE_SIZE,
+      });
+    }
+  }, [userId, workoutSummaryPosts]);
+
+  // The empty feed's card says "find people" to someone who follows nobody.
+  // Asked only when the feed has come back empty, in one row - it used to load
+  // Home's whole friends strip on every visit to count it. Asked again after
+  // every refresh: "find people" opens the people list on top of this screen,
+  // and coming back from following someone there should not still say it.
+  const feedCameBackEmpty =
+    hasLoadedWorkoutSummaryFeed &&
+    !workoutSummaryFeedFailed &&
+    workoutSummaryPosts.length === 0;
+
+  useEffect(() => {
+    if (!feedCameBackEmpty || !userId) {
+      return undefined;
+    }
+
+    let cancelled = false;
+
+    socialService
+      .followsAnyone({ userId })
+      .then((follows) => {
+        if (!cancelled) {
+          setFollowsNobody(!follows);
+        }
+      })
+      .catch(() => {
+        // Not knowing gets the ordinary empty card.
+        if (!cancelled) {
+          setFollowsNobody(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [feedCameBackEmpty, feedLoadCount, userId]);
 
   const handleToggleWorkoutPostLike = useCallback(
     async (post) => {
@@ -686,63 +343,23 @@ export default function FeedPage() {
 
   useFocusEffect(
     useCallback(() => {
-      loadCirclePreview();
-      loadHomeSnapshot();
       loadWorkoutSummaryFeed({ reset: true });
-    }, [loadCirclePreview, loadHomeSnapshot, loadWorkoutSummaryFeed])
+    }, [loadWorkoutSummaryFeed])
   );
-
-  const refreshUnreadNotificationCount = useCallback(() => {
-    if (!user?.id) {
-      setUnreadNotificationCount(0);
-      return;
-    }
-
-    notificationService
-      .getUnreadNotificationCount({ user })
-      .then(setUnreadNotificationCount)
-      .catch(() => setUnreadNotificationCount(0));
-  }, [user]);
-
-  useEffect(() => {
-    const subscription = notificationService.addNotificationReceivedListener(
-      refreshUnreadNotificationCount
-    );
-
-    return () => subscription?.remove?.();
-  }, [refreshUnreadNotificationCount]);
-
-  // A notification that arrives while the app is in the background never
-  // reaches the listener above, and screen focus does not change when the app
-  // is brought back - so without this the badge stayed on its old number until
-  // the user navigated away from Home and back.
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (nextAppState) => {
-      if (nextAppState === "active") {
-        refreshUnreadNotificationCount();
-      }
-    });
-
-    return () => subscription.remove();
-  }, [refreshUnreadNotificationCount]);
 
   const handleLoadMoreWorkoutSummaryFeed = useCallback(() => {
     loadWorkoutSummaryFeed();
   }, [loadWorkoutSummaryFeed]);
 
-  const handleRefreshHome = useCallback(async () => {
-    setIsRefreshingHome(true);
+  const handleRefreshFeed = useCallback(async () => {
+    setIsRefreshingFeed(true);
 
     try {
-      await Promise.all([
-        loadCirclePreview(),
-        loadHomeSnapshot(),
-        loadWorkoutSummaryFeed({ reset: true }),
-      ]);
+      await loadWorkoutSummaryFeed({ reset: true });
     } finally {
-      setIsRefreshingHome(false);
+      setIsRefreshingFeed(false);
     }
-  }, [loadCirclePreview, loadHomeSnapshot, loadWorkoutSummaryFeed]);
+  }, [loadWorkoutSummaryFeed]);
 
   const handleOpenWorkoutSummaryOptions = useCallback((post) => {
     setSelectedWorkoutSummaryPost(post);
@@ -883,57 +500,6 @@ export default function FeedPage() {
     t,
   ]);
 
-  const openNotificationHistory = useCallback(() => {
-    navigation.navigate("NotificationHistoryPage", {
-      markNotificationsRead: true,
-      notificationHistoryOpenId: Date.now(),
-    });
-  }, [navigation]);
-
-  const openHeroWorkout = useCallback(() => {
-    if (!heroCardWorkout) {
-      return;
-    }
-
-    navigation.navigate("WorkoutPage", {
-      workout_id: heroCardWorkout.workoutId,
-      workout_label: heroCardWorkout.title,
-      workout_type: heroCardWorkout.workoutType,
-      day: heroCardWorkout.weekday,
-      date: todayDate,
-      program_id: heroCardWorkout.programId,
-    });
-  }, [heroCardWorkout, navigation, todayDate]);
-
-  const openNextWorkout = useCallback(() => {
-    if (!nextWorkoutInfo) {
-      navigation.navigate("WorkoutCalendarPage");
-      return;
-    }
-
-    navigation.navigate("WorkoutPage", {
-      workout_id: nextWorkoutInfo.workout_id,
-      workout_label: nextWorkoutInfo.label,
-      workout_type: nextWorkoutInfo.workout_type ?? nextWorkoutInfo.label ?? "Resistance",
-      day: nextWorkoutInfo.rawWeekday,
-      date: nextWorkoutInfo.date,
-      program_id: nextWorkoutInfo.program_id,
-    });
-  }, [navigation, nextWorkoutInfo]);
-
-  const openActiveProgram = useCallback(() => {
-    if (!activeProgramSnapshot) {
-      navigation.navigate("WorkoutCalendarPage");
-      return;
-    }
-
-    navigation.navigate("ProgramOverviewPage", {
-      program_id: activeProgramSnapshot.programId,
-      program_name: activeProgramSnapshot.programName,
-      start_date: activeProgramSnapshot.startDate,
-    });
-  }, [activeProgramSnapshot, navigation]);
-
   // The feed's own header: a title, and under it a line when a refresh failed,
   // above whatever posts were already there, with a way to try again.
   // Everything that used to sit above these posts is Home's, and Home is a
@@ -1012,8 +578,6 @@ export default function FeedPage() {
       return null;
     }
 
-    const followsNobody = (circlePreview.people ?? []).length === 0;
-
     return (
       <View
         style={[
@@ -1058,7 +622,7 @@ export default function FeedPage() {
       </View>
     );
   }, [
-    circlePreview.people,
+    followsNobody,
     hasLoadedWorkoutSummaryFeed,
     navigation,
     primaryTextColor,
@@ -1066,6 +630,13 @@ export default function FeedPage() {
     theme,
     workoutSummaryFeedFailed,
   ]);
+
+  // Placeholder posts until there is something true to show: the first page,
+  // or, for an empty feed, the card that fits the viewer. A failed load is said
+  // in the header instead.
+  const showFeedSkeleton =
+    !hasLoadedWorkoutSummaryFeed ||
+    (!workoutSummaryFeedFailed && followsNobody === null);
 
   return (
     <ThemedView safe={["top", "left", "right"]} style={styles.container}>
@@ -1076,15 +647,17 @@ export default function FeedPage() {
         keyExtractor={(post) => String(post.id)}
         renderItem={renderWorkoutSummaryPost}
         ListHeaderComponent={renderFeedHeader}
-        ListEmptyComponent={renderWorkoutSummaryEmpty}
+        ListEmptyComponent={
+          showFeedSkeleton ? FeedSkeleton : renderWorkoutSummaryEmpty
+        }
         ListFooterComponent={renderWorkoutSummaryFooter}
         onEndReached={handleLoadMoreWorkoutSummaryFeed}
         onEndReachedThreshold={0.45}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={isRefreshingHome}
-            onRefresh={handleRefreshHome}
+            refreshing={isRefreshingFeed}
+            onRefresh={handleRefreshFeed}
             tintColor={theme.primary}
             colors={[theme.primary]}
             progressBackgroundColor={theme.cardBackground}

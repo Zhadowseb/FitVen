@@ -1,5 +1,6 @@
 import { t } from "@localization";
 import { supabase } from "../Database/supaBaseClient";
+import { forgetFeeds } from "../Utils/feedMemory";
 import {
   AVATAR_BUCKET,
   attachAvatarUrls,
@@ -1285,6 +1286,29 @@ export async function getFollowCounts({ userId }) {
   };
 }
 
+/**
+ * Whether the user follows anybody. The empty feed's card says "find people"
+ * or "start a workout" by this, and one row is enough to know - it used to
+ * load the whole friends strip, activity and all, to count it.
+ */
+export async function followsAnyone({ userId }) {
+  if (!userId) {
+    return false;
+  }
+
+  const { data, error } = await supabase
+    .from(USER_FOLLOWS_TABLE)
+    .select("following_id")
+    .eq("follower_id", userId)
+    .limit(1);
+
+  if (error) {
+    throw normalizeSocialError(error);
+  }
+
+  return (data ?? []).length > 0;
+}
+
 export async function getFollowers({
   userId,
   currentUserId,
@@ -1442,6 +1466,10 @@ export async function blockUser({ userId, targetUserId }) {
   if (error && error.code !== "23505") {
     throw normalizeSocialError(error);
   }
+
+  // The feed's remembered first page may hold their posts, and it is shown
+  // before the cloud is asked again. A block hides them at once instead.
+  forgetFeeds();
 }
 
 /* -------------------------------------------------------------- reports -- */
