@@ -5,7 +5,7 @@ import { EXERCISE_MUSCLE_GROUPS } from "./exerciseMuscleGroups";
 // is one page in many situations - nobody training or several, a split or
 // none, no friends or plenty - and these are the decisions between them.
 
-// The friends row has room for four faces.
+// Four faces fit across the friends row; more scroll sideways.
 export const FRIENDS_ROW_SIZE = 4;
 // A split card names this many muscles.
 export const SPLIT_CARD_MUSCLE_COUNT = 3;
@@ -58,11 +58,11 @@ export function daysSinceFriendTrained(person, { now = Date.now() } = {}) {
 }
 
 /**
- * The friends row: up to four people, whoever trained most recently first,
+ * The friends row: everyone Home loaded, whoever trained most recently first,
  * then the ones the app knows nothing about. `recent` (today or yesterday) is
  * the orange ring.
  */
-export function pickFriendsRow(people, { now = Date.now(), limit = FRIENDS_ROW_SIZE } = {}) {
+export function pickFriendsRow(people, { now = Date.now(), limit = Infinity } = {}) {
   return (people ?? [])
     .filter((person) => person?.id)
     .map((person, order) => {

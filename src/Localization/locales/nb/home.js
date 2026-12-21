@@ -194,7 +194,6 @@ export default {
     fitvenUsers: { one: "bruker FitVen", other: "bruker FitVen" },
     centreA11y: "Senteret ditt, {name}, {stats}",
     // The split cards at the bottom.
-    emptyWorkoutSub: "Velg øvelser selv",
     splitCardA11y: "Start {name}, {exercises}, omtrent {minutes} min",
     showCard: "Vis {name}",
     // Without a split: the last few workouts, each with Repeat.

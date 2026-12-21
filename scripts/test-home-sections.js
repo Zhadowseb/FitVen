@@ -7,7 +7,8 @@
 // naming the muscle a workout hits once over the one it hits for twelve sets,
 // a fan of two or three cards that jumps or shows a card twice, and the
 // invitation to find friends shown to somebody whose friends just failed to
-// load.
+// load. Also the friends row that scrolls past four instead of stopping
+// there, and a fan with no empty workout card on it.
 
 const assert = require("assert");
 const fs = require("fs");
@@ -82,13 +83,27 @@ const daysAgo = (days) => new Date(2026, 11, 20 - days, 9, 0).toISOString();
   assert.strictEqual(FRIENDS_ROW_SIZE, 4);
   assert.deepStrictEqual(
     row.map((item) => item.person.id),
-    ["today", "yesterday", "twoDays", "week"],
-    "most recent first, four at most, the unknown last and a row without an id dropped"
+    ["today", "yesterday", "twoDays", "week", "never"],
+    "most recent first, everyone loaded (the row scrolls), the unknown last and a row without an id dropped"
   );
   assert.deepStrictEqual(
     row.map((item) => item.recent),
-    [true, true, false, false],
+    [true, true, false, false, false],
     "the orange ring is today and yesterday"
+  );
+  assert.strictEqual(
+    pickFriendsRow(Array.from({ length: 12 }, (_, index) => ({ id: `p${index}` })), { now: NOW }).length,
+    12,
+    "all twelve friends Home loads are in the row, not the first four"
+  );
+
+  const friendsRow = read("src/Pages/HomePage/Components/FriendsRow/FriendsRow.js");
+  const scrolling = friendsRow.slice(friendsRow.indexOf("if (missing <= 0) {"));
+
+  assert.match(
+    scrolling.slice(0, scrolling.indexOf("\n  }\n")),
+    /<ScrollView\s+horizontal[\s\S]*?rows\.map\(\(row\) => renderFriend\(row, styles\.railFriend\)\)[\s\S]*?renderFollowMore\(styles\.railFriend\)/,
+    "four friends or more scroll sideways and end in a way to find more"
   );
   assert.deepStrictEqual(
     pickFriendsRow([{ id: "x" }, { id: "y" }], { now: NOW }).map((item) => item.person.id),
@@ -206,6 +221,16 @@ assert.strictEqual(fanFrontIndex(-1, 3), 2, "turning left from the first reaches
     "a split card or Repeat copies the last workout, as recent"
   );
   assert.ok(home.includes('navigation.navigate("NewWorkoutPage")'), "an empty workout is Train's New workout");
+  assert.match(
+    home,
+    /const fanCards = useMemo\(\s*\(\) =>\s*splitGroups\.map\(/,
+    "the fan is the split's sessions and nothing else - no empty workout card"
+  );
+  assert.match(home, /<SplitFan[\s\S]*?onStart=\{openWorkoutFromSplit\}/, "the card in front repeats its session");
+
+  const fanCard = read("src/Pages/HomePage/Components/SplitFan/SplitFanCard.js");
+
+  assert.doesNotMatch(fanCard, /emptyWorkout|group \?|group\?\./, "a fan card is always a session");
 
   const style = read("src/Pages/HomePage/HomePageStyle.js");
 

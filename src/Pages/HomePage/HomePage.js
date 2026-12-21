@@ -382,16 +382,11 @@ export default function HomePage() {
   const hasTrained = daysSinceLastWorkout !== null || firstWorkoutAt !== null;
   const fanCards = useMemo(
     () =>
-      splitGroups.length > 0
-        ? [
-            ...splitGroups.map((group, index) => ({
-              key: `split:${group.entry ?? group.name}:${index}`,
-              group,
-              muscles: splitMuscles[group.lastWorkoutId] ?? null,
-            })),
-            { key: "empty", group: null, muscles: null },
-          ]
-        : [],
+      splitGroups.map((group, index) => ({
+        key: `split:${group.entry ?? group.name}:${index}`,
+        group,
+        muscles: splitMuscles[group.lastWorkoutId] ?? null,
+      })),
     [splitGroups, splitMuscles]
   );
   const fanStartIndex = Math.max(
@@ -493,7 +488,7 @@ export default function HomePage() {
             cards={fanCards}
             startIndex={fanStartIndex}
             isStarting={isStarting}
-            onStart={(group) => (group ? openWorkoutFromSplit(group) : openNewWorkout())}
+            onStart={openWorkoutFromSplit}
           />
         ) : (
           <RecentWorkouts

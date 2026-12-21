@@ -22,10 +22,11 @@ const SETTLE = { duration: 380, easing: Easing.bezier(0.2, 0.8, 0.2, 1) };
  * in front, in the accent colour, the others fanned out behind it on both
  * sides. Drag sideways to turn the fan - it goes round, so the last card
  * waits to the left of the first - or tap a card behind to bring it forward.
- * The card in front starts its session. The last card is an empty workout.
+ * The card in front starts its session. Only the split's sessions: an empty
+ * workout is the New workout button's, not a card on the fan.
  *
- * `cards` is [{ key, group | null, muscles }]: `group` is a split group
- * (splitService.getHomeSplitGroups), null for the empty workout.
+ * `cards` is [{ key, group, muscles }]: `group` is a split group with a
+ * workout to repeat (splitService.getHomeSplitGroups).
  */
 export default function SplitFan({ cards, startIndex = 0, isStarting = false, onStart }) {
   const count = cards.length;

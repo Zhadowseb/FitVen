@@ -13,6 +13,16 @@ export default StyleSheet.create({
     minWidth: 0,
     alignItems: "center",
   },
+  // Four or more friends scroll sideways. A fixed width, so four fit on a
+  // narrow phone and the fifth peeks in at the edge to show there is more.
+  rail: {
+    gap: 12,
+    paddingHorizontal: 20,
+  },
+  railFriend: {
+    width: 70,
+    alignItems: "center",
+  },
   name: {
     marginTop: 6,
     fontSize: 14,
