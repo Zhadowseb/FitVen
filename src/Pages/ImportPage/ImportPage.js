@@ -59,6 +59,9 @@ export default function ImportPage() {
   const [consentFailed, setConsentFailed] = useState(false);
   const mountedRef = useRef(true);
   const busyRef = useRef(false);
+  // Set before the first await, so a second tap on "Read with AI" or Save
+  // does nothing - two reads would count two imports, two saves save twice.
+  const actingRef = useRef(false);
   const startDate = useMemo(() => nextMonday(new Date()), []);
 
   busyRef.current = phase === "reading" || saving;
@@ -128,62 +131,79 @@ export default function ImportPage() {
   /* -------------------------------------------------------------- reading -- */
 
   const read = async () => {
-    if (!input || busyRef.current) {
+    if (!input || busyRef.current || actingRef.current) {
       return;
     }
 
+    actingRef.current = true;
     setNotice(null);
 
-    const consent = await askService.getAskConsent({ userId });
+    try {
+      const consent = await askService.getAskConsent({ userId });
 
-    if (!mountedRef.current) {
-      return;
-    }
+      if (!mountedRef.current) {
+        return;
+      }
 
-    if (consent.code) {
-      setNotice(importMessageFor(consent.code));
+      if (consent.code) {
+        setNotice(importMessageFor(consent.code));
 
-      return;
-    }
+        return;
+      }
 
-    if (!consent.consented) {
-      setPhase("consent");
-
-      return;
-    }
-
-    setPhase("reading");
-
-    const [response, matcher] = await Promise.all([
-      importService.parseImport(input, { language }),
-      importService.loadCatalogMatcher(db),
-    ]);
-
-    if (!mountedRef.current) {
-      return;
-    }
-
-    if (response.usage) {
-      setUsage(response.usage);
-    }
-
-    if (response.code) {
-      if (response.code === "consent_required") {
+      if (!consent.consented) {
         setPhase("consent");
 
         return;
       }
 
-      setNotice(importMessageFor(response.code));
-      setPhase("input");
-      refreshUsage();
+      setPhase("reading");
 
-      return;
+      const [response, matcher] = await Promise.all([
+        importService.parseImport(input, { language }),
+        importService.loadCatalogMatcher(db),
+      ]);
+
+      if (!mountedRef.current) {
+        return;
+      }
+
+      if (response.usage) {
+        setUsage(response.usage);
+      }
+
+      if (response.code) {
+        if (response.code === "consent_required") {
+          setPhase("consent");
+
+          return;
+        }
+
+        setNotice(importMessageFor(response.code));
+        setPhase("input");
+        refreshUsage();
+
+        return;
+      }
+
+      setMatchName(() => matcher);
+      setResult(response.result);
+      setPhase(response.result.kind === "none" ? "none" : "preview");
+
+      if (response.result.kind === "none") {
+        // Nothing found is given back: show the count as it is now.
+        refreshUsage();
+      }
+    } catch (error) {
+      console.error("Reading an import failed:", error?.name ?? "error");
+
+      if (mountedRef.current) {
+        setNotice(importMessageFor("error"));
+        setPhase("input");
+      }
+    } finally {
+      actingRef.current = false;
     }
-
-    setMatchName(() => matcher);
-    setResult(response.result);
-    setPhase(response.result.kind === "none" ? "none" : "preview");
   };
 
   const continueConsent = async () => {
@@ -212,10 +232,11 @@ export default function ImportPage() {
   /* --------------------------------------------------------------- saving -- */
 
   const save = async () => {
-    if (!result || saving) {
+    if (!result || saving || actingRef.current) {
       return;
     }
 
+    actingRef.current = true;
     setSaving(true);
     setNotice(null);
 
@@ -233,6 +254,8 @@ export default function ImportPage() {
         setNotice({ messageKey: "aiImport.saved.failed" });
       }
     } finally {
+      actingRef.current = false;
+
       if (mountedRef.current) {
         setSaving(false);
       }

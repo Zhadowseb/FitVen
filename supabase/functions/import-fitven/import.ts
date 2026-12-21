@@ -314,9 +314,22 @@ export async function handleParse(deps: ImportDeps, body: Record<string, unknown
       throw new ImportFailed(422, "unreadable", `check_${checked.reason}`);
     }
 
+    // Nothing found is not counted: the screen says so. Given back here, on
+    // its own, so a failed refund is not then given back a second time below.
+    let refunded = false;
+
+    if (checked.result.kind === "none") {
+      try {
+        await deps.refund();
+        refunded = true;
+      } catch {
+        deps.log({ requestId: deps.requestId, event: "refund_failed", errorKind: "refund" });
+      }
+    }
+
     deps.log({
       requestId: deps.requestId,
-      event: "parse",
+      event: refunded ? "parse_none_refunded" : "parse",
       inputKind,
       kind: checked.result.kind,
       inputTokens: response.inputTokens,
@@ -327,11 +340,16 @@ export async function handleParse(deps: ImportDeps, body: Record<string, unknown
     return reply(200, { result: checked.result, usage: await readUsageSummary(deps) });
   } catch (caught) {
     // Out of time is a document too long to write down in one go, almost
-    // always: the person is told to split it, not to try the same again.
+    // always: the person is told to split it, not to try the same again. A
+    // 400 or 413 from the provider is, here, nearly always the file itself
+    // (a locked PDF, too many pages, a picture it cannot open): trying again
+    // will not help. The log keeps the provider's status either way.
     const error =
       caught instanceof ProviderError && (caught.kind === "timeout" || caught.kind === "deadline")
         ? new ImportFailed(422, "too_long", caught.kind)
-        : caught;
+        : caught instanceof ProviderError && (caught.kind === "http_400" || caught.kind === "http_413")
+          ? new ImportFailed(422, "unreadable", caught.kind)
+          : caught;
     const providerError = error instanceof ProviderError ? error : null;
     const importFailed = error instanceof ImportFailed ? error : null;
     // Only a fixed word is kept of what went wrong - never error.message from

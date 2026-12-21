@@ -51,6 +51,7 @@ export function buildImportPrompt(context: ImportContext, catalog: string[] = []
         names.join("; "),
       ]
     : [];
+  const listRule = names.length ? "the app's own name from its exercise list below when it is the same exercise, else " : "";
 
   return [
     "You read one document a person gives the FitVen workout app - pasted text, a PDF, a CSV or a photo - and write down the strength training in it in the app's structure. The app shows the person what you found, and saves it only when they say so.",
@@ -63,7 +64,7 @@ export function buildImportPrompt(context: ImportContext, catalog: string[] = []
     "",
     "How to write it",
     "- Only what the document says. Never invent an exercise, a set, a weight or a date. If something cannot be read or is ambiguous, leave it out or leave the field null, and say so in a warning.",
-    "- Exercise names in the usual English gym name, translated if the document is in another language: Bench Press, Barbell Back Squat, Romanian Deadlift, Dumbbell Shoulder Press, Lat Pulldown, Cable Row. One exercise per entry; write a superset as separate exercises and say so in both notes.",
+    "- Exercise names: " + listRule + "the usual English gym name - translated if the document is in another language: Bench Press, Squat, Romanian Deadlift, Shoulder Press, Lat Pulldown, Barbell Row. One exercise per entry; write a superset as separate exercises and say so in both notes.",
     "- Sets: group identical sets in a row with count (4x8 at 60 kg is one entry, count 4). A warm-up set is marked warmup. A rep range is the lower number, and the range goes in the note. AMRAP, 5+ or max reps is amrap.",
     "- Weights as the document writes them, in its unit (kg or lb): do not convert. When it says per dumbbell or per hand, weight_mode is per_side. A percentage of one-rep max goes in percent_1rm, with weight null. RIR 2 is RPE 8.",
     "- Cardio, running, walking, mobility and stretching are left out; name what you left out in a warning. A day with only those is left out too.",

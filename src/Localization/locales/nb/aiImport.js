@@ -41,7 +41,7 @@ export default {
     },
     who: {
       title: "Hvem som får det",
-      body: "AI-leverandøren som leser det. Det lagres ikke og brukes ikke til noe annet.",
+      body: "Anthropic, AI-leverandøren, leser det og kan behandle det i USA. FitVen lagrer det ikke på sine servere.",
     },
     same: {
       title: "Én innstilling for AI",

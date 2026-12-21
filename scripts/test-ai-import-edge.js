@@ -380,6 +380,9 @@ async function run() {
     [[okResponse(answer(), "refusal")], 422, "unreadable"],
     [[okResponse("not json")], 422, "unreadable"],
     [[okResponse(answer({ kind: "story" }))], 422, "unreadable"],
+    // A file the provider will not open (a locked PDF, too many pages).
+    [[httpResponse(400)], 422, "unreadable"],
+    [[httpResponse(413)], 422, "unreadable"],
     [[httpResponse(500)], 502, "provider_error"],
     [[httpResponse(529)], 503, "unavailable"],
     [[new Error("socket hang up")], 502, "provider_error"],
@@ -426,6 +429,27 @@ async function run() {
     assert.strictEqual(fake.refunds(), 1, `${code}: not refunded exactly once`);
     assert.ok(!JSON.stringify(reply.body).includes("secret detail"), "the provider's message reached the app");
     assert.ok(!JSON.stringify(fake.logs).includes("secret detail"), "the provider's message was logged");
+  }
+
+  // Nothing found: an answer, and given back once - the screen says it was
+  // not counted.
+  {
+    const fake = fakeDeps({ steps: [okResponse(answer({ kind: "none", workouts: [] }))] });
+    const reply = await flow.dispatch(fake.deps, parseBody({ kind: "text", text: "a shopping list" }));
+
+    assert.strictEqual(reply.status, 200);
+    assert.strictEqual(reply.body.result.kind, "none");
+    assert.strictEqual(fake.refunds(), 1, "an import that found nothing was counted");
+    assert.ok(fake.logs.some((entry) => entry.event === "parse_none_refunded"));
+  }
+
+  // ... and a refund that fails there is logged once, not tried again.
+  {
+    const fake = fakeDeps({ steps: [okResponse(answer({ kind: "none", workouts: [] }))], refundFails: true });
+    const reply = await flow.dispatch(fake.deps, parseBody({ kind: "text", text: "a shopping list" }));
+
+    assert.strictEqual(reply.status, 200);
+    assert.strictEqual(fake.logs.filter((entry) => entry.event === "refund_failed").length, 1);
   }
 
   // A refund that fails is logged, and the answer is still the error.

@@ -66,7 +66,7 @@ const EXERCISE_SCHEMA = {
   additionalProperties: false,
   required: ["name", "weight_mode", "note", "sets"],
   properties: {
-    name: { type: "string", description: "The usual English gym name, singular and plain: Bench Press, Barbell Back Squat, Dumbbell Shoulder Press, Lat Pulldown. Translate from other languages." },
+    name: { type: "string", description: "The name from the app's exercise list in the instructions when it is the same exercise; else the usual English gym name, plain: Bench Press, Squat, Lat Pulldown. Translate from other languages." },
     weight_mode: { type: "string", enum: ["total", "per_side"], description: "per_side when the weight is per dumbbell, per hand or per side; total otherwise." },
     note: nullable({ type: "string" }, "Short: a rep range, tempo, rest, superset partner or cue from the source. Null when there is none."),
     sets: { type: "array", items: SET_SCHEMA, description: "The working and warm-up sets, in order." },

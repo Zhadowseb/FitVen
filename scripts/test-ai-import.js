@@ -394,6 +394,18 @@ async function testSaving() {
       ]
     );
     assert.deepStrictEqual(one(db, `SELECT COUNT(*) AS n, SUM(done) AS done FROM "Set"`), { n: 11, done: 0 });
+
+    // Not started: no clock, so no "has started a workout" push to followers
+    // (send-workout-started-notification fires on a workout with a clock).
+    assert.ok(
+      all(db, "SELECT is_active, timer_start FROM Workout_Type_Instance").every((row) => !row.is_active && row.timer_start == null),
+      "an imported workout looks started"
+    );
+
+    // And the Train tab's library lists them, where they are started from.
+    const programRepository = loadAppModule("src/Repository/programRepository.js");
+    const library = await programRepository.getWorkoutLibrary(db);
+    assert.deepStrictEqual(library.map((row) => row.label).sort(), ["Pull A", "Push A"]);
   }
 
   // History: done, each on its own day, set by set.

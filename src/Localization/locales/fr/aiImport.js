@@ -41,7 +41,7 @@ export default {
     },
     who: {
       title: "Qui le reçoit",
-      body: "Le fournisseur d'IA qui le lit. Il n'est pas conservé ni utilisé pour autre chose.",
+      body: "Anthropic, le fournisseur d'IA, le lit et peut le traiter aux États-Unis. FitVen ne le conserve pas sur ses serveurs.",
     },
     same: {
       title: "Un seul réglage pour l'IA",

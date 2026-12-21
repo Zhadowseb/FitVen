@@ -41,7 +41,7 @@ export default {
     },
     who: {
       title: "Wer es bekommt",
-      body: "Der KI-Anbieter, der es liest. Es wird nicht gespeichert und für nichts anderes verwendet.",
+      body: "Anthropic, der KI-Anbieter, liest es und kann es in den USA verarbeiten. FitVen speichert es nicht auf seinen Servern.",
     },
     same: {
       title: "Eine Einstellung für KI",

@@ -33,9 +33,10 @@ while building it - change them here first if they are wrong.
    cut - a cut log would be imported as if it were all of it.
 6. **The consent is Ask FitVen's** (`public.ai_consent`): the same yes and the
    same switch in Profile. The import has its own consent screen, which says
-   so. The privacy policy says that an imported file or text is sent to
-   Anthropic, once, and not kept; its version is raised, so everyone is asked
-   again.
+   so, and says what the privacy policy says: the text, file or photo is sent
+   to Anthropic, once, may be processed in the United States, and is not
+   stored on FitVen's servers. FitVen makes no promise about what Anthropic
+   keeps. The policy's version is raised, so everyone is asked again.
 7. **Where it is saved.** A program: a draft (`NOT_STARTED`) starting next
    Monday, through the program file importer (`importProgramPayload`), so it
    is started like any shared program. Workouts: on today, not done, as
@@ -135,10 +136,13 @@ about the same size, so the two limits agree.
 | 403 | `consent_required` | the person has not said yes |
 | 429 | `quota_exceeded` + `usage` | this month's imports are used |
 | 422 | `too_long` | the model ran out of room (`max_tokens`) or out of time: the import is refunded, the screen says to split it |
-| 422 | `unreadable` | the model's answer failed the checks, or it refused: refunded |
+| 422 | `unreadable` | the model's answer failed the checks, it refused, or the provider would not take the file (its 400 or 413 - a locked PDF, too many pages): refunded |
 | 502 | `provider_error` | the model call failed: refunded |
 | 503 | `unavailable` | `ANTHROPIC_API_KEY` is not set, or the provider is down |
 | 500 | `error` | anything else |
+
+A result of `kind: "none"` (nothing to import) is a 200, and the import is
+given back as well: the screen says it was not counted.
 
 One model call, no tools, `effort` low, `max_tokens` 24,000. The answer comes
 back as structured output (`output_config.format` with a JSON schema), so it

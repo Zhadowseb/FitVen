@@ -41,7 +41,7 @@ export default {
     },
     who: {
       title: "Who gets it",
-      body: "The AI provider that reads it. It is not kept or used for anything else.",
+      body: "Anthropic, the AI provider, reads it and may process it in the United States. FitVen doesn't store it on its servers.",
     },
     same: {
       title: "One setting for AI",
