@@ -9,6 +9,7 @@ import {
 
 import { supabase } from "../Database/supaBaseClient";
 import { clearWorkoutPostStatus } from "../Utils/workoutPostEvents";
+import { forgetFeeds } from "../Utils/feedMemory";
 
 const AuthContext = createContext({
   session: null,
@@ -88,6 +89,12 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     clearWorkoutPostStatus();
+  }, [userId]);
+
+  // The feed's remembered first page (Utils/feedMemory.js) goes for the same
+  // reason, and more so: it holds posts only their followers may see.
+  useEffect(() => {
+    forgetFeeds();
   }, [userId]);
 
   const value = useMemo(

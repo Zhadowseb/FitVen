@@ -1285,6 +1285,29 @@ export async function getFollowCounts({ userId }) {
   };
 }
 
+/**
+ * Whether the user follows anybody. The empty feed's card says "find people"
+ * or "start a workout" by this, and one row is enough to know - it used to
+ * load the whole friends strip, activity and all, to count it.
+ */
+export async function followsAnyone({ userId }) {
+  if (!userId) {
+    return false;
+  }
+
+  const { data, error } = await supabase
+    .from(USER_FOLLOWS_TABLE)
+    .select("following_id")
+    .eq("follower_id", userId)
+    .limit(1);
+
+  if (error) {
+    throw normalizeSocialError(error);
+  }
+
+  return (data ?? []).length > 0;
+}
+
 export async function getFollowers({
   userId,
   currentUserId,
