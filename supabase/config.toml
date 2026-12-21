@@ -22,3 +22,9 @@ verify_jwt = false
 # verifies again itself; it only reads that person's own data.
 [functions.ask-fitven]
 verify_jwt = true
+
+# Import with AI. Called by the app with the person's JWT, which the function
+# verifies again itself; it reads the text or file it is sent and the
+# exercise catalog's names - none of the person's training.
+[functions.import-fitven]
+verify_jwt = true
