@@ -13,7 +13,7 @@ import BackgroundPostBar from "./Components/BackgroundPostBar/BackgroundPostBar"
 import TrainingNow from "./Components/TrainingNow/TrainingNow";
 import FriendsRow from "./Components/FriendsRow/FriendsRow";
 import ExploreCarousel from "./Components/ExploreCarousel/ExploreCarousel";
-import SplitFan from "./Components/SplitFan/SplitFan";
+import SplitFan from "@resources/Components/SplitFan/SplitFan";
 import RecentWorkouts from "./Components/RecentWorkouts/RecentWorkouts";
 import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
 import { ThemedText, ThemedView } from "@resources/ThemedComponents";

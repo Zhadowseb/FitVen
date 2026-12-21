@@ -22,12 +22,6 @@ export default {
   split: {
     eyebrow: "Din split",
     edit: "Redigera",
-    next: "Nästa",
-    doneThisWeek: "Klart den här veckan",
-    notYet: "Inte än",
-    unnamed: "Pass {number}",
-    repeat: "Upprepa {name}",
-    repeatExercises: { one: "· {count} övning", other: "· {count} övningar" },
     emptyTitle: "Din split dyker upp här",
     emptyBody: "Upprepa samma få pass i ett par veckor så dyker de upp här - eller välj dem själv.",
     choose: "Välj din split",

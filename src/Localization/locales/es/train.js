@@ -22,12 +22,6 @@ export default {
   split: {
     eyebrow: "Tu rutina",
     edit: "Editar",
-    next: "Siguiente",
-    doneThisWeek: "Hecho esta semana",
-    notYet: "Todavía no",
-    unnamed: "Sesión {number}",
-    repeat: "Repetir {name}",
-    repeatExercises: { one: "· {count} ejercicio", other: "· {count} ejercicios" },
     emptyTitle: "Tu rutina aparecerá aquí",
     emptyBody: "Repite los mismos entrenamientos durante un par de semanas y aparecerán aquí, o elígelos tú.",
     choose: "Elige tu rutina",

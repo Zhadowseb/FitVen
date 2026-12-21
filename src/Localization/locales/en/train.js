@@ -23,12 +23,6 @@ export default {
   split: {
     eyebrow: "Your split",
     edit: "Edit",
-    next: "Next",
-    doneThisWeek: "Done this week",
-    notYet: "Not yet",
-    unnamed: "Session {number}",
-    repeat: "Repeat {name}",
-    repeatExercises: { one: "· {count} exercise", other: "· {count} exercises" },
     emptyTitle: "Your split shows up here",
     emptyBody: "Repeat the same few workouts for a couple of weeks and they appear here - or choose them yourself.",
     choose: "Choose your split",

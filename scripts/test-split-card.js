@@ -68,7 +68,7 @@ assert.deepStrictEqual(done.map((session) => session.isUpNext), [false, false, t
 // The guess, in the card's shape: its own "next", and this week by date.
 const guessed = split.sessionsFromGuess(
   [
-    { name: "Upper", lastWorkoutId: 1, lastTrainedAt: new Date(2026, 8, 21).getTime(), daysSince: 3, exerciseCount: 6, isUpNext: false },
+    { name: "Upper", lastWorkoutId: 1, lastTrainedAt: new Date(2026, 8, 21).getTime(), daysSince: 3, exerciseCount: 6, setCount: 18, isUpNext: false },
     { name: null, lastWorkoutId: 2, lastTrainedAt: new Date(2026, 8, 17).getTime(), daysSince: 7, exerciseCount: 5, isUpNext: true },
   ],
   { now }
@@ -76,6 +76,7 @@ const guessed = split.sessionsFromGuess(
 
 assert.deepStrictEqual(guessed.map((session) => session.doneThisWeek), [true, false], "Monday is this week, last Thursday is not");
 assert.deepStrictEqual(guessed.map((session) => session.isUpNext), [false, true]);
+assert.deepStrictEqual(guessed.map((session) => session.setCount), [18, 0], "the fan's card says how long a guessed session takes");
 
 // The editor: guessed names first, then names used in the last 90 days by
 // how often, then favourites - once each.
