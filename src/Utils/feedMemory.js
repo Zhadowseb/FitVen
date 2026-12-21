@@ -10,11 +10,13 @@
 // or sign-out forgets them all (Contexts/AuthContext.js).
 //
 // The authors' avatars on a remembered post are signed URLs that stop working
-// an hour after they were made (Services/avatarUrls.js). A page older than
-// FEED_MEMORY_MAX_AGE_MS is therefore not handed back, and the screen loads as
-// it does the first time.
+// an hour after they were made, and Services/avatarUrls.js hands out one it
+// made up to 45 minutes ago. A page is therefore not handed back once it is a
+// quarter of an hour old, so every avatar on it still loads; the screen then
+// loads as it does the first time. A block forgets every page at once
+// (socialService.blockUser), so a blocked person's posts are not shown again.
 
-export const FEED_MEMORY_MAX_AGE_MS = 30 * 60 * 1000;
+export const FEED_MEMORY_MAX_AGE_MS = 15 * 60 * 1000;
 
 const rememberedByUserId = new Map();
 

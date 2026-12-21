@@ -78,6 +78,9 @@ export default function FeedPage() {
   // For the empty feed's card: true when the viewer follows nobody. Null until
   // the feed has come back empty and that has been asked.
   const [followsNobody, setFollowsNobody] = useState(null);
+  // Counts the refreshes that loaded, so an empty feed asks about follows
+  // again after each one - you may have followed somebody since.
+  const [feedLoadCount, setFeedLoadCount] = useState(0);
   const [isRefreshingFeed, setIsRefreshingFeed] = useState(false);
   const [workoutSummaryLoadingMore, setWorkoutSummaryLoadingMore] =
     useState(false);
@@ -161,6 +164,7 @@ export default function FeedPage() {
 
       if (reset) {
         feedTrustedRef.current = true;
+        setFeedLoadCount((count) => count + 1);
       }
 
       setWorkoutSummaryPosts((currentPosts) => {
@@ -264,7 +268,9 @@ export default function FeedPage() {
 
   // The empty feed's card says "find people" to someone who follows nobody.
   // Asked only when the feed has come back empty, in one row - it used to load
-  // Home's whole friends strip on every visit to count it.
+  // Home's whole friends strip on every visit to count it. Asked again after
+  // every refresh: "find people" opens the people list on top of this screen,
+  // and coming back from following someone there should not still say it.
   const feedCameBackEmpty =
     hasLoadedWorkoutSummaryFeed &&
     !workoutSummaryFeedFailed &&
@@ -294,7 +300,7 @@ export default function FeedPage() {
     return () => {
       cancelled = true;
     };
-  }, [feedCameBackEmpty, userId]);
+  }, [feedCameBackEmpty, feedLoadCount, userId]);
 
   const handleToggleWorkoutPostLike = useCallback(
     async (post) => {

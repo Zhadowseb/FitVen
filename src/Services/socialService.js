@@ -1,5 +1,6 @@
 import { t } from "@localization";
 import { supabase } from "../Database/supaBaseClient";
+import { forgetFeeds } from "../Utils/feedMemory";
 import {
   AVATAR_BUCKET,
   attachAvatarUrls,
@@ -1465,6 +1466,10 @@ export async function blockUser({ userId, targetUserId }) {
   if (error && error.code !== "23505") {
     throw normalizeSocialError(error);
   }
+
+  // The feed's remembered first page may hold their posts, and it is shown
+  // before the cloud is asked again. A block hides them at once instead.
+  forgetFeeds();
 }
 
 /* -------------------------------------------------------------- reports -- */

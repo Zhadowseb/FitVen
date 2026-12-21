@@ -58,9 +58,15 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
     null,
     "a page old enough for its avatar links to have lapsed is not"
   );
+  // An avatar link lasts an hour and avatarUrls.js hands out one up to 45
+  // minutes old, so a remembered page must go within the 15 minutes left.
+  const avatars = read("src/Services/avatarUrls.js");
+  const linkSeconds = Number(/const SIGNED_URL_TTL_SECONDS = (\d+) \* (\d+);/.exec(avatars).slice(1).reduce((a, b) => a * b));
+  const reuseMinutesLeft = Number(/SIGNED_URL_TTL_SECONDS - (\d+) \* 60/.exec(avatars)[1]);
+  assert.equal(linkSeconds, 3600, "the avatar links' lifetime changed: check FEED_MEMORY_MAX_AGE_MS");
   assert.ok(
-    memory.FEED_MEMORY_MAX_AGE_MS < 60 * 60 * 1000,
-    "the avatar links last an hour, so the page must be dropped before that"
+    memory.FEED_MEMORY_MAX_AGE_MS <= reuseMinutesLeft * 60 * 1000,
+    "a remembered page can outlive the avatar links on it"
   );
 
   memory.rememberFeed("ana", posts, { now });
@@ -72,6 +78,13 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
   memory.forgetFeeds();
   assert.equal(memory.recallFeed("ana", { now }), null);
   assert.equal(memory.recallFeed("bo", { now }), null, "a change of account forgets every feed");
+
+  const social = read("src/Services/socialService.js");
+  const block = social.slice(social.indexOf("export async function blockUser"));
+  assert.ok(
+    /forgetFeeds\(\);\s*\}/.test(block.slice(0, block.indexOf("/* ----"))),
+    "a block must forget the remembered feeds, or the blocked person's posts show again"
+  );
 
   const auth = read("src/Contexts/AuthContext.js");
   assert.ok(
@@ -368,6 +381,11 @@ function screenChecks() {
   assert.ok(
     /socialService\s*\.followsAnyone\(\{ userId \}\)/.test(feed),
     "the empty card asks whether you follow anyone in one row, not through Home's friends strip"
+  );
+  assert.ok(
+    /\}, \[feedCameBackEmpty, feedLoadCount, userId\]\);/.test(feed) &&
+      /feedTrustedRef\.current = true;\s*setFeedLoadCount\(/.test(loader),
+    "an empty feed asks about follows again after every refresh, not once per visit"
   );
 
   const social = read("src/Services/socialService.js");
