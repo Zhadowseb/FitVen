@@ -25,6 +25,7 @@ import {
   normalizeDeletedAt,
   normalizeSyncId,
   normalizeSyncVersion,
+  syncIdsAllowSameRecord,
 } from "@utils/syncUtils";
 import { getStableSyncDeviceId } from "@utils/deviceIdentity";
 import { createSetDecimalsCloudColumns } from "@utils/setDecimals";
@@ -1161,6 +1162,10 @@ export async function ensureDefaultDaysForMicrocycle(
   }
 }
 
+// How many cloud rows sharing one local id are looked through. A local id is
+// reused once per database that started over, so a handful is plenty.
+const LEGACY_LOCAL_ID_CANDIDATES = 20;
+
 async function findCloudRecordByIdentity({
   tableName,
   selectColumns,
@@ -1205,6 +1210,11 @@ async function findCloudRecordByIdentity({
     }
   }
 
+  // The local id is the last resort, and it is only this phone's number: a
+  // phone whose database started over hands out numbers the cloud already
+  // holds from the old one. A row found by it is taken only when the sync ids
+  // agree, or one of them is unknown (syncIdsAllowSameRecord). Otherwise the
+  // upload would overwrite that old row, and a queued delete would delete it.
   if (legacyLocalIdColumn && legacyLocalId !== null) {
     const { data, error } = await supabase
       .from(tableName)
@@ -1212,14 +1222,18 @@ async function findCloudRecordByIdentity({
       .eq("user_id", userId)
       .eq(legacyLocalIdColumn, legacyLocalId)
       .order("id", { ascending: true })
-      .limit(1);
+      .limit(LEGACY_LOCAL_ID_CANDIDATES);
 
     if (error) {
       throw error;
     }
 
-    if (data?.[0]) {
-      return data[0];
+    const sameRecord = (data ?? []).find((row) =>
+      syncIdsAllowSameRecord(syncId, row?.sync_id)
+    );
+
+    if (sameRecord) {
+      return sameRecord;
     }
   }
 

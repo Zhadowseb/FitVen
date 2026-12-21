@@ -1,0 +1,382 @@
+// Covers a phone whose database started over, and the cloud rows it took over.
+//
+// "Quick start adds a lot of extra sets." A phone that lost its database (a
+// reinstall, the account on a new phone) numbers its rows 1, 2, 3 again. The
+// cloud already holds the old phone's rows, and each one remembers the local
+// id it had there (local_set_id, local_exercise_instance_id, ...). An upload
+// looks for its cloud row by cloud id, then by sync id, and last by that local
+// id - and the last step took the old phone's row with the same number,
+// whatever its sync id. So every new exercise and set written after the reset
+// overwrote an old one from months before: the old workouts lost their
+// exercises, and the old sets still hanging on a taken-over exercise came
+// into the new workout the next time it was opened or repeated. A queued
+// delete looked its row up the same way, and could delete an old one.
+//
+// A match on a local id now counts only when the sync ids agree, or one of
+// them is unknown (a row from before rows had sync ids). This runs the real
+// upload and delete against a small in-memory cloud, and checks that every
+// pull-side match on a local id is held to the same rule.
+
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+const loadAppModule = require("./lib/loadAppModule");
+
+const root = path.resolve(__dirname, "..");
+const read = (...parts) => fs.readFileSync(path.join(root, ...parts), "utf8");
+
+/* ------------------------------------------------------------ the cloud -- */
+
+const USER_ID = "user-identity-reuse";
+
+const sameValue = (left, right) =>
+  left === right ||
+  (left !== null &&
+    left !== undefined &&
+    right !== null &&
+    right !== undefined &&
+    String(left) === String(right));
+
+/** Supabase's query builder over plain arrays, as much of it as the upload uses. */
+function createCloud() {
+  const tables = new Map();
+  let nextId = 1000;
+
+  const rowsOf = (table) => {
+    if (!tables.has(table)) tables.set(table, []);
+    return tables.get(table);
+  };
+
+  async function execute(table, state) {
+    const matches = (row) => state.filters.every((test) => test(row));
+    let result = [];
+
+    if (state.op === "insert") {
+      result = [].concat(state.payload).map((payload) => ({
+        id: nextId++,
+        is_deleting: false,
+        delete_requested_at: null,
+        local_watchers: 0,
+        ...payload,
+      }));
+      rowsOf(table).push(...result);
+    } else if (state.op === "update") {
+      result = rowsOf(table).filter(matches);
+      result.forEach((row) => Object.assign(row, state.payload));
+    } else if (state.op === "upsert") {
+      result = [];
+    } else {
+      result = rowsOf(table).filter(matches);
+
+      for (const [column, ascending] of [...state.orders].reverse()) {
+        result = [...result].sort(
+          (a, b) =>
+            ((a[column] > b[column]) - (a[column] < b[column])) *
+            (ascending ? 1 : -1)
+        );
+      }
+
+      if (state.limit !== null) result = result.slice(0, state.limit);
+    }
+
+    const copies = result.map((row) => ({ ...row }));
+
+    if (state.single === "maybe") return { data: copies[0] ?? null, error: null };
+    if (state.single === "one") {
+      return copies[0]
+        ? { data: copies[0], error: null }
+        : { data: null, error: new Error(`no ${table} row came back`) };
+    }
+
+    return { data: copies, error: null };
+  }
+
+  function from(table) {
+    const state = { op: "select", filters: [], orders: [], limit: null, single: null, payload: null };
+    const builder = {
+      select: () => builder,
+      eq(column, value) {
+        state.filters.push((row) => sameValue(row[column], value));
+        return builder;
+      },
+      in(column, values) {
+        state.filters.push((row) => values.some((value) => sameValue(row[column], value)));
+        return builder;
+      },
+      is(column, value) {
+        state.filters.push((row) => (row[column] ?? null) === value);
+        return builder;
+      },
+      gt(column, value) {
+        state.filters.push((row) => row[column] > value);
+        return builder;
+      },
+      order(column, { ascending = true } = {}) {
+        state.orders.push([column, ascending]);
+        return builder;
+      },
+      limit(count) {
+        state.limit = count;
+        return builder;
+      },
+      insert(payload) {
+        Object.assign(state, { op: "insert", payload });
+        return builder;
+      },
+      update(payload) {
+        Object.assign(state, { op: "update", payload });
+        return builder;
+      },
+      upsert(payload) {
+        Object.assign(state, { op: "upsert", payload });
+        return builder;
+      },
+      maybeSingle() {
+        state.single = "maybe";
+        return builder;
+      },
+      single() {
+        state.single = "one";
+        return builder;
+      },
+      then: (resolve, reject) => execute(table, state).then(resolve, reject),
+    };
+
+    return builder;
+  }
+
+  return {
+    from,
+    seed(table, row) {
+      rowsOf(table).push({
+        is_deleting: false,
+        delete_requested_at: null,
+        deleted_at: null,
+        local_watchers: 0,
+        user_id: USER_ID,
+        ...row,
+      });
+    },
+    rows: (table) => rowsOf(table).map((row) => ({ ...row })),
+    reset: () => tables.clear(),
+  };
+}
+
+const cloud = createCloud();
+
+loadAppModule.stubModule("@supabase/supabase-js", {
+  createClient: () => ({
+    auth: {
+      getSession: async () => ({ data: { session: { user: { id: USER_ID } } }, error: null }),
+      getUser: async () => ({ data: { user: { id: USER_ID } }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+    },
+    from: cloud.from,
+    rpc: async () => ({ data: null, error: null }),
+    functions: { invoke: async () => ({ data: null, error: null }) },
+  }),
+  processLock: () => {},
+});
+loadAppModule.stubModule("react-native", {
+  Platform: { OS: "android" },
+  AppState: { addEventListener: () => ({ remove() {} }) },
+  I18nManager: {},
+  NativeModules: {},
+});
+loadAppModule.stubModule("@react-native-async-storage/async-storage", {
+  __esModule: true,
+  default: {
+    getItem: async () => null,
+    setItem: async () => {},
+    removeItem: async () => {},
+    getAllKeys: async () => [],
+    multiRemove: async () => {},
+  },
+});
+loadAppModule.stubModule("expo-constants", { default: {} });
+loadAppModule.stubModule("react-native-url-polyfill/auto", {});
+loadAppModule.stubModule("expo-sqlite/localStorage/install", {});
+loadAppModule.stubModule("expo-secure-store", {});
+
+const { syncIdsAllowSameRecord, acceptLocalIdMatch } = loadAppModule(
+  "src/Utils/syncUtils.js"
+);
+const { syncDirtyLocalRowToCloud, applyQueuedCloudDelete, SET_CLOUD_SYNC_SELECT } =
+  loadAppModule("src/Services/cloudSync/cloudSyncShared.js");
+
+/* ----------------------------------------------------------- the rule -- */
+
+assert.strictEqual(syncIdsAllowSameRecord("a", "a"), true, "the same sync id is the same record");
+assert.strictEqual(syncIdsAllowSameRecord("a", "b"), false, "two sync ids are two records");
+assert.strictEqual(syncIdsAllowSameRecord("a", null), true, "an unknown sync id does not rule a match out");
+assert.strictEqual(syncIdsAllowSameRecord(null, "b"), true, "an unknown sync id does not rule a match out");
+assert.strictEqual(syncIdsAllowSameRecord(" a ", "a"), true, "sync ids are compared trimmed");
+assert.strictEqual(syncIdsAllowSameRecord("", "b"), true, "an empty sync id is an unknown one");
+
+const row = { sync_id: "a" };
+assert.strictEqual(acceptLocalIdMatch(row, "a"), row);
+assert.strictEqual(acceptLocalIdMatch(row, "b"), null);
+assert.strictEqual(acceptLocalIdMatch(row, null), row);
+assert.strictEqual(acceptLocalIdMatch(undefined, "a"), null);
+
+/* ------------------------------------------------------------ uploads -- */
+
+const OLD_SET = {
+  id: 2469,
+  local_set_id: 7,
+  sync_id: "old-phone-set",
+  sync_version: 1782950000,
+  cloud_exercise_instance_id: 10949,
+  set_number: 1,
+  weight: 92.5,
+  reps: 5,
+  done: 0,
+};
+
+function uploadNewSet({ syncId = "new-phone-set", localSetId = 7, weight = 100 } = {}) {
+  return syncDirtyLocalRowToCloud({
+    tableName: "set",
+    selectColumns: SET_CLOUD_SYNC_SELECT,
+    userId: USER_ID,
+    localEntity: { sync_version: 1797000000 },
+    payload: {
+      user_id: USER_ID,
+      local_set_id: localSetId,
+      sync_id: syncId,
+      sync_version: 1797000000,
+      cloud_exercise_instance_id: 11500,
+      set_number: 1,
+      weight,
+      reps: 3,
+      done: 1,
+    },
+    cloudId: null,
+    syncId,
+    legacyLocalId: localSetId,
+    legacyLocalIdColumn: "local_set_id",
+  });
+}
+
+async function run() {
+  // A new set whose local id the old phone also used: a row of its own.
+  cloud.reset();
+  cloud.seed("set", OLD_SET);
+  {
+    const result = await uploadNewSet();
+    const rows = cloud.rows("set");
+    const old = rows.find((entry) => entry.id === OLD_SET.id);
+
+    assert.strictEqual(result.uploaded, true);
+    assert.notStrictEqual(result.cloudRecord.id, OLD_SET.id, "the new set took over the old phone's set");
+    assert.strictEqual(rows.length, 2, "the new set was not added next to the old one");
+    assert.strictEqual(old.sync_id, "old-phone-set", "the old set's sync id was overwritten");
+    assert.strictEqual(old.weight, 92.5, "the old set's weight was overwritten");
+    assert.strictEqual(old.cloud_exercise_instance_id, 10949, "the old set was moved to the new exercise");
+  }
+
+  // The same set uploaded again finds its own row by sync id, not a new one.
+  {
+    const result = await uploadNewSet({ weight: 102.5 });
+
+    assert.strictEqual(cloud.rows("set").length, 2, "an upload of a set that is already up added another row");
+    assert.strictEqual(result.cloudRecord.weight, 102.5);
+  }
+
+  // A row from before sync ids still matches by its local id, as it always did.
+  cloud.reset();
+  cloud.seed("set", { ...OLD_SET, sync_id: null });
+  {
+    const result = await uploadNewSet();
+
+    assert.strictEqual(cloud.rows("set").length, 1, "a row from before sync ids was not matched by its local id");
+    assert.strictEqual(result.cloudRecord.id, OLD_SET.id);
+  }
+
+  // The cloud holds the old phone's row first and this phone's own row after
+  // it, both with local id 7: the upload finds its own.
+  cloud.reset();
+  cloud.seed("set", OLD_SET);
+  cloud.seed("set", { ...OLD_SET, id: 4076, sync_id: "new-phone-set", weight: 100 });
+  {
+    const result = await uploadNewSet({ weight: 105 });
+    const old = cloud.rows("set").find((entry) => entry.id === OLD_SET.id);
+
+    assert.strictEqual(cloud.rows("set").length, 2);
+    assert.strictEqual(result.cloudRecord.id, 4076);
+    assert.strictEqual(old.weight, 92.5, "the old phone's row was written over");
+  }
+
+  /* ----------------------------------------------------- queued deletes -- */
+
+  // Deleting this phone's set 7, which never reached the cloud, leaves the old
+  // phone's set 7 alone.
+  cloud.reset();
+  cloud.seed("set", OLD_SET);
+  {
+    const deleted = await applyQueuedCloudDelete({
+      tableName: "set",
+      selectColumns: SET_CLOUD_SYNC_SELECT,
+      userId: USER_ID,
+      cloudId: null,
+      syncId: "new-phone-set",
+      legacyLocalId: 7,
+      legacyLocalIdColumn: "local_set_id",
+      deletedAt: "2026-12-21T10:00:00.000Z",
+      syncVersion: 1797000000,
+    });
+    const old = cloud.rows("set")[0];
+
+    assert.strictEqual(deleted, false, "a delete of another phone's set went through");
+    assert.strictEqual(old.deleted_at, null, "the old phone's set was deleted");
+    assert.strictEqual(old.is_deleting, false, "the old phone's set was marked deleting");
+  }
+
+  /* ------------------------------------------------------- the pull side -- */
+
+  // Every match on a local id where a cloud row is paired with a phone row
+  // goes through acceptLocalIdMatch. Checked against the source, since a new
+  // `?? localXByLocalId.get(...)` line would bring the bug back silently.
+  const pullFiles = [
+    ["src", "Services", "cloudSync", "daySync.js"],
+    ["src", "Services", "cloudSync", "exerciseInstanceSync.js"],
+    ["src", "Services", "cloudSync", "mesocycleSync.js"],
+    ["src", "Services", "cloudSync", "microcycleSync.js"],
+    ["src", "Services", "cloudSync", "programSync.js"],
+    ["src", "Services", "cloudSync", "setSync.js"],
+    ["src", "Services", "cloudSync", "workoutTypeInstanceSync.js"],
+    ["src", "Services", "weightliftingService.js"],
+  ];
+  let guardedMatches = 0;
+
+  for (const parts of pullFiles) {
+    const source = read(...parts);
+    const lines = source.split(/\r?\n/);
+
+    lines.forEach((line, index) => {
+      if (!/local\w+By(?:RemoteLocal|Local)Id\.get\(/.test(line)) return;
+
+      const context = [lines[index - 1] ?? "", line].join("\n");
+
+      assert.ok(
+        /acceptLocalIdMatch\(/.test(context),
+        `${parts.join("/")}:${index + 1} matches a cloud row to a phone row by local id without checking the sync ids`
+      );
+      guardedMatches += 1;
+    });
+  }
+
+  assert.ok(guardedMatches >= 16, `only ${guardedMatches} pull-side local-id matches were found; the check is reading the wrong code`);
+
+  // The workout hydration (opening, quick start, repeat) matches by sync id
+  // before any local id, as the sync passes do.
+  const weightlifting = read("src", "Services", "weightliftingService.js");
+  assert.ok(/localExercisesBySyncId\.get\(cloudExerciseSyncId\)/.test(weightlifting), "the hydration does not match exercises by sync id");
+  assert.ok(/localSetsBySyncId\.get\(cloudSetSyncId\)/.test(weightlifting), "the hydration does not match sets by sync id");
+
+  console.log("sync identity reuse: ok");
+}
+
+run().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
