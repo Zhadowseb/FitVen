@@ -6,6 +6,7 @@ import { programRepository } from "@repository";
 import { withTransaction } from "@services/shared";
 import { startBackgroundSync } from "@services/syncScheduler";
 import {
+  acceptLocalIdMatch,
   normalizeDeletedAt,
   normalizeSyncId,
   normalizeSyncVersion,
@@ -301,8 +302,8 @@ async function reconcileDaysFromCloud(db, userId) {
       const localDay =
         localDaysByCloudId.get(cloudDayId) ??
         localDaysBySyncId.get(cloudSyncId) ??
-        localDaysByRemoteLocalId.get(localDayId) ??
-        localDaysByLocalId.get(localDayId) ??
+        acceptLocalIdMatch(localDaysByRemoteLocalId.get(localDayId), cloudSyncId) ??
+        acceptLocalIdMatch(localDaysByLocalId.get(localDayId), cloudSyncId) ??
         (identityKey ? localDaysByIdentityKey.get(identityKey) : null) ??
         null;
 

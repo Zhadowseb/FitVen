@@ -6,6 +6,7 @@ import { programRepository } from "@repository";
 import { withTransaction } from "@services/shared";
 import { startBackgroundSync } from "@services/syncScheduler";
 import {
+  acceptLocalIdMatch,
   normalizeDeletedAt,
   normalizeSyncId,
   normalizeSyncVersion,
@@ -253,8 +254,8 @@ async function reconcileMesocyclesFromCloud(db, userId) {
       const localMesocycle =
         localMesocyclesByCloudId.get(cloudMesocycleId) ??
         localMesocyclesBySyncId.get(cloudSyncId) ??
-        localMesocyclesByRemoteLocalId.get(localMesocycleId) ??
-        localMesocyclesByLocalId.get(localMesocycleId) ??
+        acceptLocalIdMatch(localMesocyclesByRemoteLocalId.get(localMesocycleId), cloudSyncId) ??
+        acceptLocalIdMatch(localMesocyclesByLocalId.get(localMesocycleId), cloudSyncId) ??
         null;
 
       if (isCloudSnapshotDeleted(cloudMesocycle)) {

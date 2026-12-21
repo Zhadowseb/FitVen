@@ -6,6 +6,7 @@ import { programRepository } from "@repository";
 import { withTransaction } from "@services/shared";
 import { startBackgroundSync } from "@services/syncScheduler";
 import {
+  acceptLocalIdMatch,
   normalizeDeletedAt,
   normalizeSyncId,
   normalizeSyncVersion,
@@ -246,7 +247,7 @@ async function reconcileMicrocyclesFromCloud(db, userId) {
       const localMicrocycle =
         localMicrocyclesByCloudId.get(cloudMicrocycleId) ??
         localMicrocyclesBySyncId.get(cloudSyncId) ??
-        localMicrocyclesByLocalId.get(localMicrocycleId) ??
+        acceptLocalIdMatch(localMicrocyclesByLocalId.get(localMicrocycleId), cloudSyncId) ??
         null;
 
       if (isCloudSnapshotDeleted(cloudMicrocycle)) {
