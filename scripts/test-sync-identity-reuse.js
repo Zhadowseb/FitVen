@@ -37,10 +37,43 @@ const sameValue = (left, right) =>
     right !== undefined &&
     String(left) === String(right));
 
+// The cloud's unique indexes on a person's local numbers, as the live
+// database has them (pg_indexes, 22 Dec 2026). "set" has none.
+const UNIQUE_LOCAL_NUMBER = {
+  workout_type_instance: ["local_workout_type_instance_id", "workout_user_local_unique"],
+  exercise_instance: ["local_exercise_instance_id", "exercise_instance_user_local_unique"],
+  Day: ["local_day_id", "day_user_local_unique"],
+};
+
 /** Supabase's query builder over plain arrays, as much of it as the upload uses. */
 function createCloud() {
   const tables = new Map();
   let nextId = 1000;
+  const writes = [];
+  const refusal = [];
+
+  // Postgres' answer when a write would give two of a person's rows one number.
+  function clash(table, row, exceptId = null) {
+    const [column, index] = UNIQUE_LOCAL_NUMBER[table] ?? [];
+
+    if (!column || row[column] === null || row[column] === undefined) return null;
+
+    const taken = rowsOf(table).some(
+      (other) =>
+        other.id !== exceptId &&
+        other.user_id === row.user_id &&
+        other[column] !== null &&
+        sameValue(other[column], row[column])
+    );
+
+    return taken
+      ? {
+          code: "23505",
+          message: `duplicate key value violates unique constraint "${index}"`,
+          details: `Key (user_id, ${column})=(${row.user_id}, ${row[column]}) already exists.`,
+        }
+      : null;
+  }
 
   const rowsOf = (table) => {
     if (!tables.has(table)) tables.set(table, []);
@@ -51,7 +84,15 @@ function createCloud() {
     const matches = (row) => state.filters.every((test) => test(row));
     let result = [];
 
+    if (state.op === "insert" || state.op === "update") {
+      writes.push({ table, op: state.op, payload: { ...state.payload } });
+    }
+
     if (state.op === "insert") {
+      const error =
+        refusal.shift() ?? [].concat(state.payload).map((payload) => clash(table, payload)).find(Boolean);
+      if (error) return { data: null, error };
+
       result = [].concat(state.payload).map((payload) => ({
         id: nextId++,
         is_deleting: false,
@@ -62,6 +103,8 @@ function createCloud() {
       rowsOf(table).push(...result);
     } else if (state.op === "update") {
       result = rowsOf(table).filter(matches);
+      const error = result.map((row) => clash(table, { ...row, ...state.payload }, row.id)).find(Boolean);
+      if (error) return { data: null, error };
       result.forEach((row) => Object.assign(row, state.payload));
     } else if (state.op === "upsert") {
       result = [];
@@ -158,7 +201,13 @@ function createCloud() {
       });
     },
     rows: (table) => rowsOf(table).map((row) => ({ ...row })),
-    reset: () => tables.clear(),
+    writes: () => writes.map((write) => ({ ...write })),
+    refuseNextInsert: (error) => refusal.push(error),
+    reset: () => {
+      tables.clear();
+      writes.length = 0;
+      refusal.length = 0;
+    },
   };
 }
 
@@ -203,6 +252,8 @@ const { syncIdsAllowSameRecord, acceptLocalIdMatch } = loadAppModule(
 );
 const { syncDirtyLocalRowToCloud, applyQueuedCloudDelete, SET_CLOUD_SYNC_SELECT } =
   loadAppModule("src/Services/cloudSync/cloudSyncShared.js");
+const WORKOUT_SELECT =
+  "id, local_workout_type_instance_id, sync_id, sync_version, deleted_at, label";
 
 /* ----------------------------------------------------------- the rule -- */
 
@@ -304,6 +355,119 @@ async function run() {
     assert.strictEqual(cloud.rows("set").length, 2);
     assert.strictEqual(result.cloudRecord.id, 4076);
     assert.strictEqual(old.weight, 92.5, "the old phone's row was written over");
+  }
+
+  /* ------------------------------------- the cloud's unique local numbers -- */
+
+  // The live cloud allows one row per person and local number on every table
+  // but "set". Before this fix the takeover never inserted, so it never met
+  // that rule; now a new row whose number is taken gets a spare one instead of
+  // an upload that fails.
+  const OLD_WORKOUT = {
+    id: 5120,
+    local_workout_type_instance_id: 7,
+    sync_id: "old-phone-workout",
+    sync_version: 1782950000,
+    label: "Legs (July)",
+  };
+  const uploadWorkout = ({ label = "Push", cloudId = null, legacyLocalId = 7, number = 7 } = {}) =>
+    syncDirtyLocalRowToCloud({
+      tableName: "workout_type_instance",
+      selectColumns: WORKOUT_SELECT,
+      userId: USER_ID,
+      localEntity: { sync_version: 1797000000 },
+      payload: {
+        user_id: USER_ID,
+        local_workout_type_instance_id: number,
+        sync_id: "new-phone-workout",
+        sync_version: 1797000000,
+        label,
+      },
+      cloudId,
+      syncId: "new-phone-workout",
+      legacyLocalId,
+      legacyLocalIdColumn: "local_workout_type_instance_id",
+    });
+
+  cloud.reset();
+  cloud.seed("workout_type_instance", OLD_WORKOUT);
+  {
+    const result = await uploadWorkout();
+    const rows = cloud.rows("workout_type_instance");
+    const mine = rows.find((entry) => entry.sync_id === "new-phone-workout");
+    const old = rows.find((entry) => entry.id === OLD_WORKOUT.id);
+
+    assert.strictEqual(result.uploaded, true, "a new workout whose number is taken did not reach the cloud");
+    assert.strictEqual(rows.length, 2);
+    assert.ok(mine.local_workout_type_instance_id < 0, "the new workout was not given a spare number");
+    assert.strictEqual(old.local_workout_type_instance_id, 7);
+    assert.strictEqual(old.label, "Legs (July)", "the old workout was written over");
+    assert.strictEqual(
+      cloud.writes().filter((write) => write.op === "insert").length,
+      1,
+      "the lookup saw the number was taken, and still tried it first"
+    );
+  }
+
+  // The next upload of it finds it by sync id and leaves its number alone:
+  // the phone still sends 7, which is the old workout's.
+  {
+    const result = await uploadWorkout({ label: "Push (edited)" });
+    const mine = cloud.rows("workout_type_instance").find((entry) => entry.sync_id === "new-phone-workout");
+    const update = cloud.writes().at(-1);
+
+    assert.strictEqual(result.uploaded, true, "an edit of a workout with a spare number failed");
+    assert.strictEqual(mine.label, "Push (edited)");
+    assert.ok(mine.local_workout_type_instance_id < 0, "the spare number was changed back");
+    assert.strictEqual(update.op, "update");
+    assert.ok(!("local_workout_type_instance_id" in update.payload), "an update sent the number again");
+  }
+
+  // A clash the lookup could not see (another upload got there first) is met
+  // with a spare number too.
+  cloud.reset();
+  cloud.seed("workout_type_instance", OLD_WORKOUT);
+  {
+    const result = await uploadWorkout({ legacyLocalId: null });
+    const inserts = cloud.writes().filter((write) => write.op === "insert");
+
+    assert.strictEqual(result.uploaded, true);
+    assert.strictEqual(inserts.length, 2, "the clash was not tried again with a spare number");
+    assert.strictEqual(inserts[0].payload.local_workout_type_instance_id, 7);
+    assert.ok(inserts[1].payload.local_workout_type_instance_id < 0);
+  }
+
+  // A cloud row without a number (from before numbers were kept) is given
+  // this phone's - unless that one is taken, and then it is left without.
+  cloud.reset();
+  cloud.seed("workout_type_instance", OLD_WORKOUT);
+  cloud.seed("workout_type_instance", {
+    id: 6000,
+    local_workout_type_instance_id: null,
+    sync_id: "new-phone-workout",
+    sync_version: 1,
+    label: "Push",
+  });
+  {
+    const result = await uploadWorkout({ label: "Push (edited)" });
+    const mine = cloud.rows("workout_type_instance").find((entry) => entry.id === 6000);
+
+    assert.strictEqual(result.uploaded, true, "an edit failed on the number it may not have");
+    assert.strictEqual(mine.label, "Push (edited)");
+    assert.strictEqual(mine.local_workout_type_instance_id, null);
+  }
+
+  // Any other refusal is not a number to replace: it is thrown, as before,
+  // and not tried again.
+  cloud.reset();
+  cloud.refuseNextInsert({
+    code: "23505",
+    message: 'duplicate key value violates unique constraint "workout_user_sync_unique"',
+    details: "Key (user_id, sync_id)=(user-identity-reuse, new-phone-workout) already exists.",
+  });
+  {
+    await assert.rejects(uploadWorkout(), (error) => error.code === "23505", "another refusal was swallowed");
+    assert.strictEqual(cloud.writes().filter((write) => write.op === "insert").length, 1, "another refusal was tried again");
   }
 
   /* ----------------------------------------------------- queued deletes -- */
