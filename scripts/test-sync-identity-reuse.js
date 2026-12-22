@@ -247,6 +247,9 @@ loadAppModule.stubModule("react-native-url-polyfill/auto", {});
 loadAppModule.stubModule("expo-sqlite/localStorage/install", {});
 loadAppModule.stubModule("expo-secure-store", {});
 
+loadAppModule.stubModule("expo-notifications", { setNotificationHandler() {}, getPermissionsAsync: async () => ({ status: "denied" }) });
+loadAppModule.stubModule("expo-location", { getForegroundPermissionsAsync: async () => ({ granted: false }) });
+
 const { syncIdsAllowSameRecord, acceptLocalIdMatch } = loadAppModule(
   "src/Utils/syncUtils.js"
 );
@@ -468,6 +471,100 @@ async function run() {
   {
     await assert.rejects(uploadWorkout(), (error) => error.code === "23505", "another refusal was swallowed");
     assert.strictEqual(cloud.writes().filter((write) => write.op === "insert").length, 1, "another refusal was tried again");
+  }
+
+  /* ------------------------------------- a pulled block or week, its id -- */
+
+  // A mesocycle or microcycle from the cloud takes the cloud's local number as
+  // its id on the phone. With the guard above, a cloud row whose number this
+  // phone already uses for another row (a database that started over) is no
+  // longer paired with it, and a spare number is negative: both get an id of
+  // their own, or the insert fails and with it the whole pull.
+  {
+    const { DatabaseSync } = require("node:sqlite");
+    const { programSchemaSql } = loadAppModule("src/Database/schema/program.js");
+    const { syncMesocyclesWithCloud } = loadAppModule("src/Services/cloudSync/mesocycleSync.js");
+    const { syncMicrocyclesWithCloud } = loadAppModule("src/Services/cloudSync/microcycleSync.js");
+    const sqlite = new DatabaseSync(":memory:");
+    const bind = (params) => (Array.isArray(params) ? params : params === undefined ? [] : [params]).map((value) => (value === undefined ? null : value));
+    const db = {
+      databasePath: "sync-identity-pull",
+      async execAsync(sql) {
+        sqlite.exec(sql);
+      },
+      async runAsync(sql, params) {
+        const result = sqlite.prepare(sql).run(...bind(params));
+        return { lastInsertRowId: Number(result.lastInsertRowid), changes: Number(result.changes) };
+      },
+      async getAllAsync(sql, params) {
+        return sqlite.prepare(sql).all(...bind(params)).map((entry) => ({ ...entry }));
+      },
+      async getFirstAsync(sql, params) {
+        const entry = sqlite.prepare(sql).get(...bind(params));
+        return entry ? { ...entry } : null;
+      },
+      async isInTransactionAsync() {
+        return Boolean(sqlite.isTransaction);
+      },
+    };
+    sqlite.exec(programSchemaSql);
+
+    // This phone: one program, its own block 3 and week 3, all up already
+    // (the block with a spare number, as the upload above gives it).
+    sqlite.exec(`
+      INSERT INTO Program (program_id, cloud_program_id, remote_local_program_id, sync_id, sync_version, program_name, start_date, status, needs_sync)
+        VALUES (1, 50, 1, 'program', 5, 'Strength', '05.01.2026', 'ACTIVE', 0);
+      INSERT INTO Mesocycle (mesocycle_id, cloud_mesocycle_id, remote_local_mesocycle_id, sync_id, sync_version, program_id, mesocycle_number, weeks, needs_sync)
+        VALUES (3, 900, -5, 'new-block', 5, 1, 1, 1, 0);
+      INSERT INTO Microcycle (microcycle_id, cloud_microcycle_id, sync_id, sync_version, mesocycle_id, microcycle_number, needs_sync)
+        VALUES (3, 950, 'new-week', 5, 3, 1, 0);
+    `);
+
+    cloud.reset();
+    cloud.seed("Program", { id: 50, local_program_id: 1, sync_id: "program", sync_version: 5, program_name: "Strength", start_date: "05.01.2026", status: "ACTIVE" });
+    const block = (id, number, syncId, mesocycleNumber) => ({
+      id, local_mesocycle_id: number, sync_id: syncId, sync_version: 5, cloud_program_id: 50, mesocycle_number: mesocycleNumber, weeks: 1, focus: "Base", done: false,
+    });
+    cloud.seed("Mesocycle", block(800, 3, "old-phone-block", 2));
+    cloud.seed("Mesocycle", block(900, -5, "new-block", 1));
+    cloud.seed("Mesocycle", block(901, -77, "other-phone-block", 3));
+    const week = (id, number, syncId, cloudMesocycleId) => ({
+      id, local_microcycle_id: number, sync_id: syncId, sync_version: 5, cloud_mesocycle_id: cloudMesocycleId, microcycle_number: 1, focus: "Base", done: false,
+    });
+    cloud.seed("Microcycle", week(950, 3, "new-week", 900));
+    cloud.seed("Microcycle", week(960, 3, "old-phone-week", 800));
+    cloud.seed("Microcycle", week(961, -41, "other-phone-week", 901));
+
+    await syncMesocyclesWithCloud(db);
+    await syncMicrocyclesWithCloud(db);
+
+    const blocks = sqlite.prepare("SELECT mesocycle_id, remote_local_mesocycle_id, sync_id FROM Mesocycle ORDER BY sync_id").all().map((entry) => ({ ...entry }));
+    const mine = blocks.find((entry) => entry.sync_id === "new-block");
+    const oldBlock = blocks.find((entry) => entry.sync_id === "old-phone-block");
+    const otherBlock = blocks.find((entry) => entry.sync_id === "other-phone-block");
+
+    assert.strictEqual(blocks.length, 3, "a block from the cloud did not come down");
+    assert.strictEqual(mine.mesocycle_id, 3, "this phone's own block changed id");
+    assert.ok(oldBlock.mesocycle_id > 3, "the old phone's block 3 was not given an id of its own");
+    assert.strictEqual(oldBlock.remote_local_mesocycle_id, 3, "the old block forgot its cloud number");
+    assert.ok(otherBlock.mesocycle_id > 0, "a spare number became an id");
+    assert.strictEqual(otherBlock.remote_local_mesocycle_id, -77);
+
+    const weeks = sqlite.prepare("SELECT microcycle_id, mesocycle_id, sync_id FROM Microcycle ORDER BY sync_id").all().map((entry) => ({ ...entry }));
+    const oldWeek = weeks.find((entry) => entry.sync_id === "old-phone-week");
+    const otherWeek = weeks.find((entry) => entry.sync_id === "other-phone-week");
+
+    assert.strictEqual(weeks.length, 3, "a week from the cloud did not come down");
+    assert.strictEqual(weeks.find((entry) => entry.sync_id === "new-week").microcycle_id, 3);
+    assert.ok(oldWeek.microcycle_id > 3, "the old phone's week 3 was not given an id of its own");
+    assert.strictEqual(oldWeek.mesocycle_id, oldBlock.mesocycle_id, "the old week hangs on the wrong block");
+    assert.ok(otherWeek.microcycle_id > 0, "a spare number became an id");
+    assert.strictEqual(otherWeek.mesocycle_id, otherBlock.mesocycle_id);
+    assert.strictEqual(
+      sqlite.prepare("SELECT COUNT(*) AS n FROM Day WHERE microcycle_id = ?").get(oldWeek.microcycle_id).n,
+      7,
+      "the old week's days hang on another id"
+    );
   }
 
   /* ----------------------------------------------------- queued deletes -- */

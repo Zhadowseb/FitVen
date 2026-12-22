@@ -378,6 +378,35 @@ export async function getMesocyclesForCloudSync(db, { dirtyOnly = false } = {}) 
   );
 }
 
+/**
+ * A mesocycle or microcycle from the cloud keeps the cloud's local number as
+ * its own id, as it always has - but only a number that is a phone's (1 up)
+ * and that no row here already has. Otherwise the insert would fail the whole
+ * pull: a phone whose database started over already uses the old phone's
+ * numbers, and a spare number (cloudSyncShared, spareLocalNumber) is negative.
+ */
+export async function isMesocycleIdFree(db, mesocycleId) {
+  if (!Number.isInteger(mesocycleId) || mesocycleId < 1) {
+    return false;
+  }
+
+  return !(await db.getFirstAsync(
+    `SELECT 1 AS taken FROM Mesocycle WHERE mesocycle_id = ?;`,
+    [mesocycleId]
+  ));
+}
+
+export async function isMicrocycleIdFree(db, microcycleId) {
+  if (!Number.isInteger(microcycleId) || microcycleId < 1) {
+    return false;
+  }
+
+  return !(await db.getFirstAsync(
+    `SELECT 1 AS taken FROM Microcycle WHERE microcycle_id = ?;`,
+    [microcycleId]
+  ));
+}
+
 export async function createMesocycleFromCloud(
   db,
   {
