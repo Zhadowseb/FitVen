@@ -14,6 +14,7 @@ import {
   normalizeInstanceWeightMode,
 } from "@utils/weightMode";
 import {
+  acceptLocalIdMatch,
   normalizeDeletedAt,
   normalizeSyncId,
   normalizeSyncVersion,
@@ -370,8 +371,8 @@ async function reconcileExerciseInstancesFromCloud(db, userId) {
       const localExercise =
         localExercisesByCloudId.get(cloudExerciseInstanceId) ??
         localExercisesBySyncId.get(cloudSyncId) ??
-        localExercisesByRemoteLocalId.get(localExerciseInstanceId) ??
-        localExercisesByLocalId.get(localExerciseInstanceId) ??
+        acceptLocalIdMatch(localExercisesByRemoteLocalId.get(localExerciseInstanceId), cloudSyncId) ??
+        acceptLocalIdMatch(localExercisesByLocalId.get(localExerciseInstanceId), cloudSyncId) ??
         null;
       // Built once per row, and used for the name check below as well:
       // withKnownWeightMode changes only weight_mode, never the name.

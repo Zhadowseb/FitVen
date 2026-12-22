@@ -53,7 +53,11 @@ import {
 import { carriedRestOf, withKnownRestCounted } from "@utils/restCountUp";
 import { withTransaction } from "./shared";
 import * as restCountUpService from "./restCountUpService";
-import { createNextSyncVersion, normalizeSyncId } from "../Utils/syncUtils";
+import {
+  acceptLocalIdMatch,
+  createNextSyncVersion,
+  normalizeSyncId,
+} from "../Utils/syncUtils";
 import { enqueueSync, startBackgroundSync } from "./syncScheduler";
 import { syncCustomExercisesInBackground } from "./exerciseService";
 import {
@@ -3585,6 +3589,7 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
     (exercise) => Number(exercise.workout_type_instance_id) === Number(workoutId)
   );
   const localExercisesByCloudId = new Map();
+  const localExercisesBySyncId = new Map();
   const localExercisesByRemoteLocalId = new Map();
   const localExercisesByLocalId = new Map();
 
@@ -3597,9 +3602,14 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
       exercise.remote_local_exercise_instance_id,
       null
     );
+    const exerciseSyncId = normalizeSyncId(exercise.sync_id);
 
     if (cloudExerciseInstanceId !== null) {
       localExercisesByCloudId.set(cloudExerciseInstanceId, exercise);
+    }
+
+    if (exerciseSyncId) {
+      localExercisesBySyncId.set(exerciseSyncId, exercise);
     }
 
     if (remoteLocalExerciseInstanceId !== null) {
@@ -3648,10 +3658,21 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
         continue;
       }
 
+      // By the cloud id, then the sync id, and only then by a local id - and a
+      // local id only when the sync ids agree (acceptLocalIdMatch): a phone
+      // that started over reuses the numbers of the old phone's rows.
+      const cloudExerciseSyncId = normalizeSyncId(cloudExercise?.sync_id);
       const localExercise =
         localExercisesByCloudId.get(cloudExerciseInstanceId) ??
-        localExercisesByRemoteLocalId.get(remoteLocalExerciseInstanceId) ??
-        localExercisesByLocalId.get(remoteLocalExerciseInstanceId) ??
+        localExercisesBySyncId.get(cloudExerciseSyncId) ??
+        acceptLocalIdMatch(
+          localExercisesByRemoteLocalId.get(remoteLocalExerciseInstanceId),
+          cloudExerciseSyncId
+        ) ??
+        acceptLocalIdMatch(
+          localExercisesByLocalId.get(remoteLocalExerciseInstanceId),
+          cloudExerciseSyncId
+        ) ??
         null;
 
       if (isCloudSnapshotDeleting(cloudExercise)) {
@@ -3698,11 +3719,15 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
           exercise_instance_id: createdExerciseResult.lastInsertRowId,
           cloud_exercise_instance_id: cloudExerciseInstanceId,
           remote_local_exercise_instance_id: remoteLocalExerciseInstanceId,
+          sync_id: exercisePayload.syncId,
           sync_version: exercisePayload.syncVersion,
           workout_type_instance_id: workoutId,
         };
 
         localExercisesByCloudId.set(cloudExerciseInstanceId, createdExercise);
+        if (exercisePayload.syncId) {
+          localExercisesBySyncId.set(exercisePayload.syncId, createdExercise);
+        }
         if (remoteLocalExerciseInstanceId !== null) {
           localExercisesByRemoteLocalId.set(
             remoteLocalExerciseInstanceId,
@@ -3808,6 +3833,7 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
   }
 
   const localSetsByCloudId = new Map();
+  const localSetsBySyncId = new Map();
   const localSetsByRemoteLocalId = new Map();
   const localSetsByLocalId = new Map();
 
@@ -3820,9 +3846,14 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
       localSet.remote_local_set_id,
       null
     );
+    const setSyncId = normalizeSyncId(localSet.sync_id);
 
     if (cloudSetId !== null) {
       localSetsByCloudId.set(cloudSetId, localSet);
+    }
+
+    if (setSyncId) {
+      localSetsBySyncId.set(setSyncId, localSet);
     }
 
     if (remoteLocalSetId !== null) {
@@ -3870,10 +3901,13 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
         continue;
       }
 
+      // In the order the exercises above are matched, for the same reason.
+      const cloudSetSyncId = normalizeSyncId(cloudSet?.sync_id);
       const localSet =
         localSetsByCloudId.get(cloudSetId) ??
-        localSetsByRemoteLocalId.get(remoteLocalSetId) ??
-        localSetsByLocalId.get(remoteLocalSetId) ??
+        localSetsBySyncId.get(cloudSetSyncId) ??
+        acceptLocalIdMatch(localSetsByRemoteLocalId.get(remoteLocalSetId), cloudSetSyncId) ??
+        acceptLocalIdMatch(localSetsByLocalId.get(remoteLocalSetId), cloudSetSyncId) ??
         null;
 
       if (isCloudSnapshotDeleting(cloudSet)) {

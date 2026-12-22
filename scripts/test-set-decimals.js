@@ -1022,13 +1022,13 @@ async function hydrationChecks() {
   // PR #295's review: the exercise the hydration creates carries the version
   // it was written at, so a second cloud row matched to it is written over it
   // by that version instead of throwing "needs the expectedSyncVersion".
+  // The second row is the same exercise: it has the same sync id.
   {
     const hydrationCloud = createHydrationCloud("numeric", { exerciseNote: "First copy" });
     const first = hydrationCloud.rows("exercise_instance")[0];
     hydrationCloud.rows("exercise_instance").push({
       ...first,
       id: CLOUD_EXERCISE_ID + 1,
-      sync_id: "exercise-sync-second",
       note: "Second copy",
       sync_version: first.sync_version + 10,
       last_updated: new Date((first.sync_version + 10) * 1000).toISOString(),
@@ -1043,7 +1043,40 @@ async function hydrationChecks() {
       .prepare("SELECT note FROM Exercise_Instance WHERE workout_type_instance_id = 1")
       .all()
       .map((row) => row.note);
-    assert.strictEqual(exercises.length, 1, "two cloud rows for one exercise became two exercises");
+    assert.deepStrictEqual(exercises, ["Second copy"], "two cloud rows for one exercise became two exercises");
+  }
+
+  /* ------------- two cloud rows that only share a phone's local id -- */
+  // A local id is only the number a phone gave the row. Two rows with the
+  // same number and their own sync ids are two exercises (a phone whose
+  // database started over numbered from 1 again), and neither is written
+  // over the other. See scripts/test-sync-identity-reuse.js.
+  {
+    const hydrationCloud = createHydrationCloud("numeric", { exerciseNote: "Old phone" });
+    const first = hydrationCloud.rows("exercise_instance")[0];
+    hydrationCloud.rows("exercise_instance").push({
+      ...first,
+      id: CLOUD_EXERCISE_ID + 1,
+      sync_id: "exercise-sync-second",
+      note: "New phone",
+      sync_version: first.sync_version + 10,
+      last_updated: new Date((first.sync_version + 10) * 1000).toISOString(),
+    });
+    const phone = await createHydrationPhone();
+    phone.raw.prepare("DELETE FROM Exercise_Instance WHERE exercise_instance_id = 1").run();
+    const { service } = startHydrationSession(hydrationCloud);
+
+    await service.hydrateStrengthWorkoutDataForWorkout(phone, 1, { forceTargetedHydration: true });
+
+    const exercises = phone.raw
+      .prepare("SELECT note FROM Exercise_Instance WHERE workout_type_instance_id = 1 ORDER BY note")
+      .all()
+      .map((row) => row.note);
+    assert.deepStrictEqual(
+      exercises,
+      ["New phone", "Old phone"],
+      "two exercises that only share a local id were merged into one"
+    );
   }
 }
 

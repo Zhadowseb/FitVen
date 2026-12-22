@@ -9,6 +9,7 @@ import {
 import { withTransaction } from "@services/shared";
 import { startBackgroundSync } from "@services/syncScheduler";
 import {
+  acceptLocalIdMatch,
   normalizeDeletedAt,
   normalizeSyncId,
   normalizeSyncVersion,
@@ -180,7 +181,7 @@ async function reconcileProgramsFromCloud(db, userId) {
       const localProgram =
         localProgramsByCloudId.get(cloudProgramId) ??
         localProgramsBySyncId.get(cloudSyncId) ??
-        localProgramsByRemoteLocalId.get(comparableCloudProgram.local_program_id) ??
+        acceptLocalIdMatch(localProgramsByRemoteLocalId.get(comparableCloudProgram.local_program_id), cloudSyncId) ??
         null;
 
       if (isCloudSnapshotDeleted(cloudProgram)) {

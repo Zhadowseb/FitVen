@@ -9,6 +9,7 @@ import { notifyWorkoutDataChanged } from "@utils/workoutDataEvents";
 import { hasSetDecimals, resolveCloudSetDecimals } from "@utils/setDecimals";
 import { withKnownRestCounted } from "@utils/restCountUp";
 import {
+  acceptLocalIdMatch,
   normalizeDeletedAt,
   normalizeSyncId,
   normalizeSyncVersion,
@@ -302,8 +303,8 @@ export async function reconcileSetsFromCloud(db, userId) {
       const localSet =
         localSetsByCloudId.get(cloudSetId) ??
         localSetsBySyncId.get(cloudSyncId) ??
-        localSetsByRemoteLocalId.get(localSetId) ??
-        localSetsByLocalId.get(localSetId) ??
+        acceptLocalIdMatch(localSetsByRemoteLocalId.get(localSetId), cloudSyncId) ??
+        acceptLocalIdMatch(localSetsByLocalId.get(localSetId), cloudSyncId) ??
         null;
 
       // A cloud row that does not say whether its rest was counted keeps the

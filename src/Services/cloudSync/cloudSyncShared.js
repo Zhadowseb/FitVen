@@ -25,6 +25,7 @@ import {
   normalizeDeletedAt,
   normalizeSyncId,
   normalizeSyncVersion,
+  syncIdsAllowSameRecord,
 } from "@utils/syncUtils";
 import { getStableSyncDeviceId } from "@utils/deviceIdentity";
 import { createSetDecimalsCloudColumns } from "@utils/setDecimals";
@@ -1161,7 +1162,19 @@ export async function ensureDefaultDaysForMicrocycle(
   }
 }
 
-async function findCloudRecordByIdentity({
+// How many cloud rows sharing one local id are looked through. A local id is
+// reused once per database that started over, so a handful is plenty.
+const LEGACY_LOCAL_ID_CANDIDATES = 20;
+
+async function findCloudRecordByIdentity(identity) {
+  return (await lookUpCloudRecord(identity)).record;
+}
+
+/**
+ * The cloud row this phone's row is, and whether its local number is taken
+ * by another row there. -> { record, localNumberTaken }
+ */
+async function lookUpCloudRecord({
   tableName,
   selectColumns,
   userId,
@@ -1183,7 +1196,7 @@ async function findCloudRecordByIdentity({
     }
 
     if (data) {
-      return data;
+      return { record: data, localNumberTaken: false };
     }
   }
 
@@ -1201,10 +1214,15 @@ async function findCloudRecordByIdentity({
     }
 
     if (data?.[0]) {
-      return data[0];
+      return { record: data[0], localNumberTaken: false };
     }
   }
 
+  // The local id is the last resort, and it is only this phone's number: a
+  // phone whose database started over hands out numbers the cloud already
+  // holds from the old one. A row found by it is taken only when the sync ids
+  // agree, or one of them is unknown (syncIdsAllowSameRecord). Otherwise the
+  // upload would overwrite that old row, and a queued delete would delete it.
   if (legacyLocalIdColumn && legacyLocalId !== null) {
     const { data, error } = await supabase
       .from(tableName)
@@ -1212,18 +1230,53 @@ async function findCloudRecordByIdentity({
       .eq("user_id", userId)
       .eq(legacyLocalIdColumn, legacyLocalId)
       .order("id", { ascending: true })
-      .limit(1);
+      .limit(LEGACY_LOCAL_ID_CANDIDATES);
 
     if (error) {
       throw error;
     }
 
-    if (data?.[0]) {
-      return data[0];
+    const sameRecord = (data ?? []).find((row) =>
+      syncIdsAllowSameRecord(syncId, row?.sync_id)
+    );
+
+    if (sameRecord) {
+      return { record: sameRecord, localNumberTaken: false };
     }
+
+    return { record: null, localNumberTaken: (data ?? []).length > 0 };
   }
 
-  return null;
+  return { record: null, localNumberTaken: false };
+}
+
+// The cloud keeps each row's local number unique per person: a unique index
+// on user_id and local_*_id on every table but "set" (sets are held to the
+// same rule here, so no two of a person's rows share a number, which an older
+// app's pull would pair up wrongly). A phone whose database started over
+// hands out numbers the cloud already holds, so a new row whose number is
+// taken gets a spare one. Phones number their rows from 1 up, so a negative
+// number is never one a phone hands out; it only has to be unique among this
+// person's rows, and a clash is tried again.
+const SPARE_LOCAL_NUMBER_TRIES = 3;
+
+function spareLocalNumber() {
+  return -(1 + Math.floor(Math.random() * 2_000_000_000));
+}
+
+function isLocalNumberClash(error, column) {
+  if (!column || String(error?.code ?? "") !== "23505") {
+    return false;
+  }
+
+  const text = `${error?.message ?? ""} ${error?.details ?? ""}`;
+
+  return text.includes(column) || text.includes("_local_unique");
+}
+
+function withoutColumn(payload, column) {
+  const { [column]: _dropped, ...rest } = payload;
+  return rest;
 }
 
 function getCloudMutationPayload(payload) {
@@ -1242,7 +1295,7 @@ export async function syncDirtyLocalRowToCloud({
   legacyLocalId = null,
   legacyLocalIdColumn = null,
 }) {
-  const existingCloudRecord = await findCloudRecordByIdentity({
+  const { record: existingCloudRecord, localNumberTaken } = await lookUpCloudRecord({
     tableName,
     selectColumns,
     userId,
@@ -1273,13 +1326,26 @@ export async function syncDirtyLocalRowToCloud({
   const mutationPayload = getCloudMutationPayload(payload);
 
   if (existingCloudRecord?.id) {
-    const { data, error } = await supabase
-      .from(tableName)
-      .update(mutationPayload)
-      .eq("id", existingCloudRecord.id)
-      .eq("user_id", userId)
-      .select(selectColumns)
-      .maybeSingle();
+    // A row's local number does not change once it is in the cloud: this
+    // phone's own number may be another row's there.
+    const cloudNumber = legacyLocalIdColumn ? existingCloudRecord[legacyLocalIdColumn] : null;
+    const updateRow = (changes) =>
+      supabase
+        .from(tableName)
+        .update(changes)
+        .eq("id", existingCloudRecord.id)
+        .eq("user_id", userId)
+        .select(selectColumns)
+        .maybeSingle();
+    let { data, error } = await updateRow(
+      cloudNumber !== null && cloudNumber !== undefined
+        ? withoutColumn(mutationPayload, legacyLocalIdColumn)
+        : mutationPayload
+    );
+
+    if (error && isLocalNumberClash(error, legacyLocalIdColumn)) {
+      ({ data, error } = await updateRow(withoutColumn(mutationPayload, legacyLocalIdColumn)));
+    }
 
     if (error) {
       throw error;
@@ -1301,11 +1367,18 @@ export async function syncDirtyLocalRowToCloud({
     }
   }
 
-  const { data, error } = await supabase
-    .from(tableName)
-    .insert(payload)
-    .select(selectColumns)
-    .single();
+  const insertRow = (row) => supabase.from(tableName).insert(row).select(selectColumns).single();
+  let { data, error } = await insertRow(
+    localNumberTaken ? { ...payload, [legacyLocalIdColumn]: spareLocalNumber() } : payload
+  );
+
+  for (
+    let tries = 0;
+    error && isLocalNumberClash(error, legacyLocalIdColumn) && tries < SPARE_LOCAL_NUMBER_TRIES;
+    tries += 1
+  ) {
+    ({ data, error } = await insertRow({ ...payload, [legacyLocalIdColumn]: spareLocalNumber() }));
+  }
 
   if (error) {
     throw error;
