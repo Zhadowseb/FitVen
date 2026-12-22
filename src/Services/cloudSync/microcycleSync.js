@@ -276,8 +276,11 @@ async function reconcileMicrocyclesFromCloud(db, userId) {
       }
 
       if (!localMicrocycle) {
-        await programRepository.createMicrocycleFromCloud(db, {
-          localMicrocycleId,
+        // The cloud's number as this row's id when it is free here, else an
+        // id of its own (programRepository.isMicrocycleIdFree).
+        const keepsNumber = await programRepository.isMicrocycleIdFree(db, localMicrocycleId);
+        const inserted = await programRepository.createMicrocycleFromCloud(db, {
+          localMicrocycleId: keepsNumber ? localMicrocycleId : null,
           cloudMicrocycleId,
           syncId: cloudSyncId,
           syncVersion: normalizeSyncVersion(cloudMicrocycle.sync_version, 0),
@@ -288,8 +291,12 @@ async function reconcileMicrocyclesFromCloud(db, userId) {
           done: comparableCloudMicrocycle.done,
         });
 
+        const createdMicrocycleId = keepsNumber
+          ? localMicrocycleId
+          : Number(inserted?.lastInsertRowId);
+
         await ensureDefaultDaysForMicrocycle(db, {
-          microcycleId: localMicrocycleId,
+          microcycleId: createdMicrocycleId,
           programId: parentProgram.program_id,
           mesocycleNumber: parentMesocycle.mesocycle_number,
           microcycleNumber: comparableCloudMicrocycle.microcycle_number,
@@ -297,7 +304,7 @@ async function reconcileMicrocyclesFromCloud(db, userId) {
         });
 
         const createdMicrocycle = {
-          microcycle_id: localMicrocycleId,
+          microcycle_id: createdMicrocycleId,
           cloud_microcycle_id: cloudMicrocycleId,
           sync_id: cloudSyncId,
           sync_version: normalizeSyncVersion(cloudMicrocycle.sync_version, 0),
@@ -313,7 +320,7 @@ async function reconcileMicrocyclesFromCloud(db, userId) {
         if (cloudSyncId) {
           localMicrocyclesBySyncId.set(cloudSyncId, createdMicrocycle);
         }
-        localMicrocyclesByLocalId.set(localMicrocycleId, createdMicrocycle);
+        localMicrocyclesByLocalId.set(createdMicrocycleId, createdMicrocycle);
         downloadedCount += 1;
         continue;
       }

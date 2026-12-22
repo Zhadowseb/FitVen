@@ -284,8 +284,11 @@ async function reconcileMesocyclesFromCloud(db, userId) {
       }
 
       if (!localMesocycle) {
-        await programRepository.createMesocycleFromCloud(db, {
-          localMesocycleId,
+        // The cloud's number as this row's id when it is free here, else an
+        // id of its own (programRepository.isMesocycleIdFree).
+        const keepsNumber = await programRepository.isMesocycleIdFree(db, localMesocycleId);
+        const inserted = await programRepository.createMesocycleFromCloud(db, {
+          localMesocycleId: keepsNumber ? localMesocycleId : null,
           cloudMesocycleId,
           remoteLocalMesocycleId: localMesocycleId,
           syncId: cloudSyncId,
@@ -298,8 +301,11 @@ async function reconcileMesocyclesFromCloud(db, userId) {
           done: comparableCloudMesocycle.done,
         });
 
+        const createdMesocycleId = keepsNumber
+          ? localMesocycleId
+          : Number(inserted?.lastInsertRowId);
         const createdMesocycle = {
-          mesocycle_id: localMesocycleId,
+          mesocycle_id: createdMesocycleId,
           cloud_mesocycle_id: cloudMesocycleId,
           remote_local_mesocycle_id: localMesocycleId,
           sync_id: cloudSyncId,
@@ -318,7 +324,7 @@ async function reconcileMesocyclesFromCloud(db, userId) {
           localMesocyclesBySyncId.set(cloudSyncId, createdMesocycle);
         }
         localMesocyclesByRemoteLocalId.set(localMesocycleId, createdMesocycle);
-        localMesocyclesByLocalId.set(localMesocycleId, createdMesocycle);
+        localMesocyclesByLocalId.set(createdMesocycleId, createdMesocycle);
         downloadedCount += 1;
         continue;
       }
