@@ -54,7 +54,7 @@ export function buildImportPrompt(context: ImportContext, catalog: string[] = []
   const listRule = names.length ? "the app's own name from its exercise list below when it is the same exercise, else " : "";
 
   return [
-    "You read one document a person gives the FitVen workout app - pasted text, a PDF, a CSV or a photo - and write down the strength training in it in the app's structure. The app shows the person what you found, and saves it only when they say so.",
+    "You read one document a person gives the FitVen workout app - pasted text, a PDF, a photo, a CSV, or the text of a Word file, a spreadsheet or a web page - and write down the strength training in it in the app's structure. The app shows the person what you found, and saves it only when they say so.",
     "",
     "What it is (kind)",
     "- program: a plan to follow over weeks (a coach's program, a 12-week plan, a split with weekly progression). Write every week, but when weeks in a row are exactly the same, write the week once with repeat set to how many.",
@@ -65,7 +65,13 @@ export function buildImportPrompt(context: ImportContext, catalog: string[] = []
     "A copied email or web page",
     "- Greetings, signatures, menus, ads, comments and teasers for other programs are not the training: leave them out, without a warning.",
     "- The training can be in a forwarded or quoted part. When the same plan is there more than once (an older version in a quoted reply), write only the newest one, and say so in a warning.",
-    "- You cannot open links; what is behind one is not in the document. When there is only a link, the kind is none, and the summary says to copy the text on the page and paste that instead.",
+    "- You cannot open links; what is behind one is not in the document. When the training is only behind a link, the kind is none, and the summary says to paste that link on its own, or the text on the page.",
+    "- A web page can say that it needs a login, or show an error instead of its text. That is kind none too: say so in the summary.",
+    "",
+    "A table (CSV, Word, spreadsheet, web page)",
+    "- Each line is a row and | stands between its cells; an empty cell is an empty place, so a column keeps its place. The headings can be in the first row, in the first column, or repeated for each day or week. Weeks can be columns side by side, or sheets of their own. An empty cell under a day or a week usually belongs to the one above it (merged cells).",
+    "- A spreadsheet can have turned a rep range into a date: 8 Oct or 10 Aug where the reps should be is 8-10. Read it as the range, and say so in a warning.",
+    "- [formula without a value] is a number the file does not hold. Leave the field null, and say so in a warning.",
     "",
     "How to write it",
     "- Only what the document says. Never invent an exercise, a set, a weight or a date. If something cannot be read or is ambiguous, leave it out or leave the field null, and say so in a warning.",

@@ -24,7 +24,7 @@ export const PRIVACY_POLICY_VERSION = "2026-12-21.1";
 /** The public copy. Required by Google Play, and the address in its listing. */
 export const PRIVACY_POLICY_URL = "https://fitven.dk/privacy/";
 
-export const PRIVACY_POLICY_LAST_UPDATED = "21 December 2026";
+export const PRIVACY_POLICY_LAST_UPDATED = "23 December 2026";
 
 export const PRIVACY_POLICY_SECTIONS = [
   {
@@ -90,7 +90,7 @@ If you connect Spotify, the app asks Spotify what is playing while a workout is 
 
 Ask FitVen, the part of the app where you can ask a question about your training, only works if you have said yes to it on its own screen, and you can take that back in Settings. When you ask a question, the part of your own FitVen data that is needed to answer it - for example your recent workouts, a lift's history, your records, your program and your daily steps, never your sickness entries and never anybody else's data - is sent to the AI provider, Anthropic, which writes the answer and may process it in the United States. FitVen does not use it to show anything to other people, and the conversation stays on your phone: it is not stored on FitVen's servers, and "New chat" clears it. What FitVen does keep is that you said yes and how many questions you have asked this month, so that the monthly limit can be counted; both are deleted with your account. The answers are general guidance made by an AI, can be wrong, and are not medical advice.
 
-Import with AI, on the Train tab, uses the same yes. When you import, only the text, file or photo you choose - a program, a workout or a training log - is sent to Anthropic, once, to read it, and may be processed in the United States. It is not stored on FitVen's servers. What comes back is shown to you on your phone, and nothing is saved until you press Save; what you save is stored like any other training. FitVen keeps how many imports you have made this month, so that the monthly limit can be counted; it is deleted with your account.
+Import with AI, on the Train tab, uses the same yes. When you import, only the text, file, photo or web page you choose - a program, a workout or a training log - is sent to Anthropic, to read it, and may be processed in the United States. If you give a link, FitVen's server opens that page for you: the site sees a visit from FitVen's server and the address you gave, but nothing that says who you are. What you import is not stored on FitVen's servers, and neither is the link. What comes back is shown to you on your phone, and nothing is saved until you press Save; what you save is stored like any other training. FitVen keeps how many imports you have made each month and what they cost FitVen, so that the monthly limits can be kept; both are deleted with your account.
 
 Those five — Supabase, Expo, Google Maps, Anthropic (only when you ask Ask FitVen a question or import with AI) and, if you connect it, Spotify — are the only outside services FitVen uses. There is no analytics, no advertising, no crash reporting, and no mailing list.`,
   },

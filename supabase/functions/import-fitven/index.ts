@@ -10,11 +10,13 @@
 //   - The data client is made from the anon key and the caller's Authorization
 //     header, so every database call runs as the caller: the consent, the
 //     count, and the catalog's exercise names for the prompt.
-//   - The service-role key is used in exactly one place, refundImport below:
-//     giving back an import that was counted when it then gave nothing.
+//   - The service-role key is used in exactly one place, serviceRpc below, and
+//     only for the three functions it names: giving back an import that gave
+//     nothing, reserving what an import may cost, and setting that to what it
+//     did cost. None of them reads a person's data.
 // And one for the log: logEvent below is the only console call in this folder,
-// and it can only write the fields it names - never the text, the file or
-// what the model found in it.
+// and it can only write the fields it names - never the text, the file, the
+// address of a page or what the model found in it.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { dispatch, TIER } from "./import.ts";
 import type { LogFields } from "./import.ts";
@@ -79,8 +81,30 @@ async function readCatalogNames(client: ReturnType<typeof createClient>): Promis
   return data.map((row) => (row as { name?: unknown }).name).filter((name): name is string => typeof name === "string");
 }
 
-// The one use of the service-role key. Not for reading anything.
-async function refundImport(userId: string) {
+// Every address a name has, for link.ts to check. Fails when it cannot look:
+// then the page is not opened. "No such record" is an answer - most names have
+// no IPv6 address.
+async function resolveHost(host: string): Promise<string[]> {
+  const look = async (type: "A" | "AAAA") => {
+    try {
+      return await Deno.resolveDns(host, type);
+    } catch (error) {
+      if (error instanceof Deno.errors.NotFound) {
+        return [];
+      }
+
+      throw error;
+    }
+  };
+
+  return (await Promise.all([look("A"), look("AAAA")])).flat();
+}
+
+// The one use of the service-role key.
+async function serviceRpc(
+  name: "ai_refund_question" | "ai_import_reserve" | "ai_import_settle",
+  args: Record<string, unknown>
+): Promise<unknown> {
   const url = Deno.env.get("SUPABASE_URL");
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
@@ -91,11 +115,13 @@ async function refundImport(userId: string) {
   const service = createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { error } = await service.rpc("ai_refund_question", { p_user: userId, p_tier: TIER });
+  const { data, error } = await service.rpc(name, args);
 
   if (error) {
-    throw new Error("Refund failed");
+    throw new Error("Service call failed");
   }
+
+  return data;
 }
 
 Deno.serve(async (req) => {
@@ -153,8 +179,19 @@ Deno.serve(async (req) => {
       {
         requestId,
         rpc: makeRpc(client),
-        refund: () => refundImport(userId),
+        refund: async () => {
+          await serviceRpc("ai_refund_question", { p_user: userId, p_tier: TIER });
+        },
+        reserve: async () => {
+          const id = await serviceRpc("ai_import_reserve", { p_user: userId });
+
+          return typeof id === "string" ? id : null;
+        },
+        settle: async (id, cost) => {
+          await serviceRpc("ai_import_settle", { p_id: id, p_cost: cost });
+        },
         fetchFn: (url, init) => fetch(url, init),
+        link: { fetchFn: (url, init) => fetch(url, init), resolve: resolveHost },
         env: (name) => Deno.env.get(name),
         now: () => Date.now(),
         log: logEvent,

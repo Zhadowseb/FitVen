@@ -22,7 +22,7 @@ export default {
     eyebrow: "Train",
     title: "Programs",
     options: "Program options",
-    importAiHint: "A PDF, a CSV, a copied email or a photo",
+    importAiHint: "A link, a PDF, Word, Excel, a copied email or a photo",
     import: "Import FitVen file",
     importing: "Importing program...",
     createNew: "Create new program",

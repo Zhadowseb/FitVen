@@ -167,13 +167,24 @@ async function testRules() {
   );
   for (const [name, mimeType] of [
     ["plan.xls", "application/vnd.ms-excel"],
-    ["plan.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
     ["plan.ods", "application/vnd.oasis.opendocument.spreadsheet"],
     ["plan", "application/vnd.ms-excel"],
   ]) {
     assert.deepStrictEqual(rules.classifyPickedFile({ name, mimeType }), { error: "excel" }, `${name} was not refused as Excel`);
   }
-  assert.deepStrictEqual(rules.classifyPickedFile({ name: "plan.xlsx" }), { error: "excel" });
+  // Word and Excel, by name or by label; older and other ones say what to do.
+  const word = { kind: "file", mediaType: rules.WORD_TYPE };
+  const sheet = { kind: "file", mediaType: rules.SHEET_TYPE };
+  assert.deepStrictEqual(rules.classifyPickedFile({ name: "plan.xlsx" }), sheet);
+  assert.deepStrictEqual(rules.classifyPickedFile({ name: "Plan.XLSM", mimeType: "application/vnd.ms-excel.sheet.macroEnabled.12" }), sheet);
+  assert.deepStrictEqual(rules.classifyPickedFile({ name: "plan", mimeType: rules.SHEET_TYPE }), sheet);
+  assert.deepStrictEqual(rules.classifyPickedFile({ name: "plan.docx", mimeType: "application/zip" }), word);
+  assert.deepStrictEqual(rules.classifyPickedFile({ name: "content", mimeType: rules.WORD_TYPE }), word);
+  assert.deepStrictEqual(rules.classifyPickedFile({ name: "log.csv", mimeType: rules.SHEET_TYPE }), { kind: "text" });
+  assert.deepStrictEqual(rules.classifyPickedFile({ name: "plan.docx", size: rules.MAX_OFFICE_BYTES + 1 }), { error: "size" });
+  for (const [name, mimeType] of [["plan.doc", "application/msword"], ["plan.odt", ""], ["plan.rtf", "text/rtf"], ["plan.pages", ""], ["plan", "application/msword"]]) {
+    assert.deepStrictEqual(rules.classifyPickedFile({ name, mimeType }), { error: "word" }, `${name} was not refused as a document`);
+  }
   assert.deepStrictEqual(rules.classifyPickedFile({ name: "plan.zip", mimeType: "application/zip" }), { error: "type" });
   assert.deepStrictEqual(rules.classifyPickedFile({ name: "plan.pdf", size: rules.MAX_PDF_BYTES + 1 }), { error: "size" });
   assert.deepStrictEqual(rules.classifyPickedFile({ name: "a.png", size: rules.MAX_IMAGE_BYTES + 1 }), { error: "size" });
@@ -183,6 +194,13 @@ async function testRules() {
   // The limits are the function's.
   const edgeRequest = fs.readFileSync(path.join(root, "supabase/functions/import-fitven/request.ts"), "utf8");
   const edgeImport = fs.readFileSync(path.join(root, "supabase/functions/import-fitven/import.ts"), "utf8");
+  assert.ok(edgeRequest.includes("MAX_OFFICE_BYTES = 5 * 1024 * 1024") && rules.MAX_OFFICE_BYTES === 5 * 1024 * 1024);
+  assert.ok(edgeRequest.includes(`"${rules.WORD_TYPE}"`) && edgeRequest.includes(`"${rules.SHEET_TYPE}"`));
+  const edgeSource = fs.readFileSync(path.join(root, "supabase/functions/import-fitven/source.ts"), "utf8");
+  for (const [, code] of /export type SourceCode =([^;]*);/.exec(edgeSource)[1].matchAll(/"(\w+)"/g)) {
+    assert.ok(rules.IMPORT_ERROR_CODES.includes(code), `the app does not know ${code}`);
+    assert.ok(code === "unreadable" || rules.importMessageFor(code).messageKey !== "aiImport.error.generic", `${code} says nothing`);
+  }
   assert.ok(edgeRequest.includes(`MAX_TEXT_LENGTH = ${rules.MAX_TEXT_LENGTH.toLocaleString("en").replace(/,/g, "_")}`));
   const budget = Number(/TOTAL_BUDGET_MS = ([\d_]+)/.exec(edgeImport)[1].replace(/_/g, ""));
   assert.ok(rules.PARSE_TIMEOUT_MS > budget + 10000, "the app gives up before the function does, and an import is lost");
@@ -195,6 +213,33 @@ async function testRules() {
     context: { localDate: "2026-12-21", language: "da" },
   });
   assert.strictEqual(rules.buildParseBody({ input: { kind: "text", text: "  " } }), null);
+
+  // An address on its own is a link; with anything beside it, it is a text.
+  for (const [text, url] of [
+    ["https://example.dk/program?uge=1", "https://example.dk/program?uge=1"],
+    [" <https://example.dk/> \n", "https://example.dk/"],
+    ["http://example.dk/a", "https://example.dk/a"],
+    ["HTTPS://Example.dk", "https://Example.dk"],
+    ["www.example.dk/a", "https://www.example.dk/a"],
+    ["example.dk", null],
+    ["Squat", null],
+    ["5x5", null],
+    ["Se https://example.dk/", null],
+    ["https://example.dk/\nhttps://example.dk/b", null],
+    ["ftp://example.dk/a", null],
+    ["https://localhost", null],
+    [`https://example.dk/${"a".repeat(2000)}`, null],
+    [null, null],
+  ]) {
+    assert.strictEqual(rules.linkOf(text), url, String(text).slice(0, 60));
+  }
+  assert.deepStrictEqual(rules.buildParseBody({ input: { kind: "text", text: " www.example.dk/a " } }).input, { kind: "link", url: "https://www.example.dk/a" });
+  assert.strictEqual(rules.normalizeImportSource("example.dk/a"), "example.dk/a");
+  assert.strictEqual(rules.normalizeImportSource({}), null);
+
+  // The month's money used up is told as no imports left.
+  assert.strictEqual(rules.normalizeImportUsage({ month: "2026-12", used: 1, limit: 3, available: false }).left, 0);
+  assert.strictEqual(rules.normalizeImportUsage({ month: "2026-12", used: 1, limit: 3, available: true }).left, 2);
 
   // Failures.
   assert.deepStrictEqual(rules.classifyImportFailure({ status: 422, body: { error: "too_long" } }), { code: "too_long" });

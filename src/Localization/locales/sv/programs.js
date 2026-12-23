@@ -22,7 +22,7 @@ export default {
     eyebrow: "Träna",
     title: "Program",
     options: "Programalternativ",
-    importAiHint: "En PDF, en CSV, ett kopierat mejl eller ett foto",
+    importAiHint: "En länk, en PDF, Word, Excel, ett kopierat mejl eller ett foto",
     import: "Importera FitVen-fil",
     importing: "Importerar program...",
     createNew: "Skapa nytt program",

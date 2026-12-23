@@ -19,15 +19,15 @@ import {
   ThemedView,
 } from "@resources/ThemedComponents";
 import { askService, importService } from "@services";
-import { MAX_TEXT_LENGTH, importMessageFor, nextMonday } from "@utils/aiImport";
+import { MAX_TEXT_LENGTH, importMessageFor, linkOf, nextMonday } from "@utils/aiImport";
 import { formatDate as formatAppDate } from "@utils/dateUtils";
 import ImportConsent from "./Components/ImportConsent";
 import ImportPreview from "./Components/ImportPreview";
 import styles from "./ImportPageStyle";
 
 /**
- * Import with AI (docs/AI-IMPORT.md): paste a text or choose a file or a
- * photo, the AI reads it, the person sees what it found and saves it - or not.
+ * Import with AI (docs/AI-IMPORT.md): paste a text or a link, or choose a file
+ * or a photo, the AI reads it, the person sees what it found and saves it - or not.
  *
  *   input -> (consent) -> reading -> preview -> saved
  *                                 -> none (nothing to import)
@@ -52,6 +52,7 @@ export default function ImportPage() {
   const [notice, setNotice] = useState(null);
   const [usage, setUsage] = useState(null);
   const [result, setResult] = useState(null);
+  const [source, setSource] = useState(null);
   const [matchName, setMatchName] = useState(null);
   const [saved, setSaved] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -188,6 +189,7 @@ export default function ImportPage() {
 
       setMatchName(() => matcher);
       setResult(response.result);
+      setSource(response.source ?? null);
       setPhase(response.result.kind === "none" ? "none" : "preview");
 
       if (response.result.kind === "none") {
@@ -264,6 +266,7 @@ export default function ImportPage() {
 
   const startOver = () => {
     setResult(null);
+    setSource(null);
     setSaved(null);
     setNotice(null);
     setPhase("input");
@@ -385,7 +388,7 @@ export default function ImportPage() {
           contentContainerStyle={[styles.content, { paddingBottom: 24 }]}
           showsVerticalScrollIndicator={false}
         >
-          <ImportPreview result={result} matchName={matchName} startDate={startDate} />
+          <ImportPreview result={result} source={source} matchName={matchName} startDate={startDate} />
           {noticeLine}
         </ScrollView>
         <View style={footerStyle}>
@@ -467,6 +470,11 @@ export default function ImportPage() {
                 { backgroundColor: theme.uiBackground, borderColor: theme.cardBorder, color: theme.text },
               ]}
             />
+            {linkOf(text) ? (
+              <ThemedText accessibilityLiveRegion="polite" style={styles.quiet} setColor={theme.quietText}>
+                {t("aiImport.input.link")}
+              </ThemedText>
+            ) : null}
             {text.length > MAX_TEXT_LENGTH * 0.8 ? (
               <ThemedText style={styles.counter} setColor={theme.quietText}>
                 {t("aiImport.input.characters", {
@@ -489,7 +497,7 @@ export default function ImportPage() {
             <ThemedText style={styles.pickTitle} setColor={theme.title}>
               {t("aiImport.input.file")}
             </ThemedText>
-            <ThemedText style={styles.pickHint} setColor={theme.quietText} numberOfLines={1}>
+            <ThemedText style={styles.pickHint} setColor={theme.quietText} numberOfLines={2}>
               {t("aiImport.input.fileHint")}
             </ThemedText>
           </TouchableOpacity>

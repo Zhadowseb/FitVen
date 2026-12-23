@@ -13,16 +13,26 @@ export type Language = (typeof LANGUAGES)[number];
 export const MAX_TEXT_LENGTH = 30_000;
 // A PDF: the API takes far more, the edge function's request body does not.
 export const MAX_PDF_BYTES = 5 * 1024 * 1024;
+// A Word file or a workbook, before it is unpacked (zip.ts limits the rest).
+export const MAX_OFFICE_BYTES = 5 * 1024 * 1024;
+export const MAX_LINK_LENGTH = 2000;
 // An image: the API refuses one over 5 MB as base64.
 export const MAX_IMAGE_BYTES = Math.floor((5 * 1024 * 1024 * 3) / 4);
 
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
-export const FILE_TYPES = ["application/pdf", ...IMAGE_TYPES] as const;
+// Read here, in office.ts; only their text goes to the model.
+export const OFFICE_TYPES = [
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+] as const;
+export const FILE_TYPES = ["application/pdf", ...IMAGE_TYPES, ...OFFICE_TYPES] as const;
 export type FileType = (typeof FILE_TYPES)[number];
 
 export type ImportInput =
   | { kind: "text"; text: string }
-  | { kind: "file"; mediaType: FileType; data: string };
+  | { kind: "file"; mediaType: FileType; data: string }
+  // An address to open; link.ts says which it will not.
+  | { kind: "link"; url: string };
 
 export type ImportContext = { localDate: string; language: Language };
 
@@ -98,13 +108,28 @@ export function parseImport(body: Record<string, unknown>, now: Date): ParsedImp
       return { ok: false, reason: "data" };
     }
 
-    const limit = mediaType === "application/pdf" ? MAX_PDF_BYTES : MAX_IMAGE_BYTES;
+    const limit =
+      mediaType === "application/pdf"
+        ? MAX_PDF_BYTES
+        : (OFFICE_TYPES as readonly string[]).includes(mediaType)
+          ? MAX_OFFICE_BYTES
+          : MAX_IMAGE_BYTES;
 
     if (base64Bytes(data) > limit) {
       return { ok: false, reason: "file_size" };
     }
 
     return { ok: true, input: { kind: "file", mediaType: mediaType as FileType, data }, context };
+  }
+
+  if (input.kind === "link") {
+    const url = typeof input.url === "string" ? input.url.trim() : "";
+
+    if (!url || url.length > MAX_LINK_LENGTH || /\s/.test(url)) {
+      return { ok: false, reason: "link" };
+    }
+
+    return { ok: true, input: { kind: "link", url }, context };
   }
 
   return { ok: false, reason: "input_kind" };
