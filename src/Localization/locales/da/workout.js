@@ -96,6 +96,16 @@ export default {
     repostedMessage: "Træningens opsummering er lavet på ny.",
     repostFailedTitle: "Kunne ikke dele opsummeringen igen",
     repostFailedMessage: "Træningens opsummering kunne ikke laves på ny.",
+    // Why a post was not made, shown when posting or reposting it fails.
+    repostSkipped: {
+      signedOut: "Du skal være logget ind for at dele træningens opsummering.",
+      notCompleted: "Afslut træningen, før du deler dens opsummering.",
+      noSetsLogged: "Der er intet at dele endnu - træningen har ingen færdige sæt.",
+      nothingRecorded: "Der er intet at dele: træningen er ikke gemt på denne telefon.",
+      unsupportedWorkoutType: "Den slags træning kan ikke deles som opsummering endnu.",
+      missingCloudWorkoutId: "Træningen er ikke synkroniseret endnu. Prøv igen om lidt.",
+      error: "Kunne ikke dele træningens opsummering igen.",
+    },
     deleteTitle: "Slet træning?",
     deleteMessage: "Træningen og alle sæt i den bliver slettet.",
     deleteConfirm: "Slet træning",

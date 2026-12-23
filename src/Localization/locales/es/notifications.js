@@ -26,6 +26,13 @@ export default {
     bodyFallback: "Tu publicación de entrenamiento",
     someone: "Alguien",
   },
+  // La fila que escribe el servidor cuando alguien a quien sigues empieza un
+  // entrenamiento. {name} en el título es el entrenamiento, en el cuerpo la persona.
+  workoutStarted: {
+    title: "Entrenamiento iniciado: {name}",
+    titleNoName: "Entrenamiento iniciado",
+    body: "¡{name} ha empezado un entrenamiento!",
+  },
   emptyTitle: "Estás al día",
   emptyBody: "Cuando alguien empiece un entrenamiento o dé me gusta a una de tus publicaciones, lo verás aquí.",
   openSettings: "Abrir los ajustes de notificaciones",

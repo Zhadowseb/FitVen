@@ -96,6 +96,16 @@ export default {
     repostedMessage: "Se ha regenerado el resumen del entrenamiento.",
     repostFailedTitle: "No se pudo republicar el resumen",
     repostFailedMessage: "No se pudo regenerar el resumen del entrenamiento.",
+    // Why a post was not made, shown when posting or reposting it fails.
+    repostSkipped: {
+      signedOut: "Tienes que iniciar sesión para publicar el resumen del entrenamiento.",
+      notCompleted: "Termina el entrenamiento antes de publicar su resumen.",
+      noSetsLogged: "Todavía no hay nada que publicar: este entrenamiento no tiene series completadas.",
+      nothingRecorded: "No hay nada que publicar: este entrenamiento no está guardado en este teléfono.",
+      unsupportedWorkoutType: "Todavía no se pueden publicar resúmenes de este tipo de entrenamiento.",
+      missingCloudWorkoutId: "Este entrenamiento aún no se ha sincronizado. Inténtalo de nuevo en un momento.",
+      error: "No se pudo republicar el resumen del entrenamiento.",
+    },
     deleteTitle: "¿Eliminar entrenamiento?",
     deleteMessage: "Esto elimina el entrenamiento y todas las series guardadas en él.",
     deleteConfirm: "Eliminar entrenamiento",

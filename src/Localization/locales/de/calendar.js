@@ -218,5 +218,6 @@ export default {
     lowerbody: "Unten",
     run: "Lauf",
     walk: "Gehen",
+    treadmill: "Laufband",
   },
 };

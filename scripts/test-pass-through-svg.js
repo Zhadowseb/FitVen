@@ -10,8 +10,8 @@
 //
 //   1. no Svg in src/ (default import, Svg*/LocalSvg, or an animated Svg) is
 //      handed pointerEvents directly;
-//   2. the timer button still opens the workout, and nothing unwrapped is
-//      drawn over it, and its slot - not the wrap inside - carries the lift;
+//   2. the bar above the tabs that replaced the timer draws nothing over its
+//      buttons, and they sit side by side;
 //   3. the wrapper renders a View with pointerEvents="none" and lays its box
 //      out the way the Svg used to (explicit sizes, percentages, fill).
 
@@ -170,130 +170,57 @@ assert.deepStrictEqual(
     offenders.join("\n  ")
 );
 
-/* ------------------------------------- 2. the timer in the bottom bar -- */
+/* -------------------------------------- 2. the bar above the tabs -- */
 
-const navFile = path.join(root, "src/Resources/ThemedComponents/ThemedBottomNavigation.js");
-const navAst = parseFile(navFile);
-const navSvgNames = svgRootNames(navAst);
+// The square timer is gone; the workout in progress is a bar above the tabs
+// (Components/WorkoutPlayerBar). What the iPhone taught still holds there:
+// nothing may be drawn over a button that takes its touches. The bar draws no
+// Svg outside a button, and its two buttons - the square that pauses and the
+// rest that opens - sit side by side, neither inside the other, so each takes
+// its own touches and a screen reader reaches both.
 
-function styleRefs(openingElement) {
-  const attribute = openingElement.attributes.find(
-    (item) => item.type === "JSXAttribute" && item.name.name === "style"
-  );
-  const refs = [];
+const barFile = path.join(root, "src/Resources/Components/WorkoutPlayerBar/WorkoutPlayerBar.js");
+const barAst = parseFile(barFile);
+const barSvgNames = svgRootNames(barAst);
+const pressables = [];
+const svgsOutsidePressables = [];
 
-  if (attribute) {
-    visit(attribute.value, (node) => {
-      if (
-        node.type === "MemberExpression" &&
-        node.object.type === "Identifier" &&
-        node.object.name === "styles"
-      ) {
-        refs.push(node.property.name);
-      }
-    });
-  }
-
-  return refs;
-}
-
-function attributeExpression(openingElement, attributeName) {
-  const attribute = openingElement.attributes.find(
-    (item) => item.type === "JSXAttribute" && item.name.name === attributeName
-  );
-
-  return attribute?.value?.type === "JSXExpressionContainer" ? attribute.value.expression : null;
-}
-
-let timerWrap = null;
-let timerSlot = null;
-
-visit(navAst, (node, parent) => {
+visit(barAst, (node) => {
   if (node.type !== "JSXElement") return;
 
-  const refs = styleRefs(node.openingElement);
+  const name = jsxName(node.openingElement.name);
 
-  if (refs.includes("liveTimerWrap")) timerWrap = node;
-  if (refs.includes("plusSlot") && !timerSlot) timerSlot = node;
+  if (name === "Pressable") {
+    pressables.push(node);
+  }
 });
 
-assert.ok(timerWrap, "the live timer's wrap (styles.liveTimerWrap) is gone from the bottom bar");
+visit(barAst, (node) => {
+  if (node.type !== "JSXElement") return;
 
-const insideWrap = [];
+  if (!barSvgNames.has(jsxName(node.openingElement.name))) return;
 
-visit(timerWrap, (node) => {
-  if (node.type === "JSXElement" && node !== timerWrap) insideWrap.push(node);
+  const inside = pressables.some((button) => node.start > button.start && node.end < button.end);
+
+  if (!inside) svgsOutsidePressables.push(`line ${node.loc.start.line}`);
 });
 
-const timerButtons = insideWrap.filter((node) => {
-  if (jsxName(node.openingElement.name) !== "TouchableOpacity") return false;
-
-  const onPress = attributeExpression(node.openingElement, "onPress");
-
-  return onPress?.type === "Identifier" && onPress.name === "handleCenterButtonPress";
-});
-
-assert.strictEqual(
-  timerButtons.length,
-  1,
-  "the timer square must be one TouchableOpacity with onPress={handleCenterButtonPress}"
-);
-
-const rawSvgsInWrap = insideWrap.filter((node) =>
-  navSvgNames.has(jsxName(node.openingElement.name))
-);
-
-assert.deepStrictEqual(
-  rawSvgsInWrap.map((node) => `line ${node.loc.start.line}`),
-  [],
-  "a raw Svg sits beside the timer button; on iOS it takes the tap. Use PassThroughSvg."
-);
-
-const rings = insideWrap.filter(
-  (node) => jsxName(node.openingElement.name) === "PassThroughSvg"
-);
-
-assert.strictEqual(rings.length, 2, "the rest ring and the workout ring both go through PassThroughSvg");
+assert.strictEqual(pressables.length, 2, "the bar is two buttons: the square and the rest of it");
 assert.ok(
-  rings.every((ring) => ring.start > timerButtons[0].start),
-  "the rings are drawn after (over) the button - that is what PassThroughSvg is for"
+  !(pressables[1].start > pressables[0].start && pressables[1].end < pressables[0].end),
+  "the bar's second button sits inside the first; a screen reader never reaches it"
+);
+assert.deepStrictEqual(svgsOutsidePressables, [], "a raw Svg is drawn over the bar's buttons");
+
+const navSource = fs.readFileSync(
+  path.join(root, "src/Resources/ThemedComponents/ThemedBottomNavigation.js"),
+  "utf8"
 );
 
-// The 13 dp lift belongs to the slot. On the wrap it pushed the top of the
-// button outside the slot's bounds, which iOS only hit-tests while nothing
-// up the tree clips.
-assert.ok(timerSlot, "the bottom bar's centre slot (styles.plusSlot) is gone");
+assert.ok(/<WorkoutPlayerBar/.test(navSource), "the bottom navigation no longer draws the bar");
 assert.ok(
-  styleRefs(timerSlot.openingElement).includes("plusSlotLiveTimer"),
-  "the centre slot takes styles.plusSlotLiveTimer while the timer shows"
-);
-
-function styleObject(ast, key) {
-  let found = null;
-
-  visit(ast, (node) => {
-    if (
-      node.type === "ObjectProperty" &&
-      (node.key.name ?? node.key.value) === key &&
-      node.value.type === "ObjectExpression"
-    ) {
-      found = node.value;
-    }
-  });
-
-  return found;
-}
-
-const wrapStyle = styleObject(navAst, "liveTimerWrap");
-const slotLiftStyle = styleObject(navAst, "plusSlotLiveTimer");
-
-assert.ok(
-  !wrapStyle.properties.some((property) => property.key.name === "marginTop"),
-  "liveTimerWrap has no marginTop; the lift is on plusSlotLiveTimer"
-);
-assert.ok(
-  slotLiftStyle.properties.some((property) => property.key.name === "marginTop"),
-  "plusSlotLiveTimer carries the timer's lift"
+  !/liveTimerWrap|plusSlot|LIVE_RING/.test(navSource),
+  "the old square timer is back in the middle of the tabs"
 );
 
 /* ------------------------------------------------ 3. the wrapper itself -- */
@@ -381,5 +308,5 @@ assert.deepStrictEqual(flatten(passThroughBoxStyle(absoluteFill, 49, 49)), {
 });
 
 console.log(
-  "pass-through-svg: no Svg in src/ takes pointerEvents itself; the timer square opens the workout with nothing unwrapped over it; the wrapper is a View with pointerEvents=\"none\" sized the way the Svg was."
+  "pass-through-svg: no Svg in src/ takes pointerEvents itself; the bar above the tabs draws nothing over its two side-by-side buttons; the wrapper is a View with pointerEvents=\"none\" sized the way the Svg was."
 );

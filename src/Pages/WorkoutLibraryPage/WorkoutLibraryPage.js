@@ -80,7 +80,8 @@ function getWeekdayName(weekday, t) {
 function getIconType(workout) {
   const workoutType = workout?.workout_type;
 
-  if (workoutType === "Run") {
+  // A treadmill run is drawn as a run.
+  if (workoutType === "Run" || workoutType === "Treadmill") {
     return "run";
   }
 

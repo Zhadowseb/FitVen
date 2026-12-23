@@ -6,6 +6,9 @@ type PushTokenRequest = {
   action?: "register" | "disable";
   expoPushToken?: string | null;
   platform?: string | null;
+  // The language the app is shown in, so a push to this phone can be written
+  // in it. An app from before it sends none.
+  language?: string | null;
 };
 
 type PushTokenRow = {
@@ -20,6 +23,12 @@ type TokenOwnerRow = {
 };
 
 const VALID_PLATFORMS = new Set(["android", "ios", "web", "unknown"]);
+// The app's seven languages (SUPPORTED_LANGUAGES in src/Localization/i18n.js),
+// and the check on push_tokens.language in
+// supabase/migrations/20261220110000_push-token-language.sql.
+const VALID_LANGUAGES = new Set(["en", "da", "sv", "nb", "de", "fr", "es"]);
+// What PostgREST answers a write that names a column the table does not have.
+const MISSING_COLUMN_CODES = new Set(["42703", "PGRST204"]);
 // How long another account's row has to go untouched before this device may
 // take its push token.
 const STALE_TOKEN_DAYS = 7;
@@ -87,6 +96,29 @@ function normalizePlatform(value: unknown) {
 
   const normalized = value.trim().toLowerCase();
   return VALID_PLATFORMS.has(normalized) ? normalized : "unknown";
+}
+
+// Null for no language or one the app does not have. The row then keeps the
+// language it has, and a phone that never sent one reads English.
+function normalizeLanguage(value: unknown) {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const normalized = value.trim().toLowerCase();
+  return VALID_LANGUAGES.has(normalized) ? normalized : null;
+}
+
+function isMissingLanguageColumn(error: unknown) {
+  const detail = error as
+    | { code?: string; message?: string; details?: string; hint?: string }
+    | null;
+  const message = `${detail?.message ?? ""} ${detail?.details ?? ""} ${detail?.hint ?? ""}`;
+
+  return (
+    MISSING_COLUMN_CODES.has(String(detail?.code ?? "")) &&
+    /\blanguage\b/.test(message)
+  );
 }
 
 Deno.serve(async (req) => {
@@ -170,6 +202,7 @@ Deno.serve(async (req) => {
   }
 
   const platform = normalizePlatform(payload.platform);
+  const language = normalizeLanguage(payload.language);
 
   // Only one row per token may be enabled, so a device that changes hands has
   // to take the token from its previous account. This used to happen on any
@@ -222,21 +255,33 @@ Deno.serve(async (req) => {
   // left switched off rather than taking the device from them.
   const enabled = activeOwnerCount === 0;
 
-  const { data: registeredToken, error: upsertError } = await supabase
-    .from("push_tokens")
-    .upsert(
-      {
-        user_id: userId,
-        expo_push_token: expoPushToken,
-        platform,
-        enabled,
-        last_seen_at: now,
-        updated_at: now,
-      },
-      { onConflict: "user_id,expo_push_token" }
-    )
-    .select("id, expo_push_token")
-    .single<PushTokenRow>();
+  const row = {
+    user_id: userId,
+    expo_push_token: expoPushToken,
+    platform,
+    enabled,
+    last_seen_at: now,
+    updated_at: now,
+  };
+  const upsertToken = (values: JsonRecord) =>
+    supabase
+      .from("push_tokens")
+      .upsert(values, { onConflict: "user_id,expo_push_token" })
+      .select("id, expo_push_token")
+      .single<PushTokenRow>();
+
+  // The language only when the app sent one it has, so an older app never
+  // clears a language a phone already registered.
+  let { data: registeredToken, error: upsertError } = await upsertToken(
+    language ? { ...row, language } : row
+  );
+
+  // Deployed before 20261220110000_push-token-language.sql has run: the
+  // column is not there yet. Registering the phone matters more than its
+  // language, which the next registration after the migration brings.
+  if (upsertError && language && isMissingLanguageColumn(upsertError)) {
+    ({ data: registeredToken, error: upsertError } = await upsertToken(row));
+  }
 
   if (upsertError) {
     return errorResponse(upsertError);

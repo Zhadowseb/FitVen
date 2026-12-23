@@ -9,11 +9,18 @@ export default {
     profile: "PROFIL",
   },
   centerButton: {
-    activeRestTimer: "Minuteur de repos actif {time}",
-    activeWorkoutTimer: "Minuteur de séance actif {time}",
-    pausedWorkoutTimer: "Séance en pause {time}",
     startWorkout: "Démarrer la séance {workout}",
     createWorkout: "Créer une séance",
+  },
+  player: {
+    set: "{exercise} · série {number} sur {count}",
+    allDone: "Toutes les séries faites",
+    rest: "Repos",
+    paused: "En pause",
+    ready: "Prévu aujourd'hui",
+    open: "Ouvrir {workout}",
+    pause: "Mettre {workout} en pause",
+    resume: "Reprendre {workout}",
   },
   quickWorkout: {
     createFailedTitle: "Impossible de créer la séance",

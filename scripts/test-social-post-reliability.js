@@ -29,6 +29,8 @@ async function postingFlow() {
     startBackgroundSync: () => { calls.push(["background"]); },
     // A workout-level write tells the lock-screen card; nobody listens here.
     notifyWorkoutDataChanged: () => {},
+    // Why a post was skipped is told in the app's language: the real lookup, in English.
+    t: require("./lib/loadAppModule")("src/Localization/i18n.js").t,
     postMock: { createWorkoutSummaryPostForCompletedWorkout: async (db, options) => {
       calls.push(["post", options.workoutId, options.note]);
       if (failure) throw failure;
@@ -106,6 +108,8 @@ async function scopedUpload() {
     // The real one: it only retries a missing started_from column, so the
     // failures below still reach the test as they are.
     createStartedFromCloudColumn: load("src/Utils/startedFrom.js").createStartedFromCloudColumn,
+    // The real one too: only a coded foreign key error on the type is skipped.
+    isWorkoutTypeMissingFromCloudError: load("src/Utils/cloudWorkoutTypeCatalog.js").isWorkoutTypeMissingFromCloudError,
     buildCloudWorkoutTypeInstancePayload: (row) => ({ local_workout_type_instance_id: row.workout_id, workout_type: row.workout_type, date: "2026-09-15" }),
     WORKOUT_TYPE_INSTANCE_CLOUD_TABLE: "workout_type_instance",
     WORKOUT_TYPE_INSTANCE_CLOUD_SYNC_SELECT: "id",
@@ -118,6 +122,9 @@ async function scopedUpload() {
     syncDirtyLocalRowToCloud: async ({ localEntity }) => {
       uploaded.push(localEntity.workout_id);
       if (localEntity.workout_type === "InvalidLegacyType") throw new Error("workout_type_instance_workout_type_fkey");
+      if (localEntity.workout_type === "TypeNotInCatalogYet") {
+        throw Object.assign(new Error('violates foreign key constraint "workout_type_instance_workout_type_fkey"'), { code: "23503" });
+      }
       return { uploaded: true, cloudRecord: { id: 22 } };
     },
   });
@@ -132,6 +139,12 @@ async function scopedUpload() {
   // The default background batch must still process every dirty workout.
   await assert.rejects(service.uploadDirtyWorkoutTypeInstances({}, "user"), /workout_type_instance_workout_type_fkey/);
   assert.deepEqual(uploaded, [1]);
+  // The cloud refusing a type its catalog does not have yet (a new type whose
+  // migration has not run) skips that one workout; the next still goes up.
+  uploaded.length = 0;
+  workouts[0].workout_type = "TypeNotInCatalogYet";
+  assert.equal(await service.uploadDirtyWorkoutTypeInstances({}, "user"), 1);
+  assert.deepEqual(uploaded, [1, 2]);
 }
 
 async function statusAndErrors() {

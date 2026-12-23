@@ -96,6 +96,16 @@ export default {
     repostedMessage: "Passsammanfattningen har skapats på nytt.",
     repostFailedTitle: "Sammanfattningen kunde inte läggas upp igen",
     repostFailedMessage: "Passsammanfattningen kunde inte skapas på nytt.",
+    // Why a post was not made, shown when posting or reposting it fails.
+    repostSkipped: {
+      signedOut: "Du måste vara inloggad för att lägga upp passets sammanfattning.",
+      notCompleted: "Avsluta passet innan du lägger upp dess sammanfattning.",
+      noSetsLogged: "Det finns inget att lägga upp än - passet har inga klara set.",
+      nothingRecorded: "Det finns inget att lägga upp: passet finns inte sparat på den här telefonen.",
+      unsupportedWorkoutType: "Sammanfattningar kan inte läggas upp för den här typen av pass än.",
+      missingCloudWorkoutId: "Passet har inte synkats än. Försök igen om en stund.",
+      error: "Sammanfattningen kunde inte läggas upp igen.",
+    },
     deleteTitle: "Ta bort passet?",
     deleteMessage: "Passet och alla set som sparats i det tas bort.",
     deleteConfirm: "Ta bort pass",

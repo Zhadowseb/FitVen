@@ -26,6 +26,13 @@ export default {
     bodyFallback: "Ditt passinlägg",
     someone: "Någon",
   },
+  // The inbox row the server writes when somebody you follow starts a
+  // workout. {name} in the title is the workout, in the body the person.
+  workoutStarted: {
+    title: "Pass startat: {name}",
+    titleNoName: "Pass startat",
+    body: "{name} har startat ett pass!",
+  },
   emptyTitle: "Du är ikapp",
   emptyBody: "När någon startar ett pass eller gillar ett av dina inlägg ser du det här.",
   openSettings: "Öppna aviseringsinställningar",

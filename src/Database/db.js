@@ -1649,6 +1649,25 @@ async function setAppMetadataValue(db, metadataKey, metadataValue) {
   );
 }
 
+// Treadmill plans made before they were sent to the cloud have no mark
+// (Treadmill_Plan_Sync). Marked once here, so the next push sends them.
+async function markExistingTreadmillPlansForSync(db) {
+  const metadataKey = "treadmill_plan_sync_backfill_v1";
+
+  if ((await getAppMetadataValue(db, metadataKey)) === "done") {
+    return;
+  }
+
+  await db.runAsync(
+    `INSERT OR IGNORE INTO Treadmill_Plan_Sync (workout_id, version)
+     SELECT w.workout_id, 1
+     FROM Workout_Type_Instance w
+     WHERE w.workout_type = 'Treadmill'
+       AND EXISTS (SELECT 1 FROM Run r WHERE r.workout_id = w.workout_id);`
+  );
+  await setAppMetadataValue(db, metadataKey, "done");
+}
+
 async function repairCloudParentForeignKeySyncState(db) {
   const metadataKey = "cloud_parent_fk_resync_v1";
   const alreadyApplied = await getAppMetadataValue(db, metadataKey);
@@ -1973,6 +1992,11 @@ export async function initializeDatabase(db) {
     ["done", "INTEGER NOT NULL DEFAULT 0"],
   ]);
 
+  // A development build made before the mark had a version.
+  await ensureTableColumns(db, "Treadmill_Plan_Sync", [
+    ["version", "INTEGER NOT NULL DEFAULT 1"],
+  ]);
+
   await db.execAsync(`
     UPDATE Exercise_Instance
     SET sets = (
@@ -1996,6 +2020,7 @@ export async function initializeDatabase(db) {
   await repairRunSetState(db);
   await repairProgramDateFormats(db);
   await repairCloudParentForeignKeySyncState(db);
+  await markExistingTreadmillPlansForSync(db);
 
   await migrateLegacyVisibleColumnDefaults(db);
 

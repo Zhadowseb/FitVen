@@ -9,11 +9,20 @@ export default {
     profile: "PROFILE",
   },
   centerButton: {
-    activeRestTimer: "Active rest timer {time}",
-    activeWorkoutTimer: "Active workout timer {time}",
-    pausedWorkoutTimer: "Workout paused {time}",
     startWorkout: "Start workout {workout}",
     createWorkout: "Create workout",
+  },
+  // The bar above the tabs while a workout is in progress: where in it you
+  // are, and its buttons. Like the bar under a song that is playing.
+  player: {
+    set: "{exercise} · set {number} of {count}",
+    allDone: "All sets done",
+    rest: "Rest",
+    paused: "Paused",
+    ready: "Planned today",
+    open: "Open {workout}",
+    pause: "Pause {workout}",
+    resume: "Resume {workout}",
   },
   quickWorkout: {
     createFailedTitle: "Could not create workout",

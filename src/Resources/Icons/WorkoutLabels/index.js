@@ -3,10 +3,11 @@ import { t } from "@localization";
 import Run from "./Run";
 import Walk from "./Walk";
 import Resistance from "./Resistance";
+import Treadmil from "./Treadmil";
 
-// Only Resistance, Run and Walk have an entry below. The other nine icons in this
-// folder - ArmMuscle, BoxingGlove, Dumbbell, LegMuscle, MultipleWorkouts,
-// Rest, RunningShoes, SkippingRope and Treadmil - are placeholders for
+// Only Resistance, Run, Walk and Treadmil have an entry below. The other eight
+// icons in this folder - ArmMuscle, BoxingGlove, Dumbbell, LegMuscle,
+// MultipleWorkouts, Rest, RunningShoes and SkippingRope - are placeholders for
 // workout types still to come, not dead code. Leave them where they are.
 
 export const WORKOUT_ICONS = [
@@ -73,6 +74,12 @@ export const WORKOUT_ICONS = [
     id: "Walk",
     shortKey: "calendar.workoutShort.walk",
     Icon: Walk,
+    selectable: false,
+  },
+  {
+    id: "Treadmill",
+    shortKey: "calendar.workoutShort.treadmill",
+    Icon: Treadmil,
     selectable: false,
   },
 ];

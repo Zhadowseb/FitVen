@@ -27,6 +27,16 @@ export default {
     bodyFallback: "Your workout post",
     someone: "Someone",
   },
+  // The inbox row the server writes when somebody you follow starts a
+  // workout. {name} in the title is the workout, in the body the person.
+  // The push says the same words, from
+  // supabase/functions/send-workout-started-notification/message.ts, so a
+  // change here is a change there too (scripts/test-workout-started-push-language.js).
+  workoutStarted: {
+    title: "Workout started: {name}",
+    titleNoName: "Workout started",
+    body: "{name} has started a workout!",
+  },
   emptyTitle: "You're all caught up",
   emptyBody: "When somebody starts a workout or likes one of your posts, you will see it here.",
   openSettings: "Open notification settings",

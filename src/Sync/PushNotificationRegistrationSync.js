@@ -1,5 +1,6 @@
 import { AppState } from "react-native";
 import { useEffect, useRef } from "react";
+import { subscribeToLanguage } from "@localization";
 
 import { useAuth } from "../Contexts/AuthContext";
 import { notificationService } from "../Services";
@@ -71,6 +72,15 @@ export default function PushNotificationRegistrationSync() {
       subscription.remove();
     };
   }, [isAuthenticated, isAuthLoading, user?.id]);
+
+  // The registration carries the app's language, which is what the pushes to
+  // this phone are written in, so a change of language registers again.
+  useEffect(
+    () => subscribeToLanguage(() => {
+      runRegistration();
+    }),
+    [isAuthenticated, isAuthLoading, user?.id]
+  );
 
   useEffect(() => {
     const subscription = notificationService.addPushTokenListener(

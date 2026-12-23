@@ -37,7 +37,10 @@ import {
   startActiveRestTimer,
   subscribeRestTimer,
 } from "../../../../Utils/restTimerEvents";
-import { subscribeLockScreenEdits } from "@utils/workoutDataEvents";
+import {
+  subscribeLockScreenEdits,
+  subscribeWorkoutDataChanges,
+} from "@utils/workoutDataEvents";
 import {
   restCountUpService,
   socialPostService,
@@ -208,6 +211,50 @@ const Resistance = ({
     onWorkoutMetadataChange?.();
   }, [loadSetSummary, onWorkoutMetadataChange]);
 
+
+  // The clock as it is stored. Read when the page gets focus, and when a
+  // workout row is written elsewhere: the pause button in the bar above the
+  // tabs pauses this workout without this screen (workoutPlayerService), and
+  // a screen still holding the running clock would write it back when the app
+  // goes to the background.
+  const timerReadRef = useRef(0);
+  const readStoredTimer = useCallback(
+    async (isActive = () => true) => {
+      const read = ++timerReadRef.current;
+      const row = await workoutService.getWorkoutTimerState(db, workout_id);
+
+      // An older read that lands after a newer one is not shown.
+      if (!isActive() || read !== timerReadRef.current || !row) {
+        return;
+      }
+
+      const nextIsDone = Number(row.done) === 1;
+      const resolvedTimerStart = normalizeTimerStartValue(row.timer_start);
+      const resolvedElapsedTime = normalizeElapsedDurationSeconds(row.elapsed_time, 0);
+
+      timerStartRef.current = resolvedTimerStart;
+      elapsedTimeRef.current = resolvedElapsedTime;
+      set_isRunning(resolvedTimerStart !== null && !nextIsDone);
+      set_isDone(nextIsDone);
+      set_original_start_time(normalizeStoredTimestampSeconds(row.original_start_time));
+      set_timer_start(resolvedTimerStart);
+      set_elapsed_time(resolvedElapsedTime);
+      setTimerLoaded(true);
+    },
+    [db, workout_id]
+  );
+
+  useEffect(
+    () =>
+      subscribeWorkoutDataChanges((scope) => {
+        if (scope === "workouts") {
+          readStoredTimer().catch((error) =>
+            console.error("Failed to read the workout clock again:", error)
+          );
+        }
+      }),
+    [readStoredTimer]
+  );
 
   //Focus coming back to the page
   useFocusEffect(

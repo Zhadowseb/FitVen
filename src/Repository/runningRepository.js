@@ -354,3 +354,108 @@ export async function getCompletedRunSegmentsForStatistics(db) {
      ORDER BY performed_date_sort ASC, r.workout_id ASC, r.set_number ASC;`
   );
 }
+
+/* ----------------------------------------- a treadmill plan in the cloud -- */
+
+// Services/cloudSync/treadmillPlanSync.js. A plan that changed is marked, and
+// stays marked until the cloud has it - a workout that is not in the cloud
+// yet, or a table that is not there yet, leaves it for the next time.
+
+/**
+ * Marks a workout's plan as changed. Only a treadmill workout is marked, so
+ * a caller that writes Run rows for any kind of workout can call it as well.
+ */
+export async function markTreadmillPlanForSync(db, workoutId) {
+  await db.runAsync(
+    `INSERT INTO Treadmill_Plan_Sync (workout_id, version)
+     SELECT workout_id, 1
+     FROM Workout_Type_Instance
+     WHERE workout_id = ? AND workout_type = 'Treadmill'
+     ON CONFLICT(workout_id) DO UPDATE SET version = Treadmill_Plan_Sync.version + 1;`,
+    [workoutId]
+  );
+}
+
+/** The marked plans, with what their workout row says about the cloud. */
+export async function getTreadmillPlansForSync(db) {
+  return db.getAllAsync(
+    `SELECT
+        s.workout_id,
+        s.version,
+        w.workout_type,
+        w.cloud_id,
+        w.cloud_workout_type_instance_id,
+        w.deleted_at
+     FROM Treadmill_Plan_Sync s
+     LEFT JOIN Workout_Type_Instance w ON w.workout_id = s.workout_id
+     ORDER BY s.workout_id ASC;`
+  );
+}
+
+/**
+ * Takes the mark off - only if the plan was not changed again while it was
+ * being sent, which would have counted the version on.
+ */
+export async function clearTreadmillPlanSync(db, { workoutId, version }) {
+  await db.runAsync(
+    `DELETE FROM Treadmill_Plan_Sync
+     WHERE workout_id = ? AND version = ?;`,
+    [workoutId, version]
+  );
+}
+
+/** The workout a Run row belongs to. */
+export async function getRunSetWorkoutId(db, runId) {
+  const row = await db.getFirstAsync(
+    `SELECT workout_id FROM Run WHERE Run_id = ?;`,
+    [runId]
+  );
+
+  return row?.workout_id ?? null;
+}
+
+/** A workout's row, as far as finding it in the cloud goes. */
+export async function getWorkoutCloudIdentity(db, workoutId) {
+  return db.getFirstAsync(
+    `SELECT workout_id, workout_type, cloud_id, cloud_workout_type_instance_id
+     FROM Workout_Type_Instance
+     WHERE workout_id = ?;`,
+    [workoutId]
+  );
+}
+
+export async function countRunSetsForWorkout(db, workoutId) {
+  const row = await db.getFirstAsync(
+    `SELECT COUNT(*) AS count FROM Run WHERE workout_id = ?;`,
+    [workoutId]
+  );
+
+  return Number(row?.count) || 0;
+}
+
+/**
+ * Writes one row of a plan that came from the cloud, progress and all. The
+ * caller has checked the workout has none, inside the same transaction, and
+ * has put the row through Utils/treadmillPlanSnapshot.js.
+ */
+export async function insertRunSetFromCloud(db, { workoutId, row }) {
+  await db.runAsync(
+    `INSERT INTO Run (
+        workout_id, type, set_number, is_pause, distance, pace, time,
+        actual_distance, actual_duration_seconds, actual_pace, done
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+    [
+      workoutId,
+      row.type,
+      row.set_number,
+      row.is_pause,
+      row.distance,
+      row.pace,
+      row.time,
+      row.actual_distance,
+      row.actual_duration_seconds,
+      row.actual_pace,
+      row.done,
+    ]
+  );
+}

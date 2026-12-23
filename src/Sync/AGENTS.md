@@ -16,7 +16,7 @@ below never executes — no matter how complete it looks.
 | `ExerciseLibrarySync` | yes | the shared exercise catalog, cloud to local; then your own custom exercises both ways (`exerciseService.syncCustomExercisesWithCloud`) |
 | `SetSync` | yes | **the whole strength hierarchy**, parent first: program, block, week, day, workout type instance, exercise instance, set |
 | `WorkoutTypeInstanceSync` | yes | workout-level fields |
-| `PushNotificationRegistrationSync` | yes | the device's push token |
+| `PushNotificationRegistrationSync` | yes | the device's push token, with the app's language (the workout-started push is written in it), again whenever the language changes |
 | `WorkoutMusicSync` | yes | what is playing during a live workout, to `workout_music`, every 30 s while sharing is on |
 | `GymMatchSync` | yes | the centre match and the leaderboard lifts a finished workout could not complete, retried on launch and on return to the foreground |
 | `AppOpenSync` | yes | when the app was last opened, on which platform and in which version, to your own `profile_private` - at most once an hour, and only once the privacy policy this build carries has been accepted |
