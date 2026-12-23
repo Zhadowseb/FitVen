@@ -76,6 +76,7 @@ revoke all on public.ai_import_cost from public, anon, authenticated;
 --   cap:     20 kr per person per month, at 7.50 kr to the dollar - set high on
 --            purpose, so the real amount in kroner stays under 20 when the
 --            dollar rises. VAT is not in it.
+--            (Danmarks Nationalbank, 22 Dec 2026: 6.99 kr.)
 --   reserve: the most one import can cost (cost.ts worstCaseCost: 0.494
 --            dollars, 3.71 kr), rounded up. scripts/test-ai-import-edge.js
 --            fails if an import can cost more than this.

@@ -69,7 +69,7 @@ export function buildImportPrompt(context: ImportContext, catalog: string[] = []
     "- A web page can say that it needs a login, or show an error instead of its text. That is kind none too: say so in the summary.",
     "",
     "A table (CSV, Word, spreadsheet, web page)",
-    "- Each line is a row and | stands between its cells; an empty cell is an empty place, so a column keeps its place. The headings can be in the first row, in the first column, or repeated for each day or week. Weeks can be columns side by side, or sheets of their own.",
+    "- Each line is a row and | stands between its cells; an empty cell is an empty place, so a column keeps its place. The headings can be in the first row, in the first column, or repeated for each day or week. Weeks can be columns side by side, or sheets of their own. An empty cell under a day or a week usually belongs to the one above it (merged cells).",
     "- A spreadsheet can have turned a rep range into a date: 8 Oct or 10 Aug where the reps should be is 8-10. Read it as the range, and say so in a warning.",
     "- [formula without a value] is a number the file does not hold. Leave the field null, and say so in a warning.",
     "",

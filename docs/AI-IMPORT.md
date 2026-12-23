@@ -90,7 +90,8 @@ file with a password, and anything else.
 in the app. Table rows become `a | b | c`. From a workbook: the visible sheets
 by name, cells as the sheet shows them (dates, `75%`, `82.5 kg`), a formula as
 its last calculated value - or `[formula without a value]` when the file has
-none. A hidden sheet is named and left out. A rep range Excel took for a date
+none. Merged cells hold their text in the first one only, and the prompt says
+so. A hidden sheet is named and left out. A rep range Excel took for a date
 (`8-10` -> `8 Oct`) is written as it is shown, and the prompt knows. Not read:
 pictures inside the file, comments, headers, footers and charts. Macros are
 never looked at.
@@ -143,10 +144,15 @@ What it costs, at 7.50 kr (worked out from the prices, not measured):
 |---|---|---|
 | a short program | 9,000 / 3,000 | 0.36 |
 | a long program in Excel | 25,000 / 12,000 | 1.28 |
-| the most one can cost | 126,000 / 24,000 | 3.69 |
+| the most one can cost | 127,000 / 24,000 | 3.71 |
 
-So three of the longest fit (about 11 kr), and about five that fail without an
-answer use the month up.
+So three of the longest fit (about 11 kr). A call that runs out of time keeps
+its 3.75 kr, so five of those use the month up, though each was given back in
+the count. If that turns out to happen to people, reserve from the counted
+tokens instead of the most there can be.
+
+Not limited: attempts that fail before the paid call (a page that will not
+open, a file that is too long). They cost nothing but the function's time.
 
 ## The edge function: `POST /functions/v1/import-fitven`
 
