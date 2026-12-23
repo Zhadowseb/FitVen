@@ -45,12 +45,14 @@ export default StyleSheet.create({
     right: -225,
   },
 
+  // The status bar's own height is the space above the buttons; the row adds
+  // only a little, now that the top area runs up under the status bar.
   navRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
     paddingHorizontal: 16,
-    paddingTop: 14,
+    paddingTop: 4,
   },
 
   // The buttons never shrink: a title too long for the row gives way
