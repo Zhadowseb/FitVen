@@ -370,6 +370,7 @@ linjer </t></si></sst>`;
       assert.strictEqual(error.name, "SourceError", `${what}: ${error.stack}`);
     }
 
+    console.log(`  ${what}: ${Date.now() - started} ms here`);
     assert.ok(Date.now() - started < 4000, `${what}: ${Date.now() - started} ms`);
   }
 
