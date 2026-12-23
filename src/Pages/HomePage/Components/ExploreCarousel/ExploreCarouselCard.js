@@ -6,14 +6,14 @@ import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
 import { ThemedText } from "@resources/ThemedComponents";
 
 /**
- * One card on Home's "From Explore" rail: a picture, or a tinted tile with an
- * icon, and under it a kicker that says what kind of thing it is, a title of
+ * One card on Home's Explore rail: a picture, or a tinted tile with an
+ * icon, and beside it a kicker that says what kind of thing it is, a title of
  * up to two lines and one line of detail. The whole card is one touch target.
  *
  * `tone` tints the tile. `toneText` is that colour as ink - the kicker and
  * the icon - which for the accent is `primaryText`, not `primary`. `image` is
  * an Image source; without one, or when it fails to load, the tile shows
- * `icon` (a component, drawn at 26 with `iconProps`). A picture gets a quiet
+ * `icon` (a component, drawn at 24 with `iconProps`). A picture gets a quiet
  * veil so it sits with the tinted tiles beside it.
  */
 export default function ExploreCarouselCard({
@@ -63,7 +63,7 @@ export default function ExploreCarouselCard({
             />
           </>
         ) : Icon ? (
-          <Icon width={26} height={26} color={toneText} {...iconProps} />
+          <Icon width={24} height={24} color={toneText} {...iconProps} />
         ) : null}
       </View>
 

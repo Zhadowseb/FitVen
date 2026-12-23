@@ -72,6 +72,7 @@ import {
   MAX_ESTIMATE_REPS,
 } from "../Utils/oneRepMaxUtils";
 import { buildLiveWorkoutProgress } from "@utils/liveQuickStart";
+import { summarizeWorkoutMuscles } from "@utils/homeSections";
 import { notifyWorkoutSetChanged } from "@utils/workoutSetEvents";
 import {
   clampSetValue,
@@ -2352,6 +2353,82 @@ export async function createCustomExercise(
  * returns an empty map offline and the section that needs it shows nothing
  * rather than a wrong total.
  */
+// The catalog's muscle map comes from the cloud, and Home - which names the
+// muscles on its split cards - is opened all the time. So the map is kept for
+// ten minutes. Offline the catalog has only your own exercises' muscles, and
+// that answer is not kept, so the next visit asks again.
+const MUSCLE_CATALOG_TTL_MS = 10 * 60 * 1000;
+const muscleCatalogCache = { byName: null, loadedAt: 0, request: null };
+
+async function getMuscleCatalogByName(db) {
+  if (muscleCatalogCache.byName && Date.now() - muscleCatalogCache.loadedAt < MUSCLE_CATALOG_TTL_MS) {
+    return muscleCatalogCache.byName;
+  }
+
+  if (!muscleCatalogCache.request) {
+    muscleCatalogCache.request = getExerciseLibraryEntries(db)
+      .then((entries) => {
+        const byName = new Map();
+        let hasCloudMuscles = false;
+
+        for (const entry of entries ?? []) {
+          const name =
+            typeof entry?.exercise_name === "string"
+              ? entry.exercise_name.trim().toLocaleLowerCase()
+              : "";
+
+          if (name) {
+            byName.set(name, entry);
+            hasCloudMuscles ||= !entry.is_custom && entry.cloud_exercise_id != null;
+          }
+        }
+
+        if (hasCloudMuscles) {
+          muscleCatalogCache.byName = byName;
+          muscleCatalogCache.loadedAt = Date.now();
+        }
+
+        return byName;
+      })
+      .finally(() => {
+        muscleCatalogCache.request = null;
+      });
+  }
+
+  return muscleCatalogCache.request;
+}
+
+/**
+ * What each of these workouts trains, for Home's split cards: the top muscle
+ * groups, by sets, and the regions to colour on the side of the body that
+ * carries the most. A map of workout id -> summarizeWorkoutMuscles().
+ */
+export async function getWorkoutMuscleSummaries(db, workoutIds) {
+  const ids = [...new Set((workoutIds ?? []).filter((id) => id !== null && id !== undefined))];
+
+  if (ids.length === 0) {
+    return {};
+  }
+
+  const [catalog, exerciseLists] = await Promise.all([
+    getMuscleCatalogByName(db),
+    Promise.all(ids.map((id) => weightliftingRepository.getExercisesByWorkout(db, id))),
+  ]);
+
+  return Object.fromEntries(
+    ids.map((id, index) => [
+      id,
+      summarizeWorkoutMuscles(
+        exerciseLists[index].map((exercise) => ({
+          name: exercise.exercise_name,
+          sets: exercise.sets,
+        })),
+        catalog
+      ),
+    ])
+  );
+}
+
 export async function getRecordsSourceData(db, { sinceIsoDate = null } = {}) {
   const rows =
     await weightliftingRepository.getCompletedStrengthSetsForPersonalRecords(db, {

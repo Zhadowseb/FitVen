@@ -19,6 +19,12 @@ export default function BodyMapPreview({
   masksHighlighted = false,
   primaryRegionKeys = [],
   secondaryRegionKeys = [],
+  // Optional: the body's tint and the muscles' colours, for a figure drawn on
+  // a coloured card (Home's split cards). Without them, the muscle map's own.
+  bodyColor = null,
+  bodyOpacity = 0.3,
+  primaryColor,
+  secondaryColor,
   style,
 }) {
   // The body is drawn the way the muscle map draws it: the artwork tinted
@@ -52,13 +58,15 @@ export default function BodyMapPreview({
       <Image
         source={bodyImage}
         resizeMode="stretch"
-        style={[frameStyle, { tintColor: theme.quietText, opacity: 0.3 }]}
+        style={[frameStyle, { tintColor: bodyColor ?? theme.quietText, opacity: bodyOpacity }]}
       />
       {!isBackView ? (
         <FrontBodyMapRegionOverlay
           height={frameHeight}
           primaryRegionKeys={primaryRegionKeys}
           secondaryRegionKeys={secondaryRegionKeys}
+          {...(primaryColor ? { primaryColor } : null)}
+          {...(secondaryColor ? { secondaryColor } : null)}
           style={frameStyle}
         />
       ) : (
@@ -66,6 +74,8 @@ export default function BodyMapPreview({
           height={frameHeight}
           primaryRegionKeys={primaryRegionKeys}
           secondaryRegionKeys={secondaryRegionKeys}
+          {...(primaryColor ? { primaryColor } : null)}
+          {...(secondaryColor ? { secondaryColor } : null)}
           style={frameStyle}
         />
       )}
