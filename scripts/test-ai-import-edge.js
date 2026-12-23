@@ -169,6 +169,11 @@ async function run() {
   assert.deepStrictEqual(strange, { localDate: "2026-12-21", language: "en" });
   assert.ok(!prompt.buildImportPrompt(strange).includes(INJECTION));
   assert.ok(prompt.buildImportPrompt(CONTEXT).includes("Danish"), "the prompt does not name the person's language");
+  // A copied email or web page: which copy of a plan counts, and a bare link
+  // is nothing to import rather than something to guess at. This pins that the
+  // rules are in the prompt, not that the model follows them.
+  assert.ok(/more than once[^\n]*quoted reply[^\n]*only the newest/.test(prompt.buildImportPrompt(CONTEXT)), "no rule for an older plan in a quoted reply");
+  assert.ok(/cannot open links[^\n]*only a link, the kind is none/.test(prompt.buildImportPrompt(CONTEXT)), "no rule for a bare link");
 
   /* ------------------------------------------------------------- schema -- */
 

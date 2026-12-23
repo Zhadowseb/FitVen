@@ -470,11 +470,36 @@ function testWords() {
   }
 }
 
+/* --------------------------------------------------- the ways in -- */
+
+function testEntryPoints() {
+  const read = (file) => fs.readFileSync(path.join(root, file), "utf8").replace(/\r\n/g, "\n");
+  const opens = 'navigation.navigate("ImportPage")';
+
+  assert.ok(read("App.js").includes('name="ImportPage"'), "ImportPage is not a screen");
+  assert.ok(
+    read("src/Pages/ExerciseLibraryPage/Components/TrainTools/TrainTools.js").includes(opens),
+    "the Train tab does not open ImportPage"
+  );
+
+  // The plus on Programs: the AI import comes first, closes the sheet before
+  // it opens the page, and the row for FitVen's own file is still there.
+  const programs = read("src/Pages/ProgramPage/ProgramPage.js");
+  const sheet = programs.slice(programs.indexOf("<ThemedBottomSheet\n"));
+  const ai = sheet.indexOf(opens);
+
+  assert.ok(ai > 0, "the sheet on Programs does not open ImportPage");
+  assert.ok(/setOptionsBottomSheetVisible\(false\);\s*navigation\.navigate\("ImportPage"\)/.test(sheet), "the sheet stays open behind ImportPage");
+  assert.ok(ai < sheet.indexOf("handleImportProgram()"), "Import with AI is not the first row");
+  assert.ok(sheet.includes('t("programs.list.import")') && sheet.includes('t("programs.list.createNew")'), "a row is gone from the sheet");
+}
+
 (async () => {
   await testRules();
   await testCall();
   await testSaving();
   testWords();
+  testEntryPoints();
   console.log("Import with AI, the app: picking, the call, names, units, and saving a program, workouts and history (all or nothing) all hold.");
 })().catch((error) => {
   console.error(error);

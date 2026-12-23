@@ -16,7 +16,10 @@ while building it - change them here first if they are wrong.
    workouts, exercises, sets), single workouts and history (workouts already
    done). The model says which one the input is; the person sees a preview
    and saves it, or not.
-2. **One entry point:** the Train tab (a row under its two tools).
+2. **Two ways in:** the Train tab (a row under its two tools), and the plus on
+   Programs (23 Dec 2026), where it is the first row in the sheet. The sheet's
+   other import row reads only a program file exported from FitVen, and is
+   named for it.
 3. **The model:** `claude-opus-5-5`, with its own monthly limit: 3 imports a
    month (`public.ai_tier_limit('import')`, in SQL, so it changes without a
    build). The month is Ask FitVen's: the calendar month in Copenhagen.
@@ -30,7 +33,11 @@ while building it - change them here first if they are wrong.
    plain text (read on the phone and sent as text). A PDF at most 5 MB, a
    picture about 3.7 MB (the API's limit). Excel is not read: the screen says
    to save it as CSV or PDF. A text file longer than the limit is refused, not
-   cut - a cut log would be imported as if it were all of it.
+   cut - a cut log would be imported as if it were all of it. Word files are
+   refused. A link is not opened: pasted alone it is sent as text, and the
+   prompt says to answer `none` and ask for the page's text. A copied email or
+   web page is text; the prompt says what in it is not the training, and that
+   the newest copy of a plan counts when a quoted reply holds an older one.
 6. **The consent is Ask FitVen's** (`public.ai_consent`): the same yes and the
    same switch in Profile. The import has its own consent screen, which says
    so, and says what the privacy policy says: the text, file or photo is sent
@@ -171,6 +178,10 @@ the answer is logged: request ids, token counts and error kinds only.
 
 - `src/Pages/ExerciseLibraryPage/Components/TrainTools/TrainTools.js`: the row
   on the Train tab that opens `ImportPage`.
+- `src/Pages/ProgramPage/ProgramPage.js`: the row in the plus's sheet that opens
+  it too. `ProgramList` reloads when the page is in focus again, so a program
+  saved there is in the list (a draft: under All and Draft). Workouts and
+  history are not programs and do not show there.
 - `src/Pages/ImportPage/`: input (text, a file, a photo) -> the consent screen
   when there is no yes -> reading -> the preview (what it is, the numbers,
   what is worth checking, where it will be saved, the workouts - a program's
