@@ -4,6 +4,6 @@
   - A guessed session now also carries its set count (`sessionsFromGuess`), which the card shows.
   - The fan moved to `src/Resources/Components/SplitFan/`, since two screens use it now.
   - The old card's texts ("Next", "Done this week", "Not yet", "Repeat {name}", "Session {number}") are gone from the Train locales.
-- **The fan's cards say "6 exercises, 24 sets"**, on Home and on Train. The list of muscle names and the estimated minutes are gone; the body still has its muscles coloured. `estimateWorkoutMinutes` and the summary's `groupKeys` went with them.
+- **The fan's cards say "6 exercises, 24 sets"**, on Home and on Train.
 - **The Train tab's icon is a small figure pressing a bar over its head** (`ShoulderPress`). It was a bar chart.
 - `scripts/test-home-sections.js` checks that Home and Train draw the same fan, that Train's front card repeats its session, that it gets the muscles, and the new icon. `scripts/test-split-card.js` checks the guessed sessions' set count.
