@@ -21,7 +21,6 @@ const {
   FRIENDS_ROW_SIZE,
   countFriendsTrainingAt,
   daysSinceFriendTrained,
-  estimateWorkoutMinutes,
   fanFrontIndex,
   fanOffset,
   initialsOf,
@@ -123,10 +122,6 @@ const daysAgo = (days) => new Date(2026, 11, 20 - days, 9, 0).toISOString();
   assert.deepStrictEqual(splitWorkoutName("Push-day"), { title: "Push-day", subtitle: "" }, "a dash in a word is not a break");
   assert.deepStrictEqual(splitWorkoutName(null), { title: "", subtitle: "" });
 
-  assert.strictEqual(estimateWorkoutMinutes(20), 50, "2.5 min a set, rounded to five");
-  assert.strictEqual(estimateWorkoutMinutes(1), 5, "never under five minutes");
-  assert.strictEqual(estimateWorkoutMinutes(0), null, "no sets, no estimate");
-  assert.strictEqual(estimateWorkoutMinutes("x"), null);
 
   assert.strictEqual(initialsOf("Sara Holm"), "SH");
   assert.strictEqual(initialsOf("sara"), "SA");
@@ -159,9 +154,6 @@ const daysAgo = (days) => new Date(2026, 11, 20 - days, 9, 0).toISOString();
     catalog
   );
 
-  assert.strictEqual(push.groupKeys[0], "chest", "twelve sets of chest come first");
-  assert.ok(push.groupKeys.length <= 3, "three muscles at most");
-  assert.ok(!push.groupKeys.includes(undefined));
   assert.strictEqual(push.view, "front", "a chest day is drawn from the front");
   assert.deepStrictEqual(push.primaryKeys.sort(), ["biceps", "pecs"]);
   assert.deepStrictEqual(push.secondaryKeys, ["front_delts"], "the secondary regions on the side drawn");
@@ -173,7 +165,7 @@ const daysAgo = (days) => new Date(2026, 11, 20 - days, 9, 0).toISOString();
 
   const empty = summarizeWorkoutMuscles([{ name: "unknown", sets: 3 }], new Map());
 
-  assert.deepStrictEqual(empty, { groupKeys: [], view: "front", primaryKeys: [], secondaryKeys: [] }, "offline: a plain body, no muscles");
+  assert.deepStrictEqual(empty, { view: "front", primaryKeys: [], secondaryKeys: [] }, "offline: a plain body, no muscles");
 }
 
 /* ---------------------------------------------------------------- fan -- */
@@ -234,6 +226,8 @@ assert.strictEqual(fanFrontIndex(-1, 3), 2, "turning left from the first reaches
   const train = read("src/Pages/ExerciseLibraryPage/ExerciseLibraryPage.js");
 
   assert.doesNotMatch(fanCard, /emptyWorkout|group \?|group\?\./, "a fan card is always a session");
+  assert.match(fanCard, /\[exercises, sets\]/, "a fan card says how many exercises and sets");
+  assert.doesNotMatch(fanCard, /minutes|muscleGroupLabel/, "and neither the muscles' names nor a time");
   assert.ok(
     home.includes('from "@resources/Components/SplitFan/SplitFan"') &&
       trainSplit.includes('from "@resources/Components/SplitFan/SplitFan"'),

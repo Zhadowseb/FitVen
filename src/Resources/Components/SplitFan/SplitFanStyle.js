@@ -64,26 +64,6 @@ export default StyleSheet.create({
     lineHeight: 17,
     fontWeight: "700",
   },
-  muscles: {
-    marginTop: 9,
-    gap: 2,
-  },
-  muscleLine: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  dot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-  },
-  muscle: {
-    flexShrink: 1,
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: "600",
-  },
   meta: {
     marginTop: "auto",
     fontSize: 11,

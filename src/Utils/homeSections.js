@@ -1,5 +1,3 @@
-import { EXERCISE_MUSCLE_GROUPS } from "./exerciseMuscleGroups";
-
 // What Home shows in each of its sections, worked out without React so the
 // rules can be tested on their own (scripts/test-home-sections.js). The screen
 // is one page in many situations - nobody training or several, a split or
@@ -7,13 +5,6 @@ import { EXERCISE_MUSCLE_GROUPS } from "./exerciseMuscleGroups";
 
 // Four faces fit across the friends row; more scroll sideways.
 export const FRIENDS_ROW_SIZE = 4;
-// A split card names this many muscles.
-export const SPLIT_CARD_MUSCLE_COUNT = 3;
-// The same estimate as the program cards (programService): two and a half
-// minutes a set, rounded to five.
-const MINUTES_PER_SET = 2.5;
-// A secondary muscle counts half as much as a primary one.
-const SECONDARY_WEIGHT = 0.5;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function toTime(value) {
@@ -91,37 +82,6 @@ export function splitWorkoutName(name) {
   return match ? { title: match[1], subtitle: match[2] } : { title: text, subtitle: "" };
 }
 
-/**
- * Roughly how long a workout of this many sets takes, in minutes.
- */
-export function estimateWorkoutMinutes(setCount) {
-  const sets = Number(setCount);
-
-  if (!Number.isFinite(sets) || sets <= 0) {
-    return null;
-  }
-
-  return Math.max(5, Math.round((sets * MINUTES_PER_SET) / 5) * 5);
-}
-
-const GROUP_KEYS_BY_REGION = (() => {
-  const map = new Map();
-
-  for (const group of EXERCISE_MUSCLE_GROUPS) {
-    for (const region of group.regions) {
-      const keys = map.get(region.key) ?? [];
-
-      if (!keys.includes(group.key)) {
-        keys.push(group.key);
-      }
-
-      map.set(region.key, keys);
-    }
-  }
-
-  return map;
-})();
-
 function regionKeys(entry, field) {
   return Array.isArray(entry?.[field]) ? entry[field] : [];
 }
@@ -131,13 +91,10 @@ function regionKeys(entry, field) {
  *
  * `exercises` is [{ name, sets }]; `catalogByName` maps a lower-cased
  * exercise name to its catalog entry with the body-map region keys. Every set
- * counts: a muscle a workout hits for twelve sets is named before one it hits
- * for three. Returns the top muscle groups (group keys, for
- * muscleGroupLabel), the side of the body that carries the most, and the
- * regions to colour on that side.
+ * counts. Returns the side of the body that carries the most, and the regions
+ * to colour on that side.
  */
 export function summarizeWorkoutMuscles(exercises, catalogByName) {
-  const groupScores = new Map();
   const regionScores = { front: new Map(), back: new Map() };
   const secondaryRegions = { front: new Set(), back: new Set() };
   const addRegion = (view, key, weight, isPrimary) => {
@@ -145,10 +102,6 @@ export function summarizeWorkoutMuscles(exercises, catalogByName) {
       regionScores[view].set(key, (regionScores[view].get(key) ?? 0) + weight);
     } else {
       secondaryRegions[view].add(key);
-    }
-
-    for (const groupKey of GROUP_KEYS_BY_REGION.get(key) ?? []) {
-      groupScores.set(groupKey, (groupScores.get(groupKey) ?? 0) + weight);
     }
   };
 
@@ -162,14 +115,12 @@ export function summarizeWorkoutMuscles(exercises, catalogByName) {
     const weight = Math.max(1, Number(exercise.sets) || 0);
 
     for (const view of ["front", "back"]) {
-      // A region shared by both sides of the body (side delts) scores once
-      // for the muscle group, from whichever side lists it first.
       for (const key of regionKeys(entry, `primary_${view}_body_map_region_keys`)) {
         addRegion(view, key, weight, true);
       }
 
       for (const key of regionKeys(entry, `secondary_${view}_body_map_region_keys`)) {
-        addRegion(view, key, weight * SECONDARY_WEIGHT, false);
+        addRegion(view, key, weight, false);
       }
     }
   }
@@ -179,10 +130,6 @@ export function summarizeWorkoutMuscles(exercises, catalogByName) {
   const primaryKeys = [...regionScores[view].keys()];
 
   return {
-    groupKeys: [...groupScores.entries()]
-      .sort((left, right) => right[1] - left[1])
-      .slice(0, SPLIT_CARD_MUSCLE_COUNT)
-      .map(([key]) => key),
     view,
     primaryKeys,
     secondaryKeys: [...secondaryRegions[view]].filter((key) => !primaryKeys.includes(key)),

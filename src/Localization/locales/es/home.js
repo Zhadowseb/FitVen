@@ -194,7 +194,7 @@ export default {
     fitvenUsers: { one: "usa FitVen", other: "usan FitVen" },
     centreA11y: "Tu gimnasio, {name}, {stats}",
     // The split cards at the bottom.
-    splitCardA11y: "Empezar {name}, {exercises}, unos {minutes} min",
+    splitCardA11y: "Empezar {name}, {exercises}, {sets}",
     showCard: "Mostrar {name}",
     // Without a split: the last few workouts, each with Repeat.
     recentWorkouts: "Tus últimos entrenamientos",

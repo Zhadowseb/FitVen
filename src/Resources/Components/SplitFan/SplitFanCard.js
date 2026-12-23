@@ -5,8 +5,7 @@ import { useTranslation } from "@localization";
 import BodyMapPreview from "@resources/Components/BodyMapPreview/BodyMapPreview";
 import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
 import { ThemedText } from "@resources/ThemedComponents";
-import { muscleGroupLabel } from "@utils/exerciseMuscleGroups";
-import { estimateWorkoutMinutes, fanOffset, splitWorkoutName } from "@utils/homeSections";
+import { fanOffset, splitWorkoutName } from "@utils/homeSections";
 import { workoutDisplayName } from "@utils/workoutTypeLabel";
 import styles, { CARD_STEP } from "./SplitFanStyle";
 
@@ -14,7 +13,7 @@ const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 
 /**
  * One card of the split fan: a body with the session's muscles coloured, its
- * name, the three muscles it trains most and how long it takes. The card in
+ * name, and how many exercises and sets it has. The card in
  * front is filled with the accent and says "Quick start"; the cards behind
  * are dimmed the further back they sit.
  */
@@ -29,10 +28,10 @@ export default function SplitFanCard({ card, index, count, position, isFront, is
   const fullName =
     workoutDisplayName(group.name, t, group.workoutType) ?? t("home.split.unnamed", { number: index + 1 });
   const { title, subtitle } = splitWorkoutName(fullName);
-  const minutes = estimateWorkoutMinutes(group.setCount);
   const exerciseCount = Number(group.exerciseCount) || 0;
   const exercises = exerciseCount > 0 ? t("common.exercises", { count: exerciseCount }) : null;
-  const muscleNames = (muscles?.groupKeys ?? []).map((key) => muscleGroupLabel(key, t));
+  const setCount = Number(group.setCount) || 0;
+  const sets = setCount > 0 ? t("common.sets", { count: setCount }) : null;
   const ink = isFront ? theme.ink : theme.title;
   const quiet = isFront ? withAlpha(theme.ink, 0.78) : theme.quietText;
 
@@ -61,7 +60,7 @@ export default function SplitFanCard({ card, index, count, position, isFront, is
       accessibilityRole="button"
       accessibilityLabel={
         isFront
-          ? t("home.sections.splitCardA11y", { name: fullName, exercises, minutes: minutes ?? "" })
+          ? t("home.sections.splitCardA11y", { name: fullName, exercises: exercises ?? "", sets: sets ?? "" })
           : t("home.sections.showCard", { name: fullName })
       }
       accessibilityState={{ disabled: isFront && isStarting, busy: isFront && isStarting }}
@@ -116,23 +115,9 @@ export default function SplitFanCard({ card, index, count, position, isFront, is
           </ThemedText>
         ) : null}
 
-        <View style={styles.muscles}>
-          {muscleNames.map((name) => (
-            <View key={name} style={styles.muscleLine}>
-              <View style={[styles.dot, { backgroundColor: isFront ? theme.ink : theme.primary }]} />
-              <ThemedText style={styles.muscle} setColor={ink} numberOfLines={1}>
-                {name}
-              </ThemedText>
-            </View>
-          ))}
-        </View>
-
-        {exercises || minutes ? (
+        {exercises || sets ? (
           <ThemedText style={styles.meta} setColor={quiet} numberOfLines={2}>
-            {[exercises, minutes ? t("home.hero.minutesShort", { count: minutes }) : null]
-              .filter(Boolean)
-              .join("\n")}
-            {isFront ? " ▶" : ""}
+            {[exercises, sets].filter(Boolean).join("\n")}
           </ThemedText>
         ) : null}
       </View>
