@@ -2,7 +2,6 @@
 // Keep in step with ../da/newWorkout.js.
 export default {
   title: "Workout types",
-  intro: "Pick what you want to train. Each type has its own screen.",
   back: "Train",
   eyebrow: {
     strength: "Strength",
