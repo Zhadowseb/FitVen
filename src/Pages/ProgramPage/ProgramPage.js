@@ -17,6 +17,7 @@ import { Colors } from "../../Resources/GlobalStyling/colors";
 import Plus from "../../Resources/Icons/UI-icons/Plus";
 import PlusCircled from "../../Resources/Icons/UI-icons/PlusCircled";
 import ArrowDown from "../../Resources/Icons/UI-icons/ArrowDown";
+import Sparkle from "../../Resources/Icons/UI-icons/Sparkle";
 
 import {
   ThemedView,
@@ -155,6 +156,25 @@ export default function App() {
       </View>
 
       <View style={styles.bottomsheet_body}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={`${t("aiImport.entry.title")}. ${t("programs.list.importAiHint")}`}
+          style={styles.option}
+          onPress={() => {
+            setOptionsBottomSheetVisible(false);
+            navigation.navigate("ImportPage");
+          }}>
+          <Sparkle width={24} height={24} color={theme.aiBox.icon} thickness={1.5} />
+          <View style={styles.option_texts}>
+            <ThemedText style={styles.option_text}>
+              {t("aiImport.entry.title")}
+            </ThemedText>
+            <ThemedText style={styles.option_hint} setColor={theme.quietText}>
+              {t("programs.list.importAiHint")}
+            </ThemedText>
+          </View>
+        </TouchableOpacity>
+
         <TouchableOpacity
           style={[
             styles.option,

@@ -589,11 +589,25 @@ async function repositoryChecks() {
   assert.strictEqual(inserts, 4, "a new INSERT INTO Workout_Type_Instance - decide its started_from and add it here");
 
   for (const file of SRC_FILES) {
-    if (file === "src/Services/programService.js") continue;
+    if (file === "src/Services/programService.js" || file === "src/Services/importService.js") continue;
 
     assert.ok(
       !/programRepository\.(createWorkout|copyWorkoutIntoDay)\(/.test(read(file)),
       `${file} creates a workout past programService - its started_from is not checked here`
+    );
+  }
+
+  // Import with AI saves its workouts and history in one transaction of its
+  // own, so it calls the repository itself - and every such workout is
+  // "other": not built in a program, not repeated, not from the calendar.
+  {
+    const source = read("src/Services/importService.js");
+    const created = [...source.matchAll(/programRepository\.(createWorkout|copyWorkoutIntoDay)\(/g)];
+
+    assert.strictEqual(created.length, 1, "Import with AI creates workouts in a new place - decide its started_from");
+    assert.ok(
+      /startedFrom: STARTED_FROM\.OTHER/.test(argumentsAt(source, created[0].index + created[0][0].length - 1)),
+      "an imported workout is not marked as started from 'other'"
     );
   }
 

@@ -47,4 +47,13 @@ export default StyleSheet.create({
   option_text: {
     fontSize: 15,
   },
+  option_texts: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  option_hint: {
+    fontSize: 12.5,
+    lineHeight: 17,
+  },
 });

@@ -83,6 +83,9 @@ export type ModelResponse = {
   stopReason: string;
   inputTokens: number;
   outputTokens: number;
+  // The API's own usage object, for import-fitven's cost. Missing when the
+  // answer had none.
+  usage?: Json;
 };
 
 function isRecord(value: unknown): value is Json {
@@ -159,6 +162,7 @@ export async function createMessage(deps: ProviderDeps, body: Json): Promise<Mod
       stopReason: typeof parsed.stop_reason === "string" ? parsed.stop_reason : "",
       inputTokens: tokens(usage.input_tokens),
       outputTokens: tokens(usage.output_tokens),
+      ...(isRecord(parsed.usage) ? { usage: parsed.usage } : {}),
     };
   } finally {
     clearTimeout(timer);

@@ -1,6 +1,9 @@
 import { StyleSheet } from "react-native";
 
 export default StyleSheet.create({
+  stack: {
+    gap: 8,
+  },
   row: {
     flexDirection: "row",
     alignItems: "stretch",
@@ -58,5 +61,32 @@ export default StyleSheet.create({
   },
   monthCurrent: {
     borderWidth: 1.5,
+  },
+
+  // Import with AI: one row the width of the two tools under them.
+  importRow: {
+    minHeight: 56,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  importText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  importTitle: {
+    fontSize: 14,
+    lineHeight: 18,
+    fontWeight: "800",
+  },
+  importBody: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: "600",
   },
 });
