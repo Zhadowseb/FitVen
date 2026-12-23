@@ -32,6 +32,7 @@ import {
   expandImportSets,
   isoToAppDate,
   normalizeImportResult,
+  normalizeImportSource,
   normalizeImportUsage,
   visibleColumnsFor,
   weekdayOf,
@@ -113,9 +114,10 @@ export async function getImportUsage() {
 
 /**
  * Reads `input` ({ kind: "text", text } or { kind: "file", mediaType, data })
- * with the AI. Uses one of the month's imports, given back by the function
- * when it finds nothing it can use.
- * -> { result, usage } | { code, usage? }
+ * with the AI. A text that is only an address is opened by the function, and
+ * `source` is the page it read. Uses one of the month's imports, given back by
+ * the function when it finds nothing it can use.
+ * -> { result, usage, source } | { code, usage? }
  */
 export async function parseImport(input, { language = "en", now = new Date() } = {}) {
   const body = buildParseBody({ input, now, language });
@@ -132,15 +134,18 @@ export async function parseImport(input, { language = "en", now = new Date() } =
 
   const result = normalizeImportResult(response.data?.result);
 
-  return result ? { result, usage: normalizeImportUsage(response.data?.usage) } : { code: "unreadable" };
+  return result
+    ? { result, usage: normalizeImportUsage(response.data?.usage), source: normalizeImportSource(response.data?.source) }
+    : { code: "unreadable" };
 }
 
 /* ------------------------------------------------------------ the picking -- */
 
 /**
  * A file from the phone. CSV and text files are read here and sent as text;
- * a PDF or a picture is sent as it is.
- * -> { input, name } | { canceled: true } | { error: "type" | "size" | "excel" | "tooLong" | "read" }
+ * a PDF, a picture, a Word file or a workbook is sent as it is.
+ * -> { input, name } | { canceled: true }
+ *    | { error: "type" | "size" | "excel" | "word" | "tooLong" | "read" }
  */
 export async function pickImportFile() {
   const picked = await DocumentPicker.getDocumentAsync({

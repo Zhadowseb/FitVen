@@ -50,8 +50,9 @@ function useSetLine(unit) {
  * What the AI found, before anything is saved: what it is, the numbers, what
  * is worth checking, where it will be saved, and the workouts themselves (a
  * program's first week). An exercise FitVen does not have is marked "New".
+ * `source` is the page it was read from, when the person gave a link.
  */
-export default function ImportPreview({ result, matchName, startDate }) {
+export default function ImportPreview({ result, source = null, matchName, startDate }) {
   const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
@@ -121,6 +122,11 @@ export default function ImportPreview({ result, matchName, startDate }) {
         {result.summary ? (
           <ThemedText style={styles.summary} setColor={theme.text}>
             {result.summary}
+          </ThemedText>
+        ) : null}
+        {source ? (
+          <ThemedText style={styles.quiet} setColor={theme.quietText} numberOfLines={2}>
+            {t("aiImport.preview.source", { page: source })}
           </ThemedText>
         ) : null}
       </View>

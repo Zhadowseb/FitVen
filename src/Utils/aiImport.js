@@ -17,6 +17,8 @@ export const IMPORT_FUNCTION = "import-fitven";
 // kept here so a file that is too big is refused before it is sent.
 export const MAX_TEXT_LENGTH = 30000;
 export const MAX_PDF_BYTES = 5 * 1024 * 1024;
+export const MAX_OFFICE_BYTES = 5 * 1024 * 1024;
+export const MAX_LINK_LENGTH = 2000;
 export const MAX_IMAGE_BYTES = Math.floor((5 * 1024 * 1024 * 3) / 4);
 
 // The function may take up to 140 s (a long program, read with thinking); the
@@ -34,6 +36,14 @@ const IMAGE_TYPES = {
   png: "image/png",
   webp: "image/webp",
 };
+// Read by the edge function, which takes the text out of them. A workbook or a
+// document with macros is the same file; the macros are never looked at.
+export const WORD_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+export const SHEET_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const OFFICE_EXTENSIONS = { docx: WORD_TYPE, docm: WORD_TYPE, xlsx: SHEET_TYPE, xlsm: SHEET_TYPE };
+// Older or other formats, refused with what to save them as.
+const OTHER_SHEETS = ["xls", "xlsb", "ods", "numbers"];
+const OTHER_DOCUMENTS = ["doc", "odt", "rtf", "pages"];
 const TEXT_EXTENSIONS = ["csv", "tsv", "txt", "text", "md"];
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -45,6 +55,12 @@ export const IMPORT_ERROR_CODES = [
   "quota_exceeded",
   "too_long",
   "unreadable",
+  "file_type",
+  "link_refused",
+  "link_login",
+  "link_empty",
+  "link_failed",
+  "link_too_long",
   "provider_error",
   "unavailable",
   "error",
@@ -70,23 +86,31 @@ function extensionOf(name) {
 
 /**
  * What a picked file is to the import: read as text on the phone (CSV, plain
- * text), sent as a file (PDF, a picture), or refused.
- * -> { kind: "text" } | { kind: "file", mediaType } | { error: "type" | "size" | "excel" }
+ * text), sent as a file (PDF, a picture, Word, Excel), or refused.
+ * -> { kind: "text" } | { kind: "file", mediaType } | { error: "type" | "size" | "excel" | "word" }
  */
 export function classifyPickedFile({ name = "", mimeType = "", size = null } = {}) {
   const extension = extensionOf(name);
   const type = typeof mimeType === "string" ? mimeType.toLowerCase() : "";
   const bytes = Number(size);
 
-  // A CSV is often labelled application/vnd.ms-excel, by Windows and some mail
-  // apps, so its name decides before the label does.
-  const isCsv = extension === "csv";
+  // The name decides before the label: a CSV is often labelled
+  // application/vnd.ms-excel, by Windows and some mail apps.
+  const officeType =
+    OFFICE_EXTENSIONS[extension] ?? (extension ? null : [WORD_TYPE, SHEET_TYPE].find((candidate) => candidate === type));
 
-  if (
-    !isCsv &&
-    (["xls", "xlsx", "ods", "numbers"].includes(extension) || type.includes("spreadsheet") || type.includes("excel"))
-  ) {
-    return { error: "excel" };
+  if (officeType) {
+    return Number.isFinite(bytes) && bytes > MAX_OFFICE_BYTES ? { error: "size" } : { kind: "file", mediaType: officeType };
+  }
+
+  if (extension !== "csv") {
+    if (OTHER_SHEETS.includes(extension) || type.includes("spreadsheet") || type.includes("excel")) {
+      return { error: "excel" };
+    }
+
+    if (OTHER_DOCUMENTS.includes(extension) || type.includes("msword") || type.includes("wordprocessing") || type.includes("rtf")) {
+      return { error: "word" };
+    }
   }
 
   if (extension === "pdf" || type === "application/pdf") {
@@ -105,6 +129,22 @@ export function classifyPickedFile({ name = "", mimeType = "", size = null } = {
   }
 
   return { error: "type" };
+}
+
+/**
+ * The address when the pasted text is one and nothing else, else null. http is
+ * made https - the function opens nothing else - and "www.x.dk" gets it.
+ */
+export function linkOf(text) {
+  const value = typeof text === "string" ? text.trim().replace(/^<(.*)>$/, "$1") : "";
+
+  if (!value || value.length > MAX_LINK_LENGTH || /\s/.test(value)) {
+    return null;
+  }
+
+  const match = /^(?:https?:\/\/|(?=www\.))([^/?#]+\.[^/?#]+.*)$/i.exec(value);
+
+  return match ? `https://${match[1]}` : null;
 }
 
 /** Base64 -> how many bytes it holds, without decoding it. */
@@ -130,6 +170,11 @@ export function buildParseBody({ input, now = new Date(), language = "en" }) {
 
   if (input?.kind === "text") {
     const text = typeof input.text === "string" ? input.text.trim() : "";
+    const url = linkOf(text);
+
+    if (url) {
+      return { action: "parse", input: { kind: "link", url }, context };
+    }
 
     return text ? { action: "parse", input: { kind: "text", text: text.slice(0, MAX_TEXT_LENGTH) }, context } : null;
   }
@@ -149,7 +194,11 @@ function count(value) {
   return Number.isFinite(number) && number >= 0 ? Math.floor(number) : null;
 }
 
-/** { month, used, limit } or null. */
+/**
+ * { month, used, limit, left } or null. `available` false is a month with no
+ * more imports in it though the count has some left - what they may cost is
+ * used up. The person is told the same: none left, new ones on the 1st.
+ */
 export function normalizeImportUsage(raw) {
   const used = count(raw?.used);
   const limit = count(raw?.limit);
@@ -158,7 +207,7 @@ export function normalizeImportUsage(raw) {
     return null;
   }
 
-  return { month: raw.month, used, limit, left: Math.max(limit - used, 0) };
+  return { month: raw.month, used, limit, left: raw.available === false ? 0 : Math.max(limit - used, 0) };
 }
 
 /** A failed call, as one of IMPORT_ERROR_CODES (+ usage for quota_exceeded). */
@@ -189,11 +238,28 @@ export function importMessageFor(code) {
     case "unreadable":
     case "bad_request":
       return { messageKey: "aiImport.error.unreadable", canRetry: false };
+    case "file_type":
+      return { messageKey: "aiImport.error.fileType", canRetry: false };
+    case "link_refused":
+      return { messageKey: "aiImport.error.linkRefused", canRetry: false };
+    case "link_login":
+      return { messageKey: "aiImport.error.linkLogin", canRetry: false };
+    case "link_empty":
+      return { messageKey: "aiImport.error.linkEmpty", canRetry: false };
+    case "link_failed":
+      return { messageKey: "aiImport.error.linkFailed", canRetry: true };
+    case "link_too_long":
+      return { messageKey: "aiImport.error.linkTooLong", canRetry: false };
     case "unavailable":
       return { messageKey: "aiImport.error.unavailable", canRetry: true };
     default:
       return { messageKey: "aiImport.error.generic", canRetry: true };
   }
+}
+
+/** Which page was read ("example.com/program"), or null. */
+export function normalizeImportSource(raw) {
+  return typeof raw === "string" && raw.trim() ? raw.trim().slice(0, 120) : null;
 }
 
 function list(value) {
