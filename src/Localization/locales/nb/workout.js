@@ -325,4 +325,14 @@ export default {
     reorderInvalidId: "Omordningen av øvelser inneholder en ugyldig øvelses-ID.",
     reorderMismatch: "Omordningen av øvelser stemmer ikke med denne økten.",
   },
+  // «Trener du fortsatt?» seks timer inn i en økt (workoutCheckInService).
+  checkIn: {
+    channelName: "Trener du fortsatt?",
+    title: "Trener du fortsatt?",
+    notificationBody: "Økten din har pågått i 6 timer. Trykk for å svare.",
+    message: "Økten din har pågått i 6 timer. Svarer du ikke innen en halvtime, avslutter vi den med tiden {time}, fra sist du hadde appen åpen.",
+    stillTraining: "Ja, jeg trener fortsatt",
+    end: "Nei, avslutt",
+    ended: "Økten din er avsluttet. Tiden er satt til {time}, fra sist du hadde appen åpen.",
+  },
 };

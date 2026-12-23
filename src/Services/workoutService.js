@@ -177,6 +177,11 @@ export async function getWorkoutPageMetadata(db, workoutId) {
   return workoutRepository.getWorkoutPageMetadata(db, workoutId);
 }
 
+/** One workout with its clock, by id, running or not (workoutCheckInService). */
+export async function getCheckInWorkout(db, workoutId) {
+  return workoutRepository.getCheckInWorkout(db, workoutId);
+}
+
 export async function getWorkoutTimerState(db, workoutId) {
   return workoutRepository.getWorkoutTimerState(db, workoutId);
 }

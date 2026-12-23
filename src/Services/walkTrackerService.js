@@ -948,14 +948,20 @@ export async function setAutoPause(enabled) {
 
 /**
  * Finishes the walk. Returns what to show in the summary, or null when there
- * was nothing to finish.
+ * was nothing to finish. `upToSeconds` stops its clock there instead of now:
+ * a walk left running ends at the last time the app was open
+ * (workoutCheckInService).
  */
-export async function finishWalk() {
+export async function finishWalk({ upToSeconds = null } = {}) {
   if (!session || session.status === "done" || session.status === "idle") {
     return null;
   }
 
-  const movingSeconds = currentElapsedSeconds();
+  const cap = Number(upToSeconds);
+  const movingSeconds =
+    upToSeconds !== null && Number.isFinite(cap) && cap >= 0
+      ? Math.min(currentElapsedSeconds(), Math.trunc(cap))
+      : currentElapsedSeconds();
   const distanceMeters = session.walk.distanceMeters;
   const steps = session.stepsAvailable ? session.steps : null;
   const { workoutId } = session;

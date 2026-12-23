@@ -40,5 +40,6 @@ export * as walkPostService from "./walkPostService";
 export * as walkService from "./walkService";
 export * as walkTrackerService from "./walkTrackerService";
 export * as weightliftingService from "./weightliftingService";
+export * as workoutCheckInService from "./workoutCheckInService";
 export * as workoutPlayerService from "./workoutPlayerService";
 export * as workoutService from "./workoutService";

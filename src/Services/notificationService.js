@@ -326,6 +326,54 @@ export async function scheduleRestFinishedNotification({ endsAt, workoutId = nul
   });
 }
 
+// "Are you still training?" six hours into a workout, for a phone that is
+// away then (workoutCheckInService). With the app in front it asks itself.
+export const WORKOUT_CHECK_IN_NOTIFICATION_KIND = "workoutCheckIn";
+const CHECK_IN_NOTIFICATION_CHANNEL_ID = "workout_check_in";
+let checkInChannelReady = false;
+
+async function ensureCheckInNotificationChannel() {
+  if (Platform.OS !== "android" || checkInChannelReady) {
+    return;
+  }
+
+  await Notifications.setNotificationChannelAsync(CHECK_IN_NOTIFICATION_CHANNEL_ID, {
+    name: t("workout.checkIn.channelName"),
+    importance: Notifications.AndroidImportance.HIGH,
+    lightColor: "#F7742E",
+  });
+  checkInChannelReady = true;
+}
+
+/**
+ * The reminder at `at` (Unix seconds). Tapped, it opens the app, which asks.
+ * Never asks for permission: without it, the question waits for the app to
+ * be opened. Returns the id to cancel it by, or null.
+ */
+export async function scheduleWorkoutCheckInNotification({ at, workoutId = null }) {
+  const existingPermission = await Notifications.getPermissionsAsync();
+
+  if (!isPermissionGranted(existingPermission)) {
+    return null;
+  }
+
+  await ensureCheckInNotificationChannel();
+
+  return Notifications.scheduleNotificationAsync({
+    content: {
+      title: t("workout.checkIn.title"),
+      body: t("workout.checkIn.notificationBody"),
+      sound: "default",
+      data: { kind: WORKOUT_CHECK_IN_NOTIFICATION_KIND, workoutId },
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: new Date(at * 1000),
+      channelId: CHECK_IN_NOTIFICATION_CHANNEL_ID,
+    },
+  });
+}
+
 export async function cancelScheduledNotification(notificationId) {
   if (!notificationId) {
     return;

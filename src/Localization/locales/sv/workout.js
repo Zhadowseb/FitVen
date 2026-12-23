@@ -325,4 +325,14 @@ export default {
     reorderInvalidId: "Ordningsändringen av övningar innehåller ett ogiltigt övnings-id.",
     reorderMismatch: "Ordningsändringen av övningar stämmer inte med det här passet.",
   },
+  // "Tränar du fortfarande?" sex timmar in i ett pass (workoutCheckInService).
+  checkIn: {
+    channelName: "Tränar du fortfarande?",
+    title: "Tränar du fortfarande?",
+    notificationBody: "Ditt pass har pågått i 6 timmar. Tryck för att svara.",
+    message: "Ditt pass har pågått i 6 timmar. Svarar du inte inom en halvtimme avslutar vi det med tiden {time}, från när du senast hade appen öppen.",
+    stillTraining: "Ja, jag tränar fortfarande",
+    end: "Nej, avsluta",
+    ended: "Ditt pass har avslutats. Tiden är satt till {time}, från när du senast hade appen öppen.",
+  },
 };

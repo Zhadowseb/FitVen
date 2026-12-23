@@ -325,4 +325,14 @@ export default {
     reorderInvalidId: "Den nye rækkefølge indeholder en ugyldig øvelse.",
     reorderMismatch: "Den nye rækkefølge passer ikke til denne træning.",
   },
+  // "Træner du stadig?" seks timer inde i en træning (workoutCheckInService).
+  checkIn: {
+    channelName: "Træner du stadig?",
+    title: "Træner du stadig?",
+    notificationBody: "Din træning har kørt i 6 timer. Tryk for at svare.",
+    message: "Din træning har kørt i 6 timer. Svarer du ikke inden for en halv time, afslutter vi den med tiden {time}, fra sidst du havde appen åben.",
+    stillTraining: "Ja, jeg træner stadig",
+    end: "Nej, afslut",
+    ended: "Din træning er afsluttet. Tiden er sat til {time}, fra sidst du havde appen åben.",
+  },
 };

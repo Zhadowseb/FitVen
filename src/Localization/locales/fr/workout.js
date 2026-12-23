@@ -325,4 +325,14 @@ export default {
     reorderInvalidId: "Les données de réorganisation des exercices contiennent un identifiant d'exercice invalide.",
     reorderMismatch: "Les données de réorganisation des exercices ne correspondent pas à cette séance.",
   },
+  // « Tu t'entraînes encore ? » six heures après le début (workoutCheckInService).
+  checkIn: {
+    channelName: "Tu t'entraînes encore ?",
+    title: "Tu t'entraînes encore ?",
+    notificationBody: "Ton entraînement tourne depuis 6 heures. Touche pour répondre.",
+    message: "Ton entraînement tourne depuis 6 heures. Sans réponse d'ici une demi-heure, nous le terminerons avec le temps {time}, la dernière fois que l'app était ouverte.",
+    stillTraining: "Oui, je m'entraîne encore",
+    end: "Non, terminer",
+    ended: "Ton entraînement a été terminé. Son temps est fixé à {time}, la dernière fois que l'app était ouverte.",
+  },
 };
