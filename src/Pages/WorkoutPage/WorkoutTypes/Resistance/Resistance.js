@@ -698,16 +698,17 @@ const Resistance = ({
 
   return (
     <ThemedView safe={false} style={{ flex: 1 }}>
+      {/* The top area runs up under the status bar in the card's colour, so
+          there is no line where the screen's top meets it. The glow keeps its
+          place by the buttons and fades out towards the edge. */}
       <View
         style={[
-          styles.statusBarStrip,
-          { height: insets.top, backgroundColor: theme.background },
+          styles.topArea,
+          { backgroundColor: cardSurface, paddingTop: insets.top },
         ]}
-      />
-
-      <View style={[styles.topArea, { backgroundColor: cardSurface }]}>
+      >
         <PassThroughSvg
-          style={styles.topGlow}
+          style={[styles.topGlow, { top: styles.topGlow.top + insets.top }]}
           width={280}
           height={230}
         >

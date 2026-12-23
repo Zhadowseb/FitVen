@@ -31,10 +31,6 @@ export default StyleSheet.create({
 
 
 
-  statusBarStrip: {
-    width: "100%",
-  },
-
   topArea: {
     width: "100%",
     overflow: "hidden",

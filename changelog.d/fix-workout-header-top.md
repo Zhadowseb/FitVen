@@ -1,0 +1,2 @@
+### Fixed
+- **A strength workout's top area runs up under the status bar.** The status bar sat on the page's background, and the top area with the timer started below it in the card's colour, so a hard line ran across the screen where they met, with the orange glow cut off along it. Now the top area is one surface from the top of the screen: it is padded by the status bar's height instead, and the glow keeps its place by the buttons and fades out towards the edge.
