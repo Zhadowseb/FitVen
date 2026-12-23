@@ -23,12 +23,6 @@ export default {
   split: {
     eyebrow: "Dit split",
     edit: "Rediger",
-    next: "Næste",
-    doneThisWeek: "Lavet denne uge",
-    notYet: "Ikke endnu",
-    unnamed: "Træning {number}",
-    repeat: "Gentag {name}",
-    repeatExercises: { one: "· {count} øvelse", other: "· {count} øvelser" },
     emptyTitle: "Dit split vises her",
     emptyBody: "Gentag de samme få træninger et par uger, så dukker de op her - eller vælg dem selv.",
     choose: "Vælg dit split",

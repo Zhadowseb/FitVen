@@ -22,7 +22,7 @@ import {
 import Home from "../Icons/UI-icons/Home";
 import Note from "../Icons/UI-icons/Note";
 import Search from "../Icons/UI-icons/Search";
-import UpwardGraf from "../Icons/UI-icons/UpwardGraf";
+import ShoulderPress from "../Icons/UI-icons/ShoulderPress";
 import {
   notificationService,
   programService,
@@ -1061,11 +1061,10 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
               ]}
             />
             <View style={styles.tabIcon}>
-              <UpwardGraf
+              <ShoulderPress
                 width={TAB_ICON_SIZE}
                 height={TAB_ICON_SIZE}
                 color={isLibraryActive ? activeColor : inactiveColor}
-
                 thickness={1.6}
               />
             </View>

@@ -2,47 +2,23 @@ import { StyleSheet } from "react-native";
 
 // Layout only; colours come from `theme` in the components.
 export default StyleSheet.create({
-  card: {
-    borderRadius: 20,
-    borderWidth: 1,
-    paddingVertical: 15,
-    paddingHorizontal: 16,
-    gap: 13,
-  },
+  // The split: a header, then the fan - or, with nothing to repeat yet, a
+  // card that asks to choose one.
+  section: { gap: 4 },
   header: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   headerCopy: { flex: 1, minWidth: 0, gap: 2 },
   eyebrow: { fontSize: 10.5, fontWeight: "800", letterSpacing: 1.4, textTransform: "uppercase" },
   suggested: { fontSize: 11, fontWeight: "700", lineHeight: 14 },
   edit: { fontSize: 11.5, fontWeight: "800" },
-
-  tiles: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
-  tile: {
-    flex: 1,
-    minWidth: 0,
-    borderRadius: 14,
+  // The page's own margin (ExerciseLibraryPageStyle.scrollContent), undone.
+  fanBleed: { marginHorizontal: -20 },
+  card: {
+    marginTop: 8,
+    borderRadius: 20,
     borderWidth: 1,
-    paddingVertical: 11,
-    paddingHorizontal: 10,
-    gap: 3,
+    paddingVertical: 15,
+    paddingHorizontal: 16,
   },
-  // Four or more sessions sit three to a row, so a name has room to be read.
-  tileWrapped: { flexBasis: "30%", flexGrow: 1 },
-  tileTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 12 },
-  nextBadge: { fontSize: 8.5, fontWeight: "900", letterSpacing: 0.6, textTransform: "uppercase" },
-  tileName: { fontSize: 14.5, fontWeight: "800", lineHeight: 18 },
-  tileDate: { fontSize: 10.5, fontWeight: "700", lineHeight: 14 },
-
-  cta: {
-    height: 48,
-    borderRadius: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingHorizontal: 14,
-  },
-  ctaText: { flexShrink: 1, fontSize: 14.5, fontWeight: "800" },
-  ctaMeta: { flexShrink: 0, fontSize: 13, fontWeight: "700" },
 
   empty: { gap: 6, alignItems: "flex-start" },
   emptyTitle: { fontSize: 15, fontWeight: "800", lineHeight: 20 },

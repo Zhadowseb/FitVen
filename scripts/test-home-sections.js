@@ -7,8 +7,8 @@
 // naming the muscle a workout hits once over the one it hits for twelve sets,
 // a fan of two or three cards that jumps or shows a card twice, and the
 // invitation to find friends shown to somebody whose friends just failed to
-// load. Also the friends row that scrolls past four instead of stopping
-// there, and a fan with no empty workout card on it.
+// load. Also the fan on Train, which is Home's, and the friends row that
+// scrolls past four instead of stopping there.
 
 const assert = require("assert");
 const fs = require("fs");
@@ -21,7 +21,6 @@ const {
   FRIENDS_ROW_SIZE,
   countFriendsTrainingAt,
   daysSinceFriendTrained,
-  estimateWorkoutMinutes,
   fanFrontIndex,
   fanOffset,
   initialsOf,
@@ -123,10 +122,6 @@ const daysAgo = (days) => new Date(2026, 11, 20 - days, 9, 0).toISOString();
   assert.deepStrictEqual(splitWorkoutName("Push-day"), { title: "Push-day", subtitle: "" }, "a dash in a word is not a break");
   assert.deepStrictEqual(splitWorkoutName(null), { title: "", subtitle: "" });
 
-  assert.strictEqual(estimateWorkoutMinutes(20), 50, "2.5 min a set, rounded to five");
-  assert.strictEqual(estimateWorkoutMinutes(1), 5, "never under five minutes");
-  assert.strictEqual(estimateWorkoutMinutes(0), null, "no sets, no estimate");
-  assert.strictEqual(estimateWorkoutMinutes("x"), null);
 
   assert.strictEqual(initialsOf("Sara Holm"), "SH");
   assert.strictEqual(initialsOf("sara"), "SA");
@@ -159,9 +154,6 @@ const daysAgo = (days) => new Date(2026, 11, 20 - days, 9, 0).toISOString();
     catalog
   );
 
-  assert.strictEqual(push.groupKeys[0], "chest", "twelve sets of chest come first");
-  assert.ok(push.groupKeys.length <= 3, "three muscles at most");
-  assert.ok(!push.groupKeys.includes(undefined));
   assert.strictEqual(push.view, "front", "a chest day is drawn from the front");
   assert.deepStrictEqual(push.primaryKeys.sort(), ["biceps", "pecs"]);
   assert.deepStrictEqual(push.secondaryKeys, ["front_delts"], "the secondary regions on the side drawn");
@@ -173,7 +165,7 @@ const daysAgo = (days) => new Date(2026, 11, 20 - days, 9, 0).toISOString();
 
   const empty = summarizeWorkoutMuscles([{ name: "unknown", sets: 3 }], new Map());
 
-  assert.deepStrictEqual(empty, { groupKeys: [], view: "front", primaryKeys: [], secondaryKeys: [] }, "offline: a plain body, no muscles");
+  assert.deepStrictEqual(empty, { view: "front", primaryKeys: [], secondaryKeys: [] }, "offline: a plain body, no muscles");
 }
 
 /* ---------------------------------------------------------------- fan -- */
@@ -228,16 +220,42 @@ assert.strictEqual(fanFrontIndex(-1, 3), 2, "turning left from the first reaches
   );
   assert.match(home, /<SplitFan[\s\S]*?onStart=\{openWorkoutFromSplit\}/, "the card in front repeats its session");
 
-  const fanCard = read("src/Pages/HomePage/Components/SplitFan/SplitFanCard.js");
+  // Train shows the same fan, from the same place.
+  const fanCard = read("src/Resources/Components/SplitFan/SplitFanCard.js");
+  const trainSplit = read("src/Pages/ExerciseLibraryPage/Components/SplitCard/SplitCard.js");
+  const train = read("src/Pages/ExerciseLibraryPage/ExerciseLibraryPage.js");
 
   assert.doesNotMatch(fanCard, /emptyWorkout|group \?|group\?\./, "a fan card is always a session");
+  assert.match(fanCard, /\[exercises, sets\]/, "a fan card says how many exercises and sets");
+  assert.doesNotMatch(fanCard, /minutes|muscleGroupLabel/, "and neither the muscles' names nor a time");
+  assert.ok(
+    home.includes('from "@resources/Components/SplitFan/SplitFan"') &&
+      trainSplit.includes('from "@resources/Components/SplitFan/SplitFan"'),
+    "Home and Train draw one fan"
+  );
+  assert.match(
+    trainSplit,
+    /\.filter\(\(session\) => session\.lastWorkoutId\)/,
+    "only a session with a workout to repeat is a card on Train's fan"
+  );
+  assert.match(trainSplit, /<SplitFan[^>]*onStart=\{onRepeat\}/, "Train's card in front repeats its session today");
+  assert.match(train, /muscles=\{splitMuscles\}/, "Train's cards get their muscles, as Home's do");
+  assert.match(
+    train,
+    /getWorkoutMuscleSummaries\(db, workoutIds\)[\s\S]*?if \(loadId === loadIdRef\.current\)/,
+    "muscles from an earlier visit do not land on a newer split"
+  );
+
+  const nav = read("src/Resources/ThemedComponents/ThemedBottomNavigation.js");
+
+  assert.match(nav, /<ShoulderPress\s/, "the Train tab is a figure pressing a bar over its head");
 
   const style = read("src/Pages/HomePage/HomePageStyle.js");
 
   assert.match(style, /contentContainer: \{[\s\S]*?paddingBottom: \d+/, "the bottom padding stays a number");
 
   for (const file of [
-    "src/Pages/HomePage/Components/SplitFan/SplitFanStyle.js",
+    "src/Resources/Components/SplitFan/SplitFanStyle.js",
     "src/Pages/HomePage/Components/TrainingNow/TrainingNowStyle.js",
     "src/Pages/HomePage/Components/FriendsRow/FriendsRowStyle.js",
     "src/Pages/HomePage/Components/RecentWorkouts/RecentWorkoutsStyle.js",

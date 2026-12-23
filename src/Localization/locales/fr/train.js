@@ -22,12 +22,6 @@ export default {
   split: {
     eyebrow: "Ton split",
     edit: "Modifier",
-    next: "Prochaine",
-    doneThisWeek: "Faites cette semaine",
-    notYet: "Pas encore",
-    unnamed: "Séance {number}",
-    repeat: "Refaire {name}",
-    repeatExercises: { one: "· {count} exercice", other: "· {count} exercices" },
     emptyTitle: "Ton split apparaît ici",
     emptyBody: "Répète les mêmes séances pendant quelques semaines et elles apparaissent ici - ou choisis-les toi-même.",
     choose: "Choisir ton split",
