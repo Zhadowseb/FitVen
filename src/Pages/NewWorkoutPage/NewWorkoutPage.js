@@ -86,7 +86,7 @@ export default function NewWorkoutPage() {
   };
 
   return (
-    <ChoiceScreen backLabel={t("newWorkout.back")} title={t("newWorkout.title")} intro={t("newWorkout.intro")}>
+    <ChoiceScreen backLabel={t("newWorkout.back")} title={t("newWorkout.title")}>
       {types.map((type) => {
         const color = type.colorKey ? theme[type.colorKey] : theme.primaryText;
         const name = t(TYPE_NAME_KEYS[type.id]);

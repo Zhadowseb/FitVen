@@ -277,11 +277,12 @@ export default StyleSheet.create({
   liveTopSpacer: {
     flex: 1,
   },
+  // One line across the width; the slots and the font are sized on the
+  // screen (Utils/treadmillNumberRow).
   numberRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    flexWrap: "wrap",
+    alignSelf: "stretch",
     minHeight: 48,
     marginBottom: 12,
   },
@@ -289,10 +290,12 @@ export default StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
   },
+  numberSlot: {
+    alignItems: "center",
+  },
   numberCell: {
     minWidth: 34,
     height: 38,
-    paddingHorizontal: 4,
     borderRadius: 19,
     borderWidth: 2,
     borderColor: "transparent",
@@ -305,10 +308,8 @@ export default StyleSheet.create({
     ...TABULAR,
   },
   restTrack: {
-    width: 44,
     height: 6,
     borderRadius: 3,
-    marginHorizontal: 6,
     overflow: "hidden",
   },
   restFill: {

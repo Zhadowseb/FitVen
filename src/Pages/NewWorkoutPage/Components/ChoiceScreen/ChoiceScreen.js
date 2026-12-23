@@ -7,7 +7,7 @@ import ChevronLeft from "../../../../Resources/Icons/UI-icons/ChevronLeft";
 import styles from "./ChoiceScreenStyle";
 
 // The frame of the pages you choose a workout on: a back link named after the
-// page it goes back to, the title, a line saying what to do, and the choices.
+// page it goes back to, the title, a line saying what to do if the page has one, and the choices.
 export default function ChoiceScreen({ backLabel, title, intro, children }) {
   const navigation = useNavigation();
   const colorScheme = useColorScheme();
