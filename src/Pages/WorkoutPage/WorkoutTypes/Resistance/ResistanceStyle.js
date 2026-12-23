@@ -37,10 +37,12 @@ export default StyleSheet.create({
     position: "relative",
   },
 
+  // The light from the top right corner: its centre sits 5 above the screen
+  // and 35 in from the right edge (Resistance.js, TOP_GLOW_WIDTH/HEIGHT).
   topGlow: {
     position: "absolute",
-    top: -140,
-    right: -90,
+    top: -215,
+    right: -225,
   },
 
   navRow: {
