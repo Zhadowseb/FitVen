@@ -158,6 +158,21 @@ async function testRules() {
   assert.deepStrictEqual(rules.classifyPickedFile({ name: "plan.PDF", size: 1000 }), { kind: "file", mediaType: "application/pdf" });
   assert.deepStrictEqual(rules.classifyPickedFile({ name: "log.csv", mimeType: "text/csv" }), { kind: "text" });
   assert.deepStrictEqual(rules.classifyPickedFile({ name: "IMG_1.jpg" }), { kind: "file", mediaType: "image/jpeg" });
+  // A CSV the phone calls Excel is still a CSV; a real spreadsheet is not.
+  assert.deepStrictEqual(rules.classifyPickedFile({ name: "log.csv", mimeType: "application/vnd.ms-excel" }), { kind: "text" });
+  assert.deepStrictEqual(rules.classifyPickedFile({ name: "LOG.CSV", mimeType: "application/vnd.ms-excel" }), { kind: "text" });
+  assert.deepStrictEqual(
+    rules.classifyPickedFile({ name: "log.csv", mimeType: "application/vnd.ms-excel", size: rules.MAX_PDF_BYTES + 1 }),
+    { error: "size" }
+  );
+  for (const [name, mimeType] of [
+    ["plan.xls", "application/vnd.ms-excel"],
+    ["plan.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+    ["plan.ods", "application/vnd.oasis.opendocument.spreadsheet"],
+    ["plan", "application/vnd.ms-excel"],
+  ]) {
+    assert.deepStrictEqual(rules.classifyPickedFile({ name, mimeType }), { error: "excel" }, `${name} was not refused as Excel`);
+  }
   assert.deepStrictEqual(rules.classifyPickedFile({ name: "plan.xlsx" }), { error: "excel" });
   assert.deepStrictEqual(rules.classifyPickedFile({ name: "plan.zip", mimeType: "application/zip" }), { error: "type" });
   assert.deepStrictEqual(rules.classifyPickedFile({ name: "plan.pdf", size: rules.MAX_PDF_BYTES + 1 }), { error: "size" });

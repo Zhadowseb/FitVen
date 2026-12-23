@@ -78,7 +78,14 @@ export function classifyPickedFile({ name = "", mimeType = "", size = null } = {
   const type = typeof mimeType === "string" ? mimeType.toLowerCase() : "";
   const bytes = Number(size);
 
-  if (["xls", "xlsx", "ods", "numbers"].includes(extension) || type.includes("spreadsheet") || type.includes("excel")) {
+  // A CSV is often labelled application/vnd.ms-excel, by Windows and some mail
+  // apps, so its name decides before the label does.
+  const isCsv = extension === "csv";
+
+  if (
+    !isCsv &&
+    (["xls", "xlsx", "ods", "numbers"].includes(extension) || type.includes("spreadsheet") || type.includes("excel"))
+  ) {
     return { error: "excel" };
   }
 
