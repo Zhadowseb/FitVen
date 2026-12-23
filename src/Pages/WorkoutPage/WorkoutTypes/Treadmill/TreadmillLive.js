@@ -16,6 +16,7 @@ import {
   paceTextFromSpeed,
   stepProgress,
 } from "../../../../Utils/treadmillPlan";
+import { numberRowLayout } from "../../../../Utils/treadmillNumberRow";
 import { describe } from "../../../../Utils/treadmillSession";
 import { useScreenAwake } from "../Walk/useScreenAwake";
 import styles from "./TreadmillStyle";
@@ -60,6 +61,7 @@ export default function TreadmillLive({ workoutId, timeline, session, clock }) {
   const separator = language === "en" ? "." : ",";
   const [now, setNow] = useState(() => Date.now());
   const [endConfirmVisible, setEndConfirmVisible] = useState(false);
+  const [numberRowWidth, setNumberRowWidth] = useState(0);
   const busyRef = useRef(false);
   const isRunning = session.status === "running";
 
@@ -148,9 +150,21 @@ export default function TreadmillLive({ workoutId, timeline, session, clock }) {
 
   // The number row: done intervals green, the current one ringed, and during a
   // rest a little bar filling up in front of the interval that comes next.
+  // One line across the whole width, however many intervals: the numbers get
+  // smaller when they would not fit (Utils/treadmillNumberRow).
   const restRatio = isRestPhase && step.plannedSeconds > 0 ? progress.ratio : 0;
+  const rowLayout = numberRowLayout({
+    width: numberRowWidth,
+    count: intervals.length,
+    maxNumber: intervals.reduce((highest, interval) => Math.max(highest, Number(interval.number) || 0), 0),
+    withRestTrack: step.kind === "pause" && intervals.some((interval) => next?.runId === interval.runId),
+  });
   const numberRow = (
-    <View style={styles.numberRow} accessible accessibilityLabel={
+    <View
+      style={styles.numberRow}
+      onLayout={(event) => setNumberRowWidth(Math.floor(event.nativeEvent.layout.width))}
+      accessible
+      accessibilityLabel={
       step.kind === "pause" && next?.kind === "interval"
         ? t("treadmill.live.restStep", { number: next.number })
         : currentIntervalNumber
@@ -169,7 +183,16 @@ export default function TreadmillLive({ workoutId, timeline, session, clock }) {
         return (
           <View key={interval.runId} style={styles.numberItem}>
             {restBefore && (
-              <View style={[styles.restTrack, { backgroundColor: withAlpha(theme.quietText, 0.3) }]}>
+              <View
+                style={[
+                  styles.restTrack,
+                  {
+                    width: rowLayout.trackWidth,
+                    marginHorizontal: rowLayout.trackMargin,
+                    backgroundColor: withAlpha(theme.quietText, 0.3),
+                  },
+                ]}
+              >
                 <View
                   style={[
                     styles.restFill,
@@ -178,16 +201,29 @@ export default function TreadmillLive({ workoutId, timeline, session, clock }) {
                 />
               </View>
             )}
-            <View
-              style={[
-                styles.numberCell,
-                isCurrent && {
-                  borderColor: theme.primary,
-                  backgroundColor: withAlpha(theme.primary, 0.15),
-                },
-              ]}
-            >
-              <Text style={[styles.numberText, { color }]}>{interval.number}</Text>
+            <View style={[styles.numberSlot, { width: rowLayout.slotWidth }]}>
+              <View
+                style={[
+                  styles.numberCell,
+                  {
+                    minWidth: rowLayout.cellWidth,
+                    height: rowLayout.cellHeight,
+                    borderRadius: rowLayout.cellHeight / 2,
+                  },
+                  isCurrent && {
+                    borderColor: theme.primary,
+                    backgroundColor: withAlpha(theme.primary, 0.15),
+                  },
+                ]}
+              >
+                <Text
+                  style={[styles.numberText, { color, fontSize: rowLayout.fontSize }]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1}
+                >
+                  {interval.number}
+                </Text>
+              </View>
             </View>
           </View>
         );
