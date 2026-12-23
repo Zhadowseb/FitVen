@@ -2,7 +2,6 @@
 // Hold i takt med ../en/newWorkout.js.
 export default {
   title: "Træningstyper",
-  intro: "Vælg hvad du vil træne. Hver type har sin egen skærm.",
   back: "Træn",
   eyebrow: {
     strength: "Styrke",
