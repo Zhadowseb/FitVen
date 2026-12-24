@@ -1784,7 +1784,7 @@ export async function queueExerciseInstanceDeleteSync(
     deletedAt,
   }
 ) {
-  await db.runAsync(
+  const queued = await db.runAsync(
     `INSERT OR IGNORE INTO Exercise_Instance_Sync_Delete (
       cloud_exercise_instance_id,
       remote_local_exercise_instance_id,
@@ -1800,6 +1800,17 @@ export async function queueExerciseInstanceDeleteSync(
       deletedAt,
     ])
   );
+
+  // Another queued delete holds this cloud id or number: an older build could
+  // give two rows here the same. The sync id alone still finds this one.
+  if (queued?.changes === 0 && syncId) {
+    await db.runAsync(
+      `INSERT INTO Exercise_Instance_Sync_Delete (sync_id, sync_version, deleted_at)
+       SELECT ?, ?, ?
+       WHERE NOT EXISTS (SELECT 1 FROM Exercise_Instance_Sync_Delete WHERE sync_id = ?);`,
+      sqliteParams([syncId, syncVersion, deletedAt, syncId])
+    );
+  }
 }
 
 export async function deleteQueuedExerciseInstanceDelete(db, queueId) {
@@ -2343,7 +2354,7 @@ export async function queueSetDeleteSync(
     deletedAt,
   }
 ) {
-  await db.runAsync(
+  const queued = await db.runAsync(
     `INSERT OR IGNORE INTO Set_Sync_Delete (
       cloud_set_id,
       remote_local_set_id,
@@ -2353,6 +2364,17 @@ export async function queueSetDeleteSync(
     ) VALUES (?, ?, ?, ?, ?);`,
     sqliteParams([cloudSetId, remoteLocalSetId, syncId, syncVersion, deletedAt])
   );
+
+  // Another queued delete holds this cloud id or number: an older build could
+  // give two rows here the same. The sync id alone still finds this one.
+  if (queued?.changes === 0 && syncId) {
+    await db.runAsync(
+      `INSERT INTO Set_Sync_Delete (sync_id, sync_version, deleted_at)
+       SELECT ?, ?, ?
+       WHERE NOT EXISTS (SELECT 1 FROM Set_Sync_Delete WHERE sync_id = ?);`,
+      sqliteParams([syncId, syncVersion, deletedAt, syncId])
+    );
+  }
 }
 
 export async function deleteQueuedSetDelete(db, queueId) {
