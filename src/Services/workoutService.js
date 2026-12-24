@@ -51,7 +51,13 @@ async function createCompletedWorkoutPost(
         { workoutId, source, note, shareRoute, queued }
       );
 
-    if (result?.skipped && result.reason === "missing_cloud_workout_id") {
+    // Without a row of its own in the cloud there is nothing to tie a post to:
+    // the workout is uploaded, once, and the post tried again. A row that is
+    // another workout's is refused the second time as well.
+    if (
+      result?.skipped &&
+      (result.reason === "missing_cloud_workout_id" || result.isOthersRow)
+    ) {
       const cloudSyncModule = await import("./cloudSync");
       await cloudSyncModule.prepareWorkoutForSummaryPost(db, workoutId);
       result =

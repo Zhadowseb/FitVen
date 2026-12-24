@@ -1413,6 +1413,22 @@ export async function createWorkoutSummaryPostForCompletedWorkout(
     cloudWorkoutTypeInstanceId,
   });
 
+  if (queued) {
+    const cloudWorkout = await getCloudWorkoutIdentity(cloudWorkoutTypeInstanceId);
+
+    // The number the phone has is of a row that is gone: the caller finds or
+    // makes the workout's row, and comes back.
+    if (!cloudWorkout) {
+      return { skipped: true, reason: "missing_cloud_workout_id" };
+    }
+
+    // Another workout's row. The caller sees whether this one can get its own.
+    // Unknown on either side is no reason to stop.
+    if (queued.syncId && cloudWorkout.sync_id && cloudWorkout.sync_id !== queued.syncId) {
+      return { skipped: true, reason: "another_workouts_post", isOthersRow: true };
+    }
+  }
+
   // There is one post per cloud workout, and sending another replaces it. If
   // this workout has been given an older one's cloud row, that would be the
   // older workout's post.
@@ -1434,19 +1450,6 @@ export async function createWorkoutSummaryPostForCompletedWorkout(
 
     if (settled === "deleted") {
       return { skipped: true, reason: "deleted_since" };
-    }
-
-    const cloudWorkout = await getCloudWorkoutIdentity(cloudWorkoutTypeInstanceId);
-
-    // The number the phone has is of a row that is gone: the caller finds or
-    // makes the workout's row, and comes back.
-    if (!cloudWorkout) {
-      return { skipped: true, reason: "missing_cloud_workout_id" };
-    }
-
-    // Unknown on either side is no reason to stop.
-    if (queued.syncId && cloudWorkout.sync_id && cloudWorkout.sync_id !== queued.syncId) {
-      return { skipped: true, reason: "another_workouts_post" };
     }
 
     if (!(await queued.beforeWrite())) {

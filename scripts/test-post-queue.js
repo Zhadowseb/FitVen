@@ -63,6 +63,8 @@ const cloud = {
   posts: [],
   workouts: [],
   hidden: [],
+  days: [],
+  watchers: [],
   writes: [],
   online: true,
   // null, or what happens to the next post that is written:
@@ -87,7 +89,7 @@ function matches(row, [column, value]) {
 
 function from(lifeline, table) {
   const query = { op: "select", row: null, filters: [] };
-  const rows = { social_post: cloud.posts, workout_type_instance: cloud.workouts, social_post_hidden_exercise: cloud.hidden }[table] ?? [];
+  const rows = { social_post: cloud.posts, workout_type_instance: cloud.workouts, social_post_hidden_exercise: cloud.hidden, Day: cloud.days, sync_local_watchers: cloud.watchers }[table] ?? [];
   const run = async () => {
     if (!lifeline.alive) return never();
     if (!cloud.online) return { data: null, error: { message: "TypeError: Network request failed", code: "" } };
@@ -116,6 +118,15 @@ function from(lifeline, table) {
       found.forEach((row) => Object.assign(row, query.row));
 
       return { data: found, error: null };
+    }
+
+    // A workout that gets a row of its own, and the day it is under.
+    if (table === "Day" || table === "workout_type_instance" || table === "sync_local_watchers") {
+      const row = { deleted_at: null, ...query.row, id: 1000 + rows.length };
+
+      rows.push(row);
+
+      return { data: [row], error: null };
     }
 
     assert.equal(table, "social_post", `an unexpected write to ${table}`);
@@ -296,10 +307,12 @@ function addWalk(db, cloudId) {
 function reset() {
   disk.clear();
   databases.clear();
-  Object.assign(cloud, { posts: [], workouts: [], hidden: [], writes: [], online: true, onWrite: null, afterWrite: null, readBacks: 0 });
+  Object.assign(cloud, { posts: [], workouts: [], hidden: [], days: [], watchers: [], writes: [], online: true, onWrite: null, afterWrite: null, readBacks: 0 });
   signedInUser = USER_A;
 }
 
+// Of the workouts paired with an old one's row, how many got one of their own.
+let ownRows = 0;
 const waiting = () => JSON.parse(disk.get("fitven.workoutPostQueue") ?? "[]");
 const topSet = (post) => post.payload.topSets[0];
 
@@ -778,30 +791,56 @@ const tests = {
     assert.equal(cloud.posts.length, 0, "another workout was posted");
   },
 
-  async "a new workout given an old one's cloud row does not overwrite the old post"() {
-    const db = databaseOf(USER_A);
-    const app = openApp();
-    const workoutId = addWorkout(db, { cloudId: null, syncId: "new" });
+  async "a workout given an old one's cloud row: the old post is left alone, whatever becomes of the new one"() {
+    const old = { id: 900, author_id: USER_A, post_type: "workout_summary", source_workout_type_instance_id: 5, visibility: "following", body: "Old", payload: {}, deleted_at: null };
 
-    // The phone numbers from 1 again; the cloud has a 1 from the old phone.
-    cloud.workouts.push({ id: 5, user_id: USER_A, local_workout_type_instance_id: workoutId, sync_id: "old", sync_version: 1, deleted_at: null });
-    cloud.posts.push({ id: 900, author_id: USER_A, post_type: "workout_summary", source_workout_type_instance_id: 5, visibility: "following", body: "Old", payload: {}, created_at: "2025-06-01T10:00:00.000Z", deleted_at: null });
-    app.workoutService.postWorkoutSummaryInBackground(db, { workoutId, note: "New" });
-    await settle();
-    assert.equal(cloud.posts[0].body, "Old", "the old workout's post was overwritten");
-    assert.equal(app.state(), "failed");
+    // Paired by the number on the phone (it numbers from 1 again, and the cloud
+    // has a 1 from the old phone), or pointing straight at the old one's row;
+    // the old workout with a post of long ago, of today, or without one.
+    for (const cloudId of [null, 5]) {
+      for (const createdAt of ["2025-06-01T10:00:00.000Z", new Date().toISOString(), null]) {
+        reset();
+
+        const db = databaseOf(USER_A);
+        const app = openApp();
+
+        cloud.workouts.push({ id: 5, user_id: USER_A, local_workout_type_instance_id: 1, sync_id: "old", sync_version: 1, deleted_at: null });
+        if (createdAt) cloud.posts.push({ ...old, created_at: createdAt });
+
+        const before = JSON.stringify(cloud.posts);
+        const workoutId = addWorkout(db, { cloudId, syncId: "new" });
+
+        assert.equal(workoutId, 1);
+        app.workoutService.postWorkoutSummaryInBackground(db, { workoutId, note: "New" });
+        await settle();
+
+        const onOldRow = cloud.posts.filter((post) => post.source_workout_type_instance_id === 5);
+        const others = cloud.posts.filter((post) => post.source_workout_type_instance_id !== 5);
+
+        assert.equal(JSON.stringify(onOldRow), before, "the old workout's post was touched, or the new one tied to its row");
+        assert.equal(cloud.workouts[0].sync_id, "old");
+
+        // Whether it can get a row of its own is the sync's to say
+        // (prepareWorkoutForSummaryPost). With one it is posted on that, and
+        // without it is stopped, with the reason.
+        if (cloud.workouts.length > 1) {
+          assert.equal(app.state(), "posted");
+          assert.equal(cloud.workouts[1].sync_id, "new");
+          assert.deepEqual(others.map((post) => [post.body, post.source_workout_type_instance_id]), [["New", cloud.workouts[1].id]]);
+          assert.deepEqual(waiting(), []);
+          ownRows += 1;
+        } else {
+          assert.equal(app.state(), "failed");
+          assert.equal(app.error(), "another_workouts_post");
+          assert.deepEqual(others, []);
+        }
+      }
+    }
   },
 
-  async "an old workout's cloud row is not used, post or no post; an unknown sync id is no reason to stop"() {
+  async "a workout whose sync id the cloud does not know is posted"() {
     const db = databaseOf(USER_A);
     const app = openApp();
-    const workoutId = addWorkout(db, { cloudId: null, syncId: "new" });
-
-    cloud.workouts.push({ id: 5, user_id: USER_A, local_workout_type_instance_id: workoutId, sync_id: "old", sync_version: 1, deleted_at: null });
-    app.workoutService.postWorkoutSummaryInBackground(db, { workoutId });
-    await settle();
-    assert.equal(cloud.posts.length, 0, "the post was tied to an old workout");
-    assert.equal(app.error(), "another_workouts_post");
 
     cloud.workouts.push({ id: 6, user_id: USER_A, sync_id: null });
     app.workoutService.postWorkoutSummaryInBackground(db, { workoutId: addWorkout(db, { cloudId: 6 }) });
@@ -872,7 +911,7 @@ const tests = {
 
   // Nothing here has a picture or a video in it. If a post ever gets one, the
   // file has to be copied to the app's own folder before the post is queued.
-  console.log(`Post queue: ${Object.keys(tests).length} cases passed (killed, offline, read back, refused, accounts, two waiting, build 68, deleted, which workout).`);
+  console.log(`Post queue: ${Object.keys(tests).length} cases passed (killed, offline, read back, refused, accounts, two waiting, build 68, deleted, which workout; ${ownRows} of 6 mixed-up workouts got a cloud row of their own).`);
   process.exit(0);
 })().catch((error) => {
   process.stderr.write(`${error?.stack ?? error}\n`);
