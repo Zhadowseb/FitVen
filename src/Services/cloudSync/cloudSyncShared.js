@@ -1195,7 +1195,10 @@ async function lookUpCloudRecord({
       throw error;
     }
 
-    if (data) {
+    // Not when another record lives in that row now: a build from before the
+    // local-id guard let a new row take an old one's over, and the old one on
+    // the phone still points there. It goes on to its own row, or gets one.
+    if (data && syncIdsAllowSameRecord(syncId, data.sync_id)) {
       return { record: data, localNumberTaken: false };
     }
   }
@@ -1608,6 +1611,15 @@ export function createPendingDeleteIndex(
 }
 
 export function shouldKeepLocalEntityForCloudTombstone(localEntity, cloudEntity) {
+  // Another record's tombstone: a newer row took this one's cloud row over
+  // (see lookUpCloudRecord), and it is the newer one that was deleted.
+  if (
+    localEntity &&
+    !syncIdsAllowSameRecord(localEntity.sync_id, cloudEntity?.sync_id)
+  ) {
+    return true;
+  }
+
   return (
     localEntity &&
     Number(localEntity.needs_sync) === 1 &&
