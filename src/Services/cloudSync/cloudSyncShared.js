@@ -1026,10 +1026,6 @@ async function hardDeleteCloudRecordIfReady({ tableName, userId, cloudId }) {
   return true;
 }
 
-// For a program, a block or a week, whose children are not queued: whatever
-// lies under it in the cloud is marked, as inherited (isConfirmedCloudDelete).
-export const MARK_BY_POSITION = { find: () => ({ isInherited: true }) };
-
 // The rows under a deleted cloud row, lowest first. `own` says which of them
 // are this phone's to delete or to let go of (ownDeletes.js); the parent's
 // cloud id alone does not, since another record's rows can lie under it.
@@ -1089,15 +1085,11 @@ async function releaseCloudDescendants({
       const { error: updateError } = await supabase
         .from(childRelationship.tableName)
         .update({
-          ...(ownRow.isInherited
-            ? null
-            : {
-                sync_version: confirmedDeleteVersion(
-                  deletedAt,
-                  ownRow.syncVersion,
-                  childRow.sync_version
-                ),
-              }),
+          sync_version: confirmedDeleteVersion(
+            deletedAt,
+            ownRow.syncVersion,
+            childRow.sync_version
+          ),
           deleted_at: deletedAt,
           last_updated: deletedAt,
           is_deleting: true,
@@ -1167,6 +1159,43 @@ export async function findForeignParentIds({ tableName, userId, childRows, local
   }
 
   return foreignIds;
+}
+
+/**
+ * Takes back the deletes queued along with a row that is not deleted after
+ * all, because another phone changed it since. Without this it would come back
+ * to this phone empty.
+ */
+async function forgetQueuedDeletesUnder({ tableName, userId, cloudId, own }) {
+  const childRelationship = CLOUD_CHILD_RELATIONSHIPS[tableName];
+
+  if (!childRelationship || !own) {
+    return;
+  }
+
+  const { data: childRows, error } = await supabase
+    .from(childRelationship.tableName)
+    .select("id, sync_id")
+    .eq("user_id", userId)
+    .eq(childRelationship.foreignKey, cloudId);
+
+  if (error) {
+    throw error;
+  }
+
+  for (const childRow of childRows ?? []) {
+    const ownRow = own.find(childRelationship.tableName, childRow);
+
+    if (ownRow) {
+      await forgetQueuedDeletesUnder({
+        tableName: childRelationship.tableName,
+        userId,
+        cloudId: childRow.id,
+        own,
+      });
+      await ownRow.done?.();
+    }
+  }
 }
 
 /**
@@ -1579,6 +1608,12 @@ export async function applyQueuedCloudDelete({
     !isDeletedAlready &&
     queuedSyncVersion <= normalizeSyncVersion(existingCloudRecord.sync_version, 0)
   ) {
+    await forgetQueuedDeletesUnder({
+      tableName,
+      userId,
+      cloudId: existingCloudRecord.id,
+      own: ownDeletes,
+    });
     return false;
   }
 

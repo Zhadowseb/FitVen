@@ -868,6 +868,41 @@ export async function deleteQueuedMicrocycleDelete(db, queueId) {
   );
 }
 
+export async function getQueuedDayDeletes(db) {
+  return db.getAllAsync(
+    `SELECT
+        day_sync_delete_id,
+        cloud_day_id,
+        sync_id,
+        sync_version,
+        deleted_at
+     FROM Day_Sync_Delete
+     ORDER BY day_sync_delete_id ASC;`
+  );
+}
+
+export async function queueDayDeleteSync(
+  db,
+  { cloudDayId, syncId = null, syncVersion = 0, deletedAt }
+) {
+  await db.runAsync(
+    `INSERT INTO Day_Sync_Delete (cloud_day_id, sync_id, sync_version, deleted_at)
+     SELECT ?, ?, ?, ?
+     WHERE NOT EXISTS (
+       SELECT 1 FROM Day_Sync_Delete WHERE cloud_day_id IS ? AND sync_id IS ?
+     );`,
+    [cloudDayId, syncId, syncVersion, deletedAt, cloudDayId, syncId]
+  );
+}
+
+export async function deleteQueuedDayDelete(db, queueId) {
+  await db.runAsync(
+    `DELETE FROM Day_Sync_Delete
+     WHERE day_sync_delete_id = ?;`,
+    [queueId]
+  );
+}
+
 // The levels under a program, lowest first, each with how the one below joins it.
 const HIERARCHY_LEVELS = [
   { level: "set", table: '"Set" s', id: "s.sets_id", cloudId: "s.cloud_set_id", localId: "s.remote_local_set_id" },

@@ -160,6 +160,15 @@ export const programSchemaSql = `
       started_from TEXT
   );
 
+  -- No UNIQUE: two days on a phone can point at one cloud row.
+  CREATE TABLE IF NOT EXISTS Day_Sync_Delete (
+    day_sync_delete_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    cloud_day_id INTEGER,
+    sync_id TEXT,
+    sync_version INTEGER NOT NULL DEFAULT 0,
+    deleted_at TEXT
+  );
+
   CREATE TABLE IF NOT EXISTS Workout_Type_Instance_Sync_Delete (
     workout_type_instance_sync_delete_id INTEGER PRIMARY KEY AUTOINCREMENT,
     cloud_workout_type_instance_id INTEGER UNIQUE,

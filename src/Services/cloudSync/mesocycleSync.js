@@ -13,7 +13,6 @@ import {
   normalizeSyncVersion,
 } from "@utils/syncUtils";
 import {
-  MARK_BY_POSITION,
   MESOCYCLE_CLOUD_SYNC_SELECT,
   MESOCYCLE_CLOUD_TABLE,
   ackCloudDeletionCascade,
@@ -37,11 +36,12 @@ import {
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
-import { loadRowsUnder } from "./ownDeletes";
+import { loadQueuedDeletes, loadRowsUnder } from "./ownDeletes";
 import { syncProgramsWithCloud } from "./programSync";
 
 export async function processQueuedMesocycleDeletes(db, userId) {
   const queuedDeletes = await programRepository.getQueuedMesocycleDeletes(db);
+  const ownDeletes = queuedDeletes.length ? await loadQueuedDeletes(db) : null;
   let deletedCount = 0;
 
   for (const queuedDelete of queuedDeletes) {
@@ -51,7 +51,7 @@ export async function processQueuedMesocycleDeletes(db, userId) {
       userId,
       cloudId: parseCloudMesocycleId(queuedDelete.cloud_mesocycle_id),
       syncId: normalizeSyncId(queuedDelete.sync_id),
-      ownDeletes: MARK_BY_POSITION,
+      ownDeletes,
       deletedAt: normalizeDeletedAt(queuedDelete.deleted_at),
       syncVersion: normalizeSyncVersion(queuedDelete.sync_version, 0),
     });

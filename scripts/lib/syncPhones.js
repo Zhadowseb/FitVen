@@ -29,7 +29,7 @@ let nextId = 10000;
 const rows = (table) => (cloud.tables[table] ??= []);
 
 function recountWatchers() {
-  for (const table of ["Day", "workout_type_instance", "exercise_instance", "set"]) {
+  for (const table of ["Program", "Mesocycle", "Microcycle", "Day", "workout_type_instance", "exercise_instance", "set"]) {
     for (const row of rows(table)) {
       row.local_watchers = rows(WATCHERS).filter(
         (watcher) =>

@@ -16,7 +16,6 @@ import {
   normalizeSyncVersion,
 } from "@utils/syncUtils";
 import {
-  MARK_BY_POSITION,
   PROGRAM_CLOUD_SYNC_SELECT,
   PROGRAM_CLOUD_TABLE,
   ackCloudDeletionCascade,
@@ -34,10 +33,11 @@ import {
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
-import { loadRowsUnder } from "./ownDeletes";
+import { loadQueuedDeletes, loadRowsUnder } from "./ownDeletes";
 
 export async function processQueuedProgramDeletes(db, userId) {
   const queuedDeletes = await programRepository.getQueuedProgramDeletes(db);
+  const ownDeletes = queuedDeletes.length ? await loadQueuedDeletes(db) : null;
   let deletedCount = 0;
 
   for (const queuedDelete of queuedDeletes) {
@@ -47,7 +47,7 @@ export async function processQueuedProgramDeletes(db, userId) {
       userId,
       cloudId: parseCloudProgramId(queuedDelete.cloud_program_id),
       syncId: normalizeSyncId(queuedDelete.sync_id),
-      ownDeletes: MARK_BY_POSITION,
+      ownDeletes,
       deletedAt: normalizeDeletedAt(queuedDelete.deleted_at),
       syncVersion: normalizeSyncVersion(queuedDelete.sync_version, 0),
     });

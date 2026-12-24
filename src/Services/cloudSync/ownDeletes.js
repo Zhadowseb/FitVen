@@ -25,6 +25,42 @@ const TABLE_NAMES = {
 };
 
 const QUEUES = {
+  mesocycle: {
+    read: (db) => programRepository.getQueuedMesocycleDeletes(db),
+    remove: (db, id) => programRepository.deleteQueuedMesocycleDelete(db, id),
+    queue: (db, { cloudId, ...row }) =>
+      programRepository.queueMesocycleDeleteSync(db, { cloudMesocycleId: cloudId, ...row }),
+    queueId: "mesocycle_sync_delete_id",
+    cloudId: "cloud_mesocycle_id",
+  },
+  microcycle: {
+    read: (db) => programRepository.getQueuedMicrocycleDeletes(db),
+    remove: (db, id) => programRepository.deleteQueuedMicrocycleDelete(db, id),
+    queue: (db, { cloudId, ...row }) =>
+      programRepository.queueMicrocycleDeleteSync(db, { cloudMicrocycleId: cloudId, ...row }),
+    queueId: "microcycle_sync_delete_id",
+    cloudId: "cloud_microcycle_id",
+  },
+  day: {
+    read: (db) => programRepository.getQueuedDayDeletes(db),
+    remove: (db, id) => programRepository.deleteQueuedDayDelete(db, id),
+    queue: (db, { cloudId, ...row }) =>
+      programRepository.queueDayDeleteSync(db, { cloudDayId: cloudId, ...row }),
+    queueId: "day_sync_delete_id",
+    cloudId: "cloud_day_id",
+  },
+  workout: {
+    read: (db) => programRepository.getQueuedWorkoutTypeInstanceDeletes(db),
+    remove: (db, id) => programRepository.deleteQueuedWorkoutTypeInstanceDelete(db, id),
+    queue: (db, { cloudId, remoteLocalId, ...row }) =>
+      programRepository.queueWorkoutTypeInstanceDeleteSync(db, {
+        cloudWorkoutTypeInstanceId: cloudId,
+        remoteLocalWorkoutTypeInstanceId: remoteLocalId,
+        ...row,
+      }),
+    queueId: "workout_type_instance_sync_delete_id",
+    cloudId: "cloud_workout_type_instance_id",
+  },
   exercise: {
     read: (db) => weightliftingRepository.getQueuedExerciseInstanceDeletes(db),
     remove: (db, id) => weightliftingRepository.deleteQueuedExerciseInstanceDelete(db, id),
