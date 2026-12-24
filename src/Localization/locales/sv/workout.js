@@ -3,23 +3,18 @@
 export default {
   history: {
     title: "Historik",
-    lastTimes: {
-      one: "Förra gången",
-      other: "Senaste {count} gångerna",
-    },
     close: "Stäng historiken",
     loading: "Laddar historik",
     couldNotLoad: "Tidigare set kunde inte laddas.",
     empty: "Inga genomförda set för den här övningen än.",
-    // Follows the number, which is drawn in its own colour.
-    setsTotal: {
-      one: "set totalt",
-      other: "set totalt",
-    },
     records: "Rekord och framsteg",
     openRecords: "Öppna rekord för {name}",
     heaviestLift: "{weight} kg × {reps}",
     heaviestLiftPerSide: "{weight} kg per sida × {reps}",
+    best: "Bästa · {date}",
+    bestUndated: "Bästa",
+    firstTime: "Första gången med den här övningen",
+    firstTimeDetail: "Dagens set finns här nästa gång.",
   },
   // Weight per side or for both sides, on the exercise card.
   weightMode: {

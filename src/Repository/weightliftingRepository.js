@@ -380,6 +380,118 @@ export async function getCompletedExerciseHistorySets(
 }
 
 /**
+ * One page of the history sheet: the finished sets of `limit` sessions of an
+ * exercise, newest session first, `offset` sessions in.
+ *
+ * Which sessions there are is decided here, before the page is cut: only ones
+ * with something to show, so a session of nothing but warm-ups cannot take up
+ * a place on a page or make one look empty. Unlike
+ * getCompletedExerciseHistorySets above, which the suggested weight step reads,
+ * a set without a weight counts: pull-ups done forty times are not new.
+ *
+ * Read only. The workout being looked at is left out, as the panel did.
+ */
+export async function getExerciseHistoryPageSets(
+  db,
+  { exerciseId, exerciseName, limit, offset = 0 }
+) {
+  const shownSet = `
+        s.done = 1
+        AND COALESCE(s.failed, 0) = 0
+        AND CAST(s.reps AS INTEGER) > 0
+        AND COALESCE(s.set_type, 'working') <> 'warmup'
+        AND COALESCE(s.deleted_at, '') = ''`;
+
+  return db.getAllAsync(
+    `WITH page AS (
+        SELECT
+          e.exercise_instance_id,
+          e.workout_type_instance_id AS workout_id,
+          COALESCE(d.date, w.date) AS performed_date,
+          CASE
+            WHEN COALESCE(d.date, w.date) LIKE '__.__.____'
+            THEN substr(COALESCE(d.date, w.date), 7, 4) || '-' ||
+                 substr(COALESCE(d.date, w.date), 4, 2) || '-' ||
+                 substr(COALESCE(d.date, w.date), 1, 2)
+            ELSE COALESCE(d.date, w.date)
+          END AS performed_date_sort,
+          COALESCE(e.weight_mode, 'total') AS weight_mode
+        FROM Exercise_Instance e
+        JOIN Workout_Type_Instance w
+          ON w.workout_id = e.workout_type_instance_id
+        LEFT JOIN Day d
+          ON d.day_id = w.day_id
+        WHERE e.exercise_name = ? COLLATE NOCASE
+          AND e.exercise_instance_id <> ?
+          AND e.workout_type_instance_id <> COALESCE(
+            (SELECT workout_type_instance_id
+             FROM Exercise_Instance
+             WHERE exercise_instance_id = ?),
+            -1
+          )
+          AND COALESCE(e.deleted_at, '') = ''
+          AND COALESCE(w.deleted_at, '') = ''
+          AND COALESCE(d.deleted_at, '') = ''
+          AND EXISTS (
+            SELECT 1 FROM "Set" s
+            WHERE s.exercise_instance_id = e.exercise_instance_id AND ${shownSet}
+          )
+        ORDER BY performed_date_sort DESC, e.exercise_instance_id DESC
+        LIMIT ? OFFSET ?
+      )
+     SELECT
+        page.*,
+        s.sets_id,
+        s.set_number,
+        s.reps,
+        s.weight,
+        s.amrap,
+        s.set_type,
+        s.amrap_target,
+        s.personal_record
+     FROM page
+     JOIN "Set" s
+       ON s.exercise_instance_id = page.exercise_instance_id
+     WHERE ${shownSet}
+     ORDER BY
+       page.performed_date_sort DESC,
+       page.exercise_instance_id DESC,
+       s.set_number ASC,
+       s.sets_id ASC;`,
+    [exerciseName, exerciseId, exerciseId, limit, offset]
+  );
+}
+
+/**
+ * Whether an exercise was ever done outside the workout being looked at, in
+ * any way at all: a failed set and a warm-up count. The history sheet says
+ * "first time" only when this is false. One row at most.
+ */
+export async function hasDoneExerciseElsewhere(db, { exerciseId, exerciseName }) {
+  const row = await db.getFirstAsync(
+    `SELECT 1 AS found
+     FROM Exercise_Instance e
+     JOIN Workout_Type_Instance w ON w.workout_id = e.workout_type_instance_id
+     JOIN "Set" s ON s.exercise_instance_id = e.exercise_instance_id
+     WHERE e.exercise_name = ? COLLATE NOCASE
+       AND e.workout_type_instance_id <> COALESCE(
+         (SELECT workout_type_instance_id
+          FROM Exercise_Instance
+          WHERE exercise_instance_id = ?),
+         -1
+       )
+       AND (s.done = 1 OR s.failed = 1)
+       AND COALESCE(s.deleted_at, '') = ''
+       AND COALESCE(e.deleted_at, '') = ''
+       AND COALESCE(w.deleted_at, '') = ''
+     LIMIT 1;`,
+    [exerciseName, exerciseId]
+  );
+
+  return Boolean(row);
+}
+
+/**
  * The note on the previous session of this exercise, for the "last time" box.
  *
  * The previous session, not the most recent one that happens to have a note:
@@ -467,6 +579,41 @@ export async function getHeaviestLiftForExercise(db, exerciseName) {
      LIMIT 1;`,
     [exerciseName]
   );
+}
+
+/**
+ * The day the heaviest lift was first done, for a lift getHeaviestLiftForExercise
+ * found: the earliest set with the same total load and reps, by the same rules
+ * about which sets count. That query decides the number; this only dates it.
+ * Null when no such set has a date.
+ */
+export async function getDateOfLift(db, { exerciseName, totalLoad, reps }) {
+  const row = await db.getFirstAsync(
+    `SELECT MIN(
+        CASE
+          WHEN COALESCE(d.date, w.date) LIKE '__.__.____'
+          THEN substr(COALESCE(d.date, w.date), 7, 4) || '-' ||
+               substr(COALESCE(d.date, w.date), 4, 2) || '-' ||
+               substr(COALESCE(d.date, w.date), 1, 2)
+          ELSE COALESCE(d.date, w.date)
+        END
+      ) AS performed_date_sort
+     FROM "Set" s
+     JOIN Exercise_Instance e ON e.exercise_instance_id = s.exercise_instance_id
+     JOIN Workout_Type_Instance w ON w.workout_id = e.workout_type_instance_id
+     LEFT JOIN Day d ON d.day_id = w.day_id
+     WHERE e.exercise_name = ? COLLATE NOCASE
+       AND s.done = 1
+       AND COALESCE(s.failed, 0) = 0
+       AND ABS(${totalLoadSql("s.weight", "COALESCE(e.weight_mode, 'total')")} - ?) < 0.001
+       AND CAST(s.reps AS INTEGER) = ?
+       AND COALESCE(s.set_type, 'working') IN ('working', 'amrap')
+       AND COALESCE(s.deleted_at, '') = ''
+       AND COALESCE(e.deleted_at, '') = '';`,
+    [exerciseName, totalLoad, reps]
+  );
+
+  return row?.performed_date_sort ?? null;
 }
 
 /**

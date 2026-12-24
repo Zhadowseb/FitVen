@@ -3,23 +3,18 @@
 export default {
   history: {
     title: "Historial",
-    lastTimes: {
-      one: "La última vez",
-      other: "Las últimas {count} veces",
-    },
     close: "Cerrar historial",
     loading: "Cargando historial",
     couldNotLoad: "No se pudieron cargar las series anteriores.",
     empty: "Aún no hay series completadas de este ejercicio.",
-    // Sigue al número, que se dibuja en su propio color.
-    setsTotal: {
-      one: "serie en total",
-      other: "series en total",
-    },
     records: "Récords y progreso",
     openRecords: "Abrir los récords de {name}",
     heaviestLift: "{weight} kg × {reps}",
     heaviestLiftPerSide: "{weight} kg por lado × {reps}",
+    best: "Mejor · {date}",
+    bestUndated: "Mejor",
+    firstTime: "Primera vez con este ejercicio",
+    firstTimeDetail: "Las series de hoy estarán aquí la próxima vez.",
   },
   // Peso por lado o de ambos lados, en la tarjeta del ejercicio (4d).
   weightMode: {

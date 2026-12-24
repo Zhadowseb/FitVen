@@ -16,6 +16,7 @@ import {
   resolveWeightMode,
   rmPercentageOf,
   toggleWeight,
+  totalLoad,
   weightAtRmPercentage,
   weightModeOf,
 } from "@utils/weightMode";
@@ -2494,36 +2495,85 @@ export async function getPersonalRecordsToday(db) {
 }
 
 /**
- * The history panel: the last three sessions, one column per set.
+ * One page of the history sheet: sessions newest first, each with its sets and
+ * its two date labels - "Tor 18.9" and how long ago - in the language the
+ * person chose. `hasMore` when there are older ones.
  *
- * Returns the table buildExerciseHistoryTable shapes, with each session's two
- * date labels - "Tor 18.9" and how long ago - in the language the person chose.
+ * Read from the phone alone, so it is the same with and without a connection.
  */
-export async function getExerciseHistoryTable(
+export async function getExerciseHistoryPage(
   db,
-  { exerciseId, exerciseName, limit = 3 }
+  { exerciseId, exerciseName, limit = 20, offset = 0 }
 ) {
-  const normalizedExerciseName =
-    typeof exerciseName === "string" ? exerciseName.trim() : "";
-  const normalizedExerciseId = normalizeOptionalInteger(exerciseId);
+  const name = typeof exerciseName === "string" ? exerciseName.trim() : "";
+  const id = normalizeOptionalInteger(exerciseId);
 
-  if (!normalizedExerciseName || normalizedExerciseId === null) {
-    return { sessions: [], maxSets: 0 };
+  if (!name || id === null) {
+    return { sessions: [], hasMore: false };
   }
 
-  const rows = await weightliftingRepository.getCompletedExerciseHistorySets(db, {
-    exerciseId: normalizedExerciseId,
-    exerciseName: normalizedExerciseName,
-    limit: Math.max(1, normalizeOptionalInteger(limit, 3)),
-  });
-  const table = buildExerciseHistoryTable(rows);
+  const size = Math.max(1, normalizeOptionalInteger(limit, 20));
+  // One more than the page: that it is there is what "older ones" means.
+  const { sessions } = buildExerciseHistoryTable(
+    await weightliftingRepository.getExerciseHistoryPageSets(db, {
+      exerciseId: id,
+      exerciseName: name,
+      limit: size + 1,
+      offset: Math.max(0, normalizeOptionalInteger(offset, 0)),
+    })
+  );
 
   return {
-    ...table,
-    sessions: table.sessions.map((session) => ({
+    sessions: sessions.slice(0, size).map((session) => ({
       ...session,
       ...formatHistorySessionDate(session.performedDateSort),
     })),
+    hasMore: sessions.length > size,
+  };
+}
+
+/** Whether an exercise was ever done outside the workout it is looked at in. */
+export async function hasDoneExerciseElsewhere(db, { exerciseId, exerciseName }) {
+  const name = typeof exerciseName === "string" ? exerciseName.trim() : "";
+
+  if (!name) {
+    return false;
+  }
+
+  return weightliftingRepository.hasDoneExerciseElsewhere(db, {
+    exerciseId: normalizeOptionalInteger(exerciseId, -1),
+    exerciseName: name,
+  });
+}
+
+/**
+ * The heaviest lift with the day it was first done: "Tor 18.9", and the year
+ * when it was another one, since nothing beside it says how long ago it is.
+ */
+export async function getBestLift(db, exerciseName) {
+  const lift = await getHeaviestLift(db, exerciseName);
+
+  if (!lift) {
+    return null;
+  }
+
+  const dateSort = await weightliftingRepository.getDateOfLift(db, {
+    exerciseName: exerciseName.trim(),
+    totalLoad: totalLoad(lift.weight, lift.weightMode),
+    reps: lift.reps,
+  });
+  const date = parsePersonalRecordSortDate(dateSort);
+
+  if (!date) {
+    return { ...lift, dateLabel: null };
+  }
+
+  const { dateLabel } = formatHistorySessionDate(dateSort);
+  const year = date.getFullYear();
+
+  return {
+    ...lift,
+    dateLabel: year === new Date().getFullYear() ? dateLabel : `${dateLabel}.${year}`,
   };
 }
 

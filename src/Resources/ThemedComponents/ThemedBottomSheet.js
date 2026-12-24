@@ -32,6 +32,18 @@ const ThemedBottomSheet = ({
   onDismiss,
   children,
   footer = null,
+  // A sheet of one fixed height, its top edge this far from the top of the
+  // screen, however little or much is in it. Left out, the height follows the
+  // content. Held to the lower half at worst, so there is always a sheet.
+  top = null,
+  // Drawn under the handle and stays put while the content scrolls. Pulling it
+  // down closes the sheet, like the handle, so no scrolling belongs in it.
+  header = null,
+  // False when the content scrolls by itself: a FlatList inside the sheet's
+  // own ScrollView would draw every row at once.
+  scroll = true,
+  // What a screen reader calls the area outside the sheet.
+  closeLabel,
 }) => {
   const scheme = useColorScheme();
   const theme = Colors[scheme] ?? Colors.light;
@@ -108,6 +120,8 @@ const ThemedBottomSheet = ({
 
   if (!visible) return null;
 
+  const isFixed = Number.isFinite(top);
+
   return (
     // onRequestClose is what Android's back gesture calls. Without it the
     // sheet simply ignored the system back button, and the only way out was
@@ -120,14 +134,21 @@ const ThemedBottomSheet = ({
       onRequestClose={dismissThenClose(onClose)}
     >
       {/* Overlay */}
-      <Pressable style={styles.overlay} onPress={dismissThenClose(onClose)} />
+      <Pressable
+        accessibilityRole={closeLabel ? "button" : undefined}
+        accessibilityLabel={closeLabel}
+        style={styles.overlay}
+        onPress={dismissThenClose(onClose)}
+      />
 
       {/* Bottom Sheet */}
       <Animated.View
         style={[
           styles.sheet,
           {
-            maxHeight: maxSheetHeight,
+            ...(isFixed
+              ? { top: Math.min(top, windowHeight * 0.5) }
+              : { maxHeight: maxSheetHeight }),
             bottom: keyboardHeight,
             backgroundColor: theme.cardBackground,
             paddingBottom: insets.bottom + 12,
@@ -136,12 +157,26 @@ const ThemedBottomSheet = ({
         ]}
       >
         {/* Drag handle */}
-        <View {...panResponder.panHandlers} style={styles.dragZone}>
-          <ThemedSheetHandle />
-        </View>
+        {header ? (
+          <View {...panResponder.panHandlers}>
+            <View style={styles.headerHandle}>
+              <ThemedSheetHandle />
+            </View>
+            {header}
+          </View>
+        ) : (
+          <View {...panResponder.panHandlers} style={styles.dragZone}>
+            <ThemedSheetHandle />
+          </View>
+        )}
 
         {/* Scrollable content */}
-        <ThemedKeyboardSheet footer={footer} style={styles.sheetBody}>
+        <ThemedKeyboardSheet
+          footer={footer}
+          scroll={scroll}
+          style={[styles.sheetBody, isFixed && styles.sheetBodyFixed]}
+          contentContainerStyle={!scroll && isFixed ? styles.sheetBodyFixed : undefined}
+        >
           {children}
         </ThemedKeyboardSheet>
       </Animated.View>
@@ -157,6 +192,19 @@ const styles = StyleSheet.create({
     // its content.
     flexShrink: 1,
     minHeight: 0,
+  },
+
+  // In a fixed sheet the body takes what the header leaves.
+  sheetBodyFixed: {
+    flex: 1,
+  },
+
+  // The handle's centre 16 below the edge, as the sheets are drawn.
+  headerHandle: {
+    height: 16,
+    marginBottom: 8,
+    justifyContent: "center",
+    alignItems: "center",
   },
 
   overlay: {

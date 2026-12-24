@@ -3,23 +3,18 @@
 export default {
   history: {
     title: "History",
-    lastTimes: {
-      one: "Last time",
-      other: "Last {count} times",
-    },
     close: "Close history",
     loading: "Loading history",
     couldNotLoad: "Could not load previous sets.",
     empty: "No completed sets for this exercise yet.",
-    // Follows the number, which is drawn in its own colour.
-    setsTotal: {
-      one: "set total",
-      other: "sets total",
-    },
     records: "Records and progress",
     openRecords: "Open records for {name}",
     heaviestLift: "{weight} kg × {reps}",
     heaviestLiftPerSide: "{weight} kg per side × {reps}",
+    best: "Best · {date}",
+    bestUndated: "Best",
+    firstTime: "First time doing this exercise",
+    firstTimeDetail: "Today's sets will be here next time.",
   },
   // Weight per side or for both sides, on the exercise card (4d).
   weightMode: {

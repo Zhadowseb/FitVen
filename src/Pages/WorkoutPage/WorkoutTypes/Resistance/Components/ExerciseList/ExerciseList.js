@@ -37,6 +37,7 @@ const ExerciseList = ({
   collapsedSetsVisible = true,
   collapsedCardLayout = "compact",
   isWorkoutDone = false,
+  topAreaBottom = null,
 }) => {
   const [exercises, setExercises] = useState([]);
   const [expandedExercises, setExpandedExercises] = useState({});
@@ -798,6 +799,7 @@ const ExerciseList = ({
         collapsedSetsVisible={collapsedSetsVisible}
         collapsedCardLayout={collapsedCardLayout}
         isWorkoutDone={isWorkoutDone}
+        topAreaBottom={topAreaBottom}
       />
     </Animated.View>
   );
