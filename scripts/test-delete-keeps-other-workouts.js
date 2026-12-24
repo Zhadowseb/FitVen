@@ -309,7 +309,24 @@ const tests = {
     assert.ok(!cloudRow("exercise_instance", 21) || isConfirmedCloudDelete(cloudRow("exercise_instance", 21)));
   },
 
-  async "deleting both before a sync drops neither"() {
+  async "deleting both while offline deletes both"() {
+    const { A, B, today } = await takenOver();
+    const entities = underWorkout(OLD);
+    const error = console.error;
+    console.error = () => {};
+    failNextWrite(1);
+    await programService.deleteWorkout(A, today);
+    await programService.deleteWorkout(A, workoutBy(A, `w${OLD}`));
+    await settle();
+    failNextWrite(0);
+    console.error = error;
+    await bothPhones({ A, B });
+    assert.strictEqual(entities[1][1].length, 4);
+    assertGoneFromCloud(entities.slice(1), "deleted offline");
+    assert.ok(!cloudRow("exercise_instance", 24).is_deleting, "a third workout went with them");
+  },
+
+  async "two queued deletes with one cloud id and number are both kept"() {
     const { A } = await takenOver();
     const newer = cloudRow("workout_type_instance", OLD).sync_id;
     const queue = load("src/Repository/index.js").programRepository;
@@ -484,9 +501,36 @@ const tests = {
     }
   },
 
+  // Planned ahead, its exercises are older than its day - and so are an old
+  // workout's that ended up in it. The doubt leaves them in the cloud, where no
+  // phone shows them.
+  async "a quick start planned ahead is gone from both phones, whatever the cloud keeps"() {
+    const phones = await twoPhones();
+    const { A, B } = phones;
+    const { workout_id: id } = await programService.copyWorkoutToStandaloneDate(A, { workoutId: workoutBy(A, `w${RECENT}`), date: "02.01.2031", startedFrom: "recent" });
+    await settle();
+    const syncId = local(A, "SELECT sync_id FROM Workout_Type_Instance WHERE workout_id = ?", id)[0].sync_id;
+    const cloudId = cloudIdOf(A, id);
+    await sync("B", B);
+    assert.ok(workoutBy(B, syncId));
+    usePhone("A");
+    await programService.deleteWorkout(A, id);
+    await settle();
+    await bothPhones(phones);
+    assert.ok(isConfirmedCloudDelete(cloudRow("workout_type_instance", cloudId)));
+    const fresh = openPhone();
+    await sync("C", fresh, 2);
+    for (const db of [A, B, fresh]) {
+      assert.strictEqual(workoutBy(db, syncId), undefined);
+      assert.strictEqual(local(db, "SELECT 1 FROM Exercise_Instance WHERE workout_type_instance_id NOT IN (SELECT workout_id FROM Workout_Type_Instance)").length, 0);
+      assert.deepStrictEqual(localNames(db, workoutBy(db, `w${RECENT}`)), ["Exercise A 30", "Exercise B 20"]);
+    }
+  },
+
   // The damage on the phone itself: an older build moved the old workout's
   // exercises INTO today's. Deleting today's then deletes rows with the old
-  // workout's own sync ids, as any phone would obey.
+  // workout's own sync ids, as any phone would obey. This phone loses them with
+  // today's workout; the cloud and the other phones keep them.
   async "an old exercise that lies in the newer workout is not deleted in the cloud with it"() {
     for (const [startedFrom, setOnly] of [["recent", false], ["other", false], ["recent", true]]) {
       const { A, B, today } = await takenOver();
