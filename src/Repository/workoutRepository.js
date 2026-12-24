@@ -312,6 +312,23 @@ export async function updateWorkoutLabel(db, { workoutId, label }) {
 }
 
 /**
+ * One workout that is not deleted, by its sync id or its local number: what
+ * says which workout it is, or null.
+ */
+export async function getWorkoutIdentity(db, { workoutId = null, syncId = null }) {
+  const row = await db.getFirstAsync(
+    `SELECT workout_id, sync_id, workout_type, original_start_time
+     FROM Workout_Type_Instance
+     WHERE ${syncId ? "sync_id" : "workout_id"} = ?
+       AND COALESCE(deleted_at, '') = ''
+     LIMIT 1;`,
+    [syncId ?? workoutId]
+  );
+
+  return row ?? null;
+}
+
+/**
  * The workout's sync_id, giving it one first if it has none - an older row
  * can lack it, and the split pins a workout by it. Giving it one is a change
  * the cloud has to hear, so it is marked for sync like any other write.

@@ -8,6 +8,7 @@ import {
   supabase,
 } from "../Database/supaBaseClient";
 import { getDatabaseNameForUserId } from "../Database/localDatabase";
+import { forgetWorkoutPosts } from "./pendingWorkoutPostService";
 
 // The login, register and profile screens were the only three places in
 // src/Pages that reached into src/Database directly, against the layer rule in
@@ -118,6 +119,8 @@ export async function deleteAccount({ user } = {}) {
   // Sign out before the file: the provider has to let go of the database
   // before it can be deleted, and it only does that on the auth change.
   await logoutFromSupabase();
+
+  await forgetWorkoutPosts(getDatabaseNameForUserId(userId));
 
   const localDatabaseRemoved = await deleteLocalDatabaseForUser(userId);
 

@@ -6,8 +6,7 @@ let activeSyncQueue = Promise.resolve();
 // all of them for the rest of the session. Past this the queue goes on without
 // it, and whoever was waiting for the task is told it took too long. The task
 // itself cannot be cancelled and may still finish behind the scenes. The error
-// is the code "sync-timeout", not a sentence: the screens say it in the
-// person's language (the post bar on Home does).
+// is the code "sync-timeout", not a sentence.
 export const SYNC_TASK_TIMEOUT_MS = 150000;
 
 function withDeadline(task, timeoutMs) {
