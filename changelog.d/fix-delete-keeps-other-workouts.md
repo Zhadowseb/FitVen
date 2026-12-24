@@ -3,6 +3,7 @@
   phone where a newer workout had taken over an older one's cloud row, the older
   one's exercises and sets still lay under it in the cloud, and a delete took
   everything there. Now a delete takes only what the phone had in the workout.
+  Deleting a program, a block or a week works the same way.
 - **A phone no longer deletes an exercise or a set only because the cloud marked
   what it lies under.** Older versions of the app mark that way, so this also
   protects against a delete made on a phone that is not updated yet. A change
