@@ -38,8 +38,10 @@ import * as workoutService from "./workoutService";
 import {
   SET_CLOUD_SYNC_SELECT,
   SET_CLOUD_TABLE,
+  WORKOUT_TYPE_INSTANCE_CLOUD_TABLE,
   compareEntitySyncVersions,
   createPendingDeleteIndex,
+  findForeignParentIds,
   getComparableSetSnapshot,
   probeSetDecimalColumns,
   queueCloudDeletesForExerciseSets,
@@ -55,6 +57,7 @@ import { withTransaction } from "./shared";
 import * as restCountUpService from "./restCountUpService";
 import {
   acceptLocalIdMatch,
+  isConfirmedCloudDelete,
   syncIdsAllowSameRecord,
   createNextSyncVersion,
   normalizeSyncId,
@@ -3639,6 +3642,14 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
     localExercisesByLocalId.set(exercise.exercise_instance_id, exercise);
   }
 
+  const foreignWorkoutIds = await findForeignParentIds({
+    tableName: WORKOUT_TYPE_INSTANCE_CLOUD_TABLE,
+    userId,
+    childRows: (cloudExercises ?? []).filter(
+      (row) => !localExercisesBySyncId.has(normalizeSyncId(row?.sync_id))
+    ),
+    localParents: new Map([[cloudWorkoutTypeInstanceId, workoutSyncMetadata]]),
+  });
   let didHydrate = false;
 
   await withTransaction(db, async () => {
@@ -3705,7 +3716,9 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
       if (isCloudSnapshotDeleting(cloudExercise)) {
         if (
           !localExercise ||
-          !syncIdsAllowSameRecord(localExercise.sync_id, cloudExerciseSyncId)
+          !syncIdsAllowSameRecord(localExercise.sync_id, cloudExerciseSyncId) ||
+          // Marked only because of what it lies under.
+          !isConfirmedCloudDelete(cloudExercise)
         ) {
           continue;
         }
@@ -3738,6 +3751,10 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
         // Null - no column yet, or an older app - keeps what the phone has.
         weightMode: normalizeInstanceWeightMode(cloudExercise?.weight_mode),
       };
+
+      if (!localExercise && foreignWorkoutIds.has(cloudWorkoutTypeInstanceId)) {
+        continue;
+      }
 
       if (!localExercise) {
         const createdExerciseResult =
@@ -3910,6 +3927,15 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
     localSetsByLocalId.set(localSet.sets_id, localSet);
   }
 
+  const foreignExerciseIds = await findForeignParentIds({
+    tableName: EXERCISE_INSTANCE_CLOUD_TABLE,
+    userId,
+    childRows: (cloudSets ?? []).filter(
+      (row) => !localSetsBySyncId.has(normalizeSyncId(row?.sync_id))
+    ),
+    localParents: localExercisesByCloudExerciseId,
+  });
+
   await withTransaction(db, async () => {
     // Same reason as the exercises above.
     const pendingSetDeletes = createPendingDeleteIndex(
@@ -3967,7 +3993,8 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
       if (isCloudSnapshotDeleting(cloudSet)) {
         if (
           !localSet ||
-          !syncIdsAllowSameRecord(localSet.sync_id, cloudSetSyncId)
+          !syncIdsAllowSameRecord(localSet.sync_id, cloudSetSyncId) ||
+          !isConfirmedCloudDelete(cloudSet)
         ) {
           continue;
         }
@@ -4028,6 +4055,10 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
         note: cloudValues.note,
         restCounted: cloudValues.rest_counted,
       };
+
+      if (!localSet && foreignExerciseIds.has(cloudExerciseInstanceId)) {
+        continue;
+      }
 
       if (!localSet) {
         await weightliftingRepository.createSetFromCloud(db, setPayload);

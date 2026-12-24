@@ -7,6 +7,7 @@ import { withTransaction } from "@services/shared";
 import { startBackgroundSync } from "@services/syncScheduler";
 import {
   acceptLocalIdMatch,
+  isConfirmedCloudDelete,
   normalizeDeletedAt,
   normalizeSyncId,
   normalizeSyncVersion,
@@ -27,16 +28,17 @@ import {
   getDayIdentityKey,
   getStandaloneDayIdentityKey,
   isCloudSnapshotDeleted,
+  isLeftoverCloudDelete,
   normalizeOptionalInteger,
   parseCloudDayId,
   parseCloudMicrocycleId,
-  resolveCloudDeleteRequestedAt,
   resolveDayCloudLocalId,
   resolveDayDateFallback,
   resolveSideBySideCloudId,
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
+import { loadRowsUnder } from "./ownDeletes";
 import { syncMicrocyclesWithCloud } from "./microcycleSync";
 
 export async function uploadDirtyDays(
@@ -180,7 +182,7 @@ async function reconcileDaysFromCloud(db, userId) {
     throw error;
   }
 
-  await claimCloudWatchers({
+  const watchedIds = await claimCloudWatchers({
     userId,
     tableName: DAY_CLOUD_TABLE,
     cloudRecords: cloudDays,
@@ -289,6 +291,25 @@ async function reconcileDaysFromCloud(db, userId) {
             normalizedCloudDay.weekday
           );
 
+      // Deleted, and gone from here with its parent: only let go of it.
+      if (
+        !isStandaloneCloudDay &&
+        !parentMicrocycle &&
+        isLeftoverCloudDelete({
+          cloudRow: cloudDay,
+          watchedIds,
+          localRow:
+            localDaysBySyncId.get(cloudSyncId) ??
+            localDaysByCloudId.get(cloudDayId),
+        })
+      ) {
+        pendingDeletionAcks.push({
+          userId,
+          tableName: DAY_CLOUD_TABLE,
+          cloudId: cloudDayId,
+        });
+      }
+
       if (
         cloudDayId === null ||
         localDayId === null ||
@@ -308,18 +329,26 @@ async function reconcileDaysFromCloud(db, userId) {
         null;
 
       if (isCloudSnapshotDeleted(cloudDay)) {
-        pendingDeletionAcks.push({
+        const deletionAck = {
           userId,
           tableName: DAY_CLOUD_TABLE,
           cloudId: cloudDayId,
-          deleteRequestedAt: resolveCloudDeleteRequestedAt(cloudDay),
-        });
+        };
+
+        if (isConfirmedCloudDelete(cloudDay)) {
+          pendingDeletionAcks.push(deletionAck);
+        }
 
         if (localDay) {
           if (shouldKeepLocalEntityForCloudTombstone(localDay, cloudDay)) {
             continue;
           }
 
+          deletionAck.removedRows = await loadRowsUnder(
+            db,
+            "day",
+            localDay.day_id
+          );
           await deleteLocalDayHierarchy(db, localDay.day_id);
           downloadedCount += 1;
         }
