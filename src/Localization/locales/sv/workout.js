@@ -161,6 +161,9 @@ export default {
   exercise: {
     addFirstSet: "Lägg till första setet",
     expand: "Fäll ut övningen",
+    collapse: "Fäll ihop övningen",
+    showFullName: "Visa hela namnet",
+    shortenName: "Visar namnet på en rad",
     deleteTitle: "Ta bort övningen?",
     deleteMessage: "Övningen och alla set som sparats i den tas bort.",
     deleteConfirm: "Ta bort övning",

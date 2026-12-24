@@ -161,6 +161,9 @@ export default {
   exercise: {
     addFirstSet: "Tilføj første sæt",
     expand: "Fold øvelsen ud",
+    collapse: "Fold øvelsen sammen",
+    showFullName: "Vis hele navnet",
+    shortenName: "Viser navnet på én linje",
     deleteTitle: "Slet øvelse?",
     deleteMessage: "Øvelsen og alle sæt i den bliver slettet.",
     deleteConfirm: "Slet øvelse",
