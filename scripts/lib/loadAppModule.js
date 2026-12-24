@@ -80,7 +80,9 @@ function compile(file) {
 
       if (!resolved) throw new Error(`Cannot resolve ${specifier} from ${file}`);
 
-      return compile(resolved);
+      const ours = path.relative(root, resolved).split(path.sep).join("/");
+
+      return stubs.has(ours) ? stubs.get(ours) : compile(resolved);
     }
 
     if (stubs.has(specifier)) {
@@ -121,6 +123,10 @@ function loadAppModule(relativePath) {
  * Replaces a package with a test double for every module loaded afterwards.
  * Call it before loadAppModule; the compiled-module cache is cleared so a
  * module already loaded without the stub is rebuilt with it.
+ *
+ * One of our own files is named by its path from the root,
+ * "src/Services/index.js": a hook that needs one service can be loaded without
+ * every other one behind the barrel.
  */
 loadAppModule.stubModule = function stubModule(specifier, replacement) {
   stubs.set(specifier, replacement);

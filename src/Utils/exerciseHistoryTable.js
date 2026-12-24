@@ -1,12 +1,13 @@
-// The history panel on an exercise card: the last few times this exercise was
-// done, one row per session and one column per set.
+// The history of one exercise: the times it was done, newest first, each with
+// its sets. The history sheet draws it and the suggested weight step reads it.
 //
-// Pure, over the rows `getCompletedExerciseHistorySets` returns - newest
-// session first, sets in order within each - so the arithmetic can be tested
+// Pure, over the rows `getExerciseHistoryPageSets` and
+// `getCompletedExerciseHistorySets` return - newest session first, sets in
+// order within each - so the arithmetic can be tested
 // without a device. The screen only draws what this hands it.
 
 import { resolveSetType } from "./setTypes";
-import { weightModeOf } from "./weightMode";
+import { toggleWeight, weightModeOf } from "./weightMode";
 
 /**
  * Sessions newest first, each with its sets numbered after the warm-ups are
@@ -94,4 +95,62 @@ export function historyCellTone(set) {
   }
 
   return "plain";
+}
+
+/**
+ * A page added to the sessions already read. A session that is in both - a
+ * sync can put a new one in front between two reads, which moves the rest one
+ * place back - is kept once.
+ */
+export function appendHistorySessions(sessions = [], page = []) {
+  const known = new Set(sessions.map((session) => session.id));
+
+  return [...sessions, ...page.filter((session) => !known.has(session.id))];
+}
+
+/**
+ * Last time's last weight, in `weightMode`, for + on an empty set with nothing
+ * above it. Sessions are newest first; one done without any weight has nothing
+ * to give, so the one before it does. Null when there is none.
+ */
+export function lastHistoryWeight(sessions, weightMode) {
+  for (const session of sessions ?? []) {
+    for (let index = session.sets.length - 1; index >= 0; index -= 1) {
+      const { weight } = session.sets[index];
+
+      if (weight > 0) {
+        return toggleWeight(weight, session.weightMode, weightMode);
+      }
+    }
+  }
+
+  return null;
+}
+
+export const HISTORY_CELL_GAP = 6;
+const DATE_WIDTH = 74;
+const MIN_CELL_WIDTH = 64;
+const STACK_FROM_FONT_SCALE = 1.3;
+
+/**
+ * How a session is laid out in `width` points with the text `fontScale` times
+ * its normal size: the date beside the sets, three to a line - more on a wide
+ * screen, fewer when the text no longer fits - and with large text the date on
+ * a line of its own above them. Never depends on the weights, so nothing moves
+ * when older sessions are read.
+ */
+export function historyLayout(width, fontScale = 1) {
+  const scale = Math.max(1, Number(fontScale) || 1);
+  const stacked = scale >= STACK_FROM_FONT_SCALE;
+  const dateWidth = stacked ? null : Math.round(DATE_WIDTH * scale);
+  const room = Math.max(MIN_CELL_WIDTH, stacked ? width : width - dateWidth - HISTORY_CELL_GAP);
+  const fits = Math.floor((room + HISTORY_CELL_GAP) / (MIN_CELL_WIDTH * scale + HISTORY_CELL_GAP));
+  const columns = Math.min(Math.max(fits, 1), width >= 520 ? 6 : 3);
+
+  return {
+    stacked,
+    dateWidth,
+    columns,
+    cellWidth: Math.floor((room - HISTORY_CELL_GAP * (columns - 1)) / columns),
+  };
 }

@@ -3,23 +3,18 @@
 export default {
   history: {
     title: "Historik",
-    lastTimes: {
-      one: "Sidste gang",
-      other: "{count} seneste gange",
-    },
     close: "Luk historik",
     loading: "Henter historik",
     couldNotLoad: "Kunne ikke hente tidligere sæt.",
     empty: "Ingen gennemførte sæt for denne øvelse endnu.",
-    // Står efter tallet, som tegnes i sin egen farve.
-    setsTotal: {
-      one: "sæt i alt",
-      other: "sæt i alt",
-    },
     records: "Rekorder og udvikling",
     openRecords: "Åbn rekorder for {name}",
     heaviestLift: "{weight} kg × {reps}",
     heaviestLiftPerSide: "{weight} kg pr. side × {reps}",
+    best: "Bedste · {date}",
+    bestUndated: "Bedste",
+    firstTime: "Første gang med denne øvelse",
+    firstTimeDetail: "Dagens sæt står her næste gang.",
   },
   // Vægt pr. side eller for begge sider, på øvelseskortet (4d).
   weightMode: {
