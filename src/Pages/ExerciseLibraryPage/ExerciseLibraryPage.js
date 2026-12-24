@@ -55,6 +55,7 @@ export default function ExerciseLibraryPage() {
   const [loaded, setLoaded] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [isRepeating, setIsRepeating] = useState(false);
+  const isRepeatingRef = useRef(false);
   const [repeatTarget, setRepeatTarget] = useState(null);
   const [datePickerFor, setDatePickerFor] = useState(null);
   const [isPlanning, setIsPlanning] = useState(false);
@@ -141,10 +142,13 @@ export default function ExerciseLibraryPage() {
 
   // `entry` is the split session it was started from, if any.
   const repeatToday = async ({ workoutId, label, workoutType, entry = null }) => {
-    if (!workoutId || isRepeating) {
+    // The ref, not the state: a second tap can land before the state has been
+    // drawn, and would make a second copy.
+    if (!workoutId || isRepeating || isRepeatingRef.current) {
       return;
     }
 
+    isRepeatingRef.current = true;
     setIsRepeating(true);
 
     try {
@@ -160,18 +164,22 @@ export default function ExerciseLibraryPage() {
         throw new Error("Nothing was copied");
       }
 
-      setRepeatTarget(null);
-      navigation.navigate("WorkoutPage", params);
-      // Not awaited: it only records which session this was.
-      splitService.noteSplitSessionStarted(db, {
+      // The card points to the copy from now on. Awaited - it only writes on
+      // the phone - so the app closing right after does not lose it.
+      await splitService.noteSplitSessionStarted(db, {
         userId: user?.id ?? null,
         entry,
         workoutId: params.workout_id,
+        sourceWorkoutId: workoutId,
       });
+
+      setRepeatTarget(null);
+      navigation.navigate("WorkoutPage", params);
     } catch (error) {
       console.error("Could not repeat the workout:", error);
       Alert.alert(t("calendar.library.startFailedTitle"), t("calendar.library.startFailedMessage"));
     } finally {
+      isRepeatingRef.current = false;
       setIsRepeating(false);
     }
   };

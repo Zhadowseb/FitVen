@@ -65,6 +65,85 @@ async function writeCache(userId, entries, pending) {
   }
 }
 
+// How many times the split has been changed on this phone since the app
+// started, per user. An answer from the cloud that was asked for before a
+// change is older than it, and must not be written over it.
+const localChanges = new Map();
+const localQueues = new Map();
+const cloudQueues = new Map();
+
+/** Runs `task` after the ones already waiting in this user's queue. */
+function inTurn(queues, userId, task) {
+  const run = (queues.get(userId) ?? Promise.resolve()).then(task);
+
+  queues.set(userId, run.catch(() => {}));
+  return run;
+}
+
+/** What the phone has, and which change it is at. Waits for a write on its way. */
+function readLocal(userId) {
+  return inTurn(localQueues, userId, async () => ({
+    cached: await readCache(userId),
+    change: localChanges.get(userId) ?? 0,
+  }));
+}
+
+/**
+ * Changes the split on this phone: `next` gets the entries as they are and
+ * returns the new ones (null for none chosen), or undefined for no change.
+ * One at a time, so two sessions started close together both keep theirs.
+ */
+function changeLocal(userId, next) {
+  return inTurn(localQueues, userId, async () => {
+    const before = (await readCache(userId))?.entries ?? null;
+    const after = next(before);
+
+    if (after === undefined) {
+      return { entries: before, change: null };
+    }
+
+    const entries = cleanSplitEntries(after);
+    const change = (localChanges.get(userId) ?? 0) + 1;
+
+    localChanges.set(userId, change);
+    await writeCache(userId, entries, true);
+    return { entries, change };
+  });
+}
+
+/** Writes what the cloud holds, unless the phone has changed since `change`. */
+function writeFromCloud(userId, entries, change) {
+  return inTurn(localQueues, userId, async () => {
+    if ((localChanges.get(userId) ?? 0) !== change) {
+      return (await readCache(userId))?.entries ?? null;
+    }
+
+    await writeCache(userId, entries, false);
+    return entries;
+  });
+}
+
+/**
+ * Sends the phone's split up, in the order it was changed. A change that has
+ * been overtaken is not sent: the newer one is waiting right behind it.
+ */
+function sendLocal(userId, entries, change) {
+  return inTurn(cloudQueues, userId, async () => {
+    if (cloudColumnMissing || (localChanges.get(userId) ?? 0) !== change) {
+      return;
+    }
+
+    try {
+      await pushToCloud(userId, entries);
+      await writeFromCloud(userId, entries, change);
+    } catch (error) {
+      if (!cloudColumnMissing) {
+        console.warn("The chosen split is kept on the phone until it can be sent:", error);
+      }
+    }
+  });
+}
+
 async function upsertSplit(userId, entries) {
   const { error } = await supabase.from(PROFILE_PRIVATE_TABLE).upsert(
     {
@@ -118,7 +197,7 @@ export async function getChosenSplitEntries({ userId }) {
     return null;
   }
 
-  const cached = await readCache(userId);
+  const { cached, change } = await readLocal(userId);
 
   if (cloudColumnMissing) {
     return cached?.entries ?? null;
@@ -126,16 +205,9 @@ export async function getChosenSplitEntries({ userId }) {
 
   // A choice made offline goes up first; the cloud's is older.
   if (cached?.pending) {
-    try {
-      await pushToCloud(userId, cached.entries);
-      await writeCache(userId, cached.entries, false);
-    } catch (error) {
-      if (!cloudColumnMissing) {
-        console.warn("The chosen split could not be sent yet:", error);
-      }
-    }
+    await sendLocal(userId, cached.entries, change);
 
-    return cached.entries;
+    return (await readLocal(userId)).cached?.entries ?? null;
   }
 
   try {
@@ -158,8 +230,7 @@ export async function getChosenSplitEntries({ userId }) {
       cachedEntries: cached?.entries ?? null,
     });
 
-    await writeCache(userId, entries, false);
-    return entries;
+    return await writeFromCloud(userId, entries, change);
   } catch (error) {
     console.warn("Could not read the chosen split:", error);
     return cached?.entries ?? null;
@@ -176,21 +247,9 @@ export async function saveChosenSplit({ userId, entries }) {
   }
 
   const clean = cleanSplitEntries(entries);
+  const { change } = await changeLocal(userId, () => clean);
 
-  await writeCache(userId, clean, true);
-
-  if (cloudColumnMissing) {
-    return clean;
-  }
-
-  try {
-    await pushToCloud(userId, clean);
-    await writeCache(userId, clean, false);
-  } catch (error) {
-    if (!cloudColumnMissing) {
-      console.warn("The chosen split is kept on the phone until it can be sent:", error);
-    }
-  }
+  await sendLocal(userId, clean, change);
 
   return clean;
 }
@@ -202,7 +261,9 @@ export async function saveChosenSplit({ userId, entries }) {
  * newest workout of each name in it, which resolves every session the same.
  */
 async function resolveEntries(db, entries, { now, rows }) {
-  const syncIds = (entries ?? []).flatMap((entry) => [entry.workout, entry.last]).filter(Boolean);
+  const syncIds = (entries ?? [])
+    .flatMap((entry) => [entry.workout, entry.last, ...(entry.earlier ?? [])])
+    .filter(Boolean);
   const pinnedRows = syncIds.length > 0 ? await programService.getWorkoutsBySyncIds(db, syncIds) : [];
   const history = namedHistory(rows);
 
@@ -253,15 +314,16 @@ export async function getSplitCard(db, { userId, now = Date.now() }) {
  * way the Train tab resolves it, and the guess only when none is chosen.
  *
  * Home does not wait on the network: the choice is read from the phone, and
- * the cloud's is fetched behind it, for the next time Home loads. Nor does it
- * read the library, as it loads on every focus: a session finds its workout
- * among the newest workout of each name, which is the one the library would
+ * the cloud's is fetched behind it, for the next time Home loads - or the
+ * phone's is sent, when a start without a connection left it waiting. Nor
+ * does it read the library, as it loads on every focus: a session finds its
+ * workout among the newest workout of each name, which is the one the library would
  * have given it (programService.getNewestWorkoutOfEachName).
  */
 export async function getHomeSplitGroups(db, { userId, now = Date.now() }) {
-  const cached = userId ? await readCache(userId) : null;
+  const cached = userId ? (await readLocal(userId)).cached : null;
 
-  if (userId && !cached?.pending) {
+  if (userId) {
     getChosenSplitEntries({ userId }).catch(() => {});
   }
 
@@ -276,23 +338,31 @@ export async function getHomeSplitGroups(db, { userId, now = Date.now() }) {
 }
 
 /**
- * A pinned session was just started from the split, as `workoutId` (the
- * copy). Kept on its entry, so the split knows when that session - not just
- * any workout of its name - was last done. Never throws: the workout is
- * already open, and this is bookkeeping.
+ * A session was just started from the split as `workoutId`, a copy of
+ * `sourceWorkoutId`. Its card points to the copy from now on, so the next
+ * start copies that one, as it was left (Utils/splitCard.js,
+ * resolveChosenSplit).
+ *
+ * Done when the phone has it; the cloud gets it behind that, or the next time
+ * the split loads. Never throws: the workout is already made. A guessed split
+ * has no entries, and follows the latest finished workout by itself.
  */
-export async function noteSplitSessionStarted(db, { userId, entry, workoutId }) {
-  if (!userId || !entry?.workout || !workoutId) {
+export async function noteSplitSessionStarted(db, { userId, entry, workoutId, sourceWorkoutId = null }) {
+  if (!userId || !entry || !workoutId) {
     return;
   }
 
   try {
     const last = await workoutService.ensureWorkoutSyncId(db, workoutId);
-    const cached = await readCache(userId);
-    const entries = withLastCopy(cached?.entries ?? null, { workout: entry.workout, last });
+    const source = sourceWorkoutId ? await workoutService.ensureWorkoutSyncId(db, sourceWorkoutId) : null;
+    const { entries, change } = await changeLocal(userId, (current) => {
+      const next = withLastCopy(current, { entry, last, source });
 
-    if (entries && entries !== cached?.entries) {
-      await saveChosenSplit({ userId, entries });
+      return next === current ? undefined : next;
+    });
+
+    if (change !== null) {
+      sendLocal(userId, entries, change);
     }
   } catch (error) {
     console.warn("Could not note which split session was started:", error);

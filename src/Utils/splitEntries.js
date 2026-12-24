@@ -1,7 +1,8 @@
 // What a chosen split is made of: two to six entries, each a session's name
 // and, when it was picked as a particular workout, that workout.
 //
-//   { name: "Push", workout: "<sync_id>" | null, last: "<sync_id>" | null }
+//   { name: "Push", workout: "<sync_id>" | null, last: "<sync_id>" | null,
+//     earlier: ["<sync_id>", ...] }
 //
 // `workout` pins the session to one workout - the one "Repeat" copies, its
 // exercises and sets exactly - so two sessions can both be called "Push" and
@@ -10,9 +11,14 @@
 // (chosen by name in the editor, or saved before pins existed) finds the
 // latest workout of its name, the way the split always has.
 //
-// `last` is the copy made the last time that pinned session was started from
-// the split. Two sessions of the same name share every finished workout of
-// that name, so which of them was done last can only come from here.
+// `last` is the copy made the last time the session was started from the split,
+// and what the next start copies. Two sessions of the same name share every
+// finished workout of that name, so which of them was done last can only come
+// from here. `earlier` is what the session pointed to before that, newest
+// first and at most EARLIER_LIMIT: when the last copy is deleted, or was never
+// trained, the session goes back to the one before it (Utils/splitCard.js).
+// It is left out when there is nothing in it. A build from before `earlier`
+// drops it when it saves the split; `last` and the pin stay.
 //
 // The cloud keeps the entries in profile_private.split_entries and, beside
 // them, the names in split_names - which a build from before pins still reads
@@ -27,6 +33,7 @@ import { normalizeSplitName } from "./splitGuess";
 
 export const SPLIT_MIN_ENTRIES = 2;
 export const SPLIT_MAX_ENTRIES = 6;
+export const EARLIER_LIMIT = 5;
 const NAME_LIMIT = 60;
 
 function cleanName(value) {
@@ -69,14 +76,21 @@ export function normalizeSplitEntry(value) {
     return null;
   }
 
-  const workout = cleanSyncId(source?.workout ?? source?.workout_sync_id);
+  const last = cleanSyncId(source?.last);
+  const earlier = cleanEarlier(source?.earlier, last);
 
   return {
     name,
-    workout,
-    // A copy only means something for a pinned session.
-    last: workout ? cleanSyncId(source?.last) : null,
+    workout: cleanSyncId(source?.workout ?? source?.workout_sync_id),
+    last,
+    ...(earlier.length > 0 ? { earlier } : {}),
   };
+}
+
+function cleanEarlier(values, last) {
+  const ids = (Array.isArray(values) ? values : []).map(cleanSyncId).filter((id) => id && id !== last);
+
+  return [...new Set(ids)].slice(0, EARLIER_LIMIT);
 }
 
 /** A pinned entry is itself; a name-only one is its name. */
@@ -179,7 +193,12 @@ export function buildSplitCloudPayload(entries, { withEntries = true } = {}) {
 
   if (withEntries) {
     payload.split_entries = clean
-      ? clean.map((entry) => ({ name: entry.name, workout: entry.workout, last: entry.last }))
+      ? clean.map(({ name, workout, last, earlier }) => ({
+          name,
+          workout,
+          last,
+          ...(earlier ? { earlier } : {}),
+        }))
       : null;
   }
 
@@ -227,11 +246,46 @@ export function addSplitEntry(entries = [], value) {
   return { entries: [...entries, { ...extra, ...entry }], status: "added" };
 }
 
-/** The split with `last` set on the pinned entry for `workout`; unchanged when there is none. */
-export function withLastCopy(entries, { workout, last }) {
-  if (!Array.isArray(entries) || !workout || !last) {
+/**
+ * The split after `entry`'s session was started as the copy `last`, made from
+ * the workout `source` (all sync_ids): that session points to the copy, and
+ * what it pointed to before is kept in `earlier`. No other session changes.
+ * The same entries when the session is not in the split any more, or already
+ * points to the copy.
+ *
+ * `source` always stays in `earlier`, however many starts since were never
+ * trained: it is the newest one known to be good. The pin needs no place
+ * there, it is the last resort anyway.
+ */
+export function withLastCopy(entries, { entry, last, source = null }) {
+  const key = entry ? splitEntryKey(entry) : null;
+
+  if (!Array.isArray(entries) || !key || !last) {
     return entries;
   }
 
-  return entries.map((entry) => (entry.workout === workout ? { ...entry, last } : entry));
+  const index = entries.findIndex((candidate) => splitEntryKey(candidate) === key);
+
+  if (index < 0 || entries[index].last === last) {
+    return entries;
+  }
+
+  const current = entries[index];
+  let earlier = cleanEarlier([current.last, ...(current.earlier ?? [])], last);
+
+  if (source && source !== current.workout && source !== last && !earlier.includes(source)) {
+    const wasKnown = source === current.last || (current.earlier ?? []).includes(source);
+
+    // Pushed out by the limit it goes back last; found by name it is newer
+    // than what the session pointed to.
+    earlier = wasKnown
+      ? [...earlier.slice(0, EARLIER_LIMIT - 1), source]
+      : [source, ...earlier].slice(0, EARLIER_LIMIT);
+  }
+
+  const next = [...entries];
+
+  next[index] = normalizeSplitEntry({ ...current, last, earlier });
+
+  return next;
 }

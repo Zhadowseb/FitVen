@@ -20,12 +20,14 @@ const entries = loadAppModule("src/Utils/splitEntries.js");
 const days = loadAppModule("src/Utils/calendarDays.js");
 const { programSchemaSql } = loadAppModule("src/Database/schema/program.js");
 const { weightliftingSchemaSql } = loadAppModule("src/Database/schema/weightlifting.js");
+const { runningSchemaSql } = loadAppModule("src/Database/schema/running.js");
 
 function database() {
   const raw = new DatabaseSync(":memory:");
 
   raw.exec(programSchemaSql);
   raw.exec(weightliftingSchemaSql);
+  raw.exec(runningSchemaSql);
 
   return {
     raw,
