@@ -55,6 +55,7 @@ import { withTransaction } from "./shared";
 import * as restCountUpService from "./restCountUpService";
 import {
   acceptLocalIdMatch,
+  syncIdsAllowSameRecord,
   createNextSyncVersion,
   normalizeSyncId,
 } from "../Utils/syncUtils";
@@ -3592,6 +3593,25 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
   const localExercisesBySyncId = new Map();
   const localExercisesByRemoteLocalId = new Map();
   const localExercisesByLocalId = new Map();
+  // Exercises this phone already has under another workout. An older build let
+  // a new workout take over an old one's cloud row, so two workouts here can
+  // point at the same row; the old one's exercises are not this one's.
+  const otherWorkoutsCloudIds = new Set();
+  const otherWorkoutsSyncIds = new Set();
+
+  for (const exercise of localExercises) {
+    if (Number(exercise.workout_type_instance_id) === Number(workoutId)) {
+      continue;
+    }
+
+    otherWorkoutsCloudIds.add(
+      normalizeOptionalInteger(
+        resolveSideBySideCloudId(exercise, "cloud_exercise_instance_id"),
+        null
+      )
+    );
+    otherWorkoutsSyncIds.add(normalizeSyncId(exercise.sync_id));
+  }
 
   for (const exercise of localExercisesForWorkout) {
     const cloudExerciseInstanceId = normalizeOptionalInteger(
@@ -3658,13 +3678,13 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
         continue;
       }
 
-      // By the cloud id, then the sync id, and only then by a local id - and a
+      // By the sync id, then the cloud id, and only then by a local id - and a
       // local id only when the sync ids agree (acceptLocalIdMatch): a phone
       // that started over reuses the numbers of the old phone's rows.
       const cloudExerciseSyncId = normalizeSyncId(cloudExercise?.sync_id);
       const localExercise =
-        localExercisesByCloudId.get(cloudExerciseInstanceId) ??
         localExercisesBySyncId.get(cloudExerciseSyncId) ??
+        localExercisesByCloudId.get(cloudExerciseInstanceId) ??
         acceptLocalIdMatch(
           localExercisesByRemoteLocalId.get(remoteLocalExerciseInstanceId),
           cloudExerciseSyncId
@@ -3675,8 +3695,18 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
         ) ??
         null;
 
+      if (
+        (cloudExerciseSyncId && otherWorkoutsSyncIds.has(cloudExerciseSyncId)) ||
+        (!localExercise && otherWorkoutsCloudIds.has(cloudExerciseInstanceId))
+      ) {
+        continue;
+      }
+
       if (isCloudSnapshotDeleting(cloudExercise)) {
-        if (!localExercise) {
+        if (
+          !localExercise ||
+          !syncIdsAllowSameRecord(localExercise.sync_id, cloudExerciseSyncId)
+        ) {
           continue;
         }
 
@@ -3816,9 +3846,26 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
 
   setDecimalColumns.learnFrom(cloudSets);
 
-  const localSets = (await weightliftingRepository.getSetsForCloudSync(db)).filter(
-    (set) => localExerciseIds.has(set.exercise_instance_id)
+  const allLocalSets = await weightliftingRepository.getSetsForCloudSync(db);
+  const localSets = allLocalSets.filter((set) =>
+    localExerciseIds.has(set.exercise_instance_id)
   );
+  // Sets this phone already has in another workout, for the same reason as the
+  // exercises above. Without this a quick start got the old workout's weights:
+  // they were fetched into the workout it copies, and copied from there.
+  const otherWorkoutsCloudSetIds = new Set();
+  const otherWorkoutsSetSyncIds = new Set();
+
+  for (const set of allLocalSets) {
+    if (localExerciseIds.has(set.exercise_instance_id)) {
+      continue;
+    }
+
+    otherWorkoutsCloudSetIds.add(
+      normalizeOptionalInteger(resolveSideBySideCloudId(set, "cloud_set_id"), null)
+    );
+    otherWorkoutsSetSyncIds.add(normalizeSyncId(set.sync_id));
+  }
 
   // Whether a cloud 102 against this phone's 102.5 is the old integer
   // column's cut, or a copy to send up again, depends on what the column is
@@ -3904,14 +3951,24 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
       // In the order the exercises above are matched, for the same reason.
       const cloudSetSyncId = normalizeSyncId(cloudSet?.sync_id);
       const localSet =
-        localSetsByCloudId.get(cloudSetId) ??
         localSetsBySyncId.get(cloudSetSyncId) ??
+        localSetsByCloudId.get(cloudSetId) ??
         acceptLocalIdMatch(localSetsByRemoteLocalId.get(remoteLocalSetId), cloudSetSyncId) ??
         acceptLocalIdMatch(localSetsByLocalId.get(remoteLocalSetId), cloudSetSyncId) ??
         null;
 
+      if (
+        (cloudSetSyncId && otherWorkoutsSetSyncIds.has(cloudSetSyncId)) ||
+        (!localSet && otherWorkoutsCloudSetIds.has(cloudSetId))
+      ) {
+        continue;
+      }
+
       if (isCloudSnapshotDeleting(cloudSet)) {
-        if (!localSet) {
+        if (
+          !localSet ||
+          !syncIdsAllowSameRecord(localSet.sync_id, cloudSetSyncId)
+        ) {
           continue;
         }
 

@@ -220,6 +220,7 @@ export async function reconcileSetsFromCloud(db, userId) {
     await setDecimalColumns.resolve(() => probeSetDecimalColumns(userId));
   }
 
+  const localExercisesById = new Map();
   const localExercisesByCloudId = new Map();
   const localSetsByCloudId = new Map();
   const localSetsBySyncId = new Map();
@@ -233,6 +234,7 @@ export async function reconcileSetsFromCloud(db, userId) {
 
     if (cloudExerciseInstanceId !== null) {
       localExercisesByCloudId.set(cloudExerciseInstanceId, localExercise);
+      localExercisesById.set(Number(localExercise.exercise_instance_id), localExercise);
     }
   }
 
@@ -277,7 +279,7 @@ export async function reconcileSetsFromCloud(db, userId) {
         cloudSet.cloud_exercise_instance_id,
         null
       );
-      const parentExercise = localExercisesByCloudId.get(cloudExerciseInstanceId);
+      const exerciseForCloudId = localExercisesByCloudId.get(cloudExerciseInstanceId);
       // Reassigned below for a set the phone already has, when the cloud only
       // holds its weight or RPE cut off.
       let comparableCloudSet = getComparableSetSnapshot(cloudSet);
@@ -285,7 +287,7 @@ export async function reconcileSetsFromCloud(db, userId) {
       if (
         cloudSetId === null ||
         cloudExerciseInstanceId === null ||
-        !parentExercise
+        !exerciseForCloudId
       ) {
         continue;
       }
@@ -300,12 +302,26 @@ export async function reconcileSetsFromCloud(db, userId) {
         continue;
       }
 
+      // The sync id first, as the exercises are matched.
       const localSet =
-        localSetsByCloudId.get(cloudSetId) ??
         localSetsBySyncId.get(cloudSyncId) ??
+        localSetsByCloudId.get(cloudSetId) ??
         acceptLocalIdMatch(localSetsByRemoteLocalId.get(localSetId), cloudSyncId) ??
         acceptLocalIdMatch(localSetsByLocalId.get(localSetId), cloudSyncId) ??
         null;
+      // Two exercises here can point at the same cloud row (an older build let
+      // a new one take over an old one's). A set that already sits in one of
+      // them stays there, or the old weights land in the newer exercise.
+      const ownExercise = localSet
+        ? localExercisesById.get(Number(localSet.exercise_instance_id))
+        : null;
+      const parentExercise =
+        ownExercise &&
+        parseCloudExerciseInstanceId(
+          resolveSideBySideCloudId(ownExercise, "cloud_exercise_instance_id")
+        ) === cloudExerciseInstanceId
+          ? ownExercise
+          : exerciseForCloudId;
 
       // A cloud row that does not say whether its rest was counted keeps the
       // phone's flag (withKnownRestCounted).
