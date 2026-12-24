@@ -87,6 +87,7 @@ import { AuthProvider, useAuth } from './src/Contexts/AuthContext';
 import { ThemeModeProvider, useThemeMode } from './src/Contexts/ThemeContext';
 import { LocalizationProvider, t, useTranslation } from './src/Localization';
 import { ExerciseViewSettingsProvider } from './src/Contexts/ExerciseViewSettingsContext';
+import { WorkoutBarInsetContext } from './src/Contexts/WorkoutBarInsetContext';
 import PrivacyConsentGate from "./src/Resources/Components/PrivacyConsentGate/PrivacyConsentGate";
 import ToastHost, { showToast } from "./src/Resources/Components/Toast/Toast";
 import SetEditorKeyboardToolbar from "./src/Resources/Components/SetEditorBar/SetEditorBar";
@@ -161,6 +162,8 @@ function RootNavigator() {
   const notificationResponseRetryRef = useRef(null);
   const liveWorkoutLinkRetryRef = useRef(null);
   const [currentRouteName, setCurrentRouteName] = useState(null);
+  // What the floating workout bar covers of the screens under it.
+  const [workoutBarInset, setWorkoutBarInset] = useState(0);
 
   const navTheme =
     colorScheme === "dark"
@@ -383,6 +386,7 @@ function RootNavigator() {
   
   return (
     <KeyboardProvider>
+      <WorkoutBarInsetContext.Provider value={workoutBarInset}>
       <View style={{ flex: 1, backgroundColor: theme.background }}>
         <View style={{ flex: 1 }}>
           <NavigationContainer
@@ -495,6 +499,7 @@ function RootNavigator() {
           <ThemedBottomNavigation
             currentRouteName={currentRouteName}
             navigationRef={navigationRef}
+            onWorkoutBarInsetChange={setWorkoutBarInset}
           />
         ) : null}
 
@@ -502,6 +507,7 @@ function RootNavigator() {
             exercises" on the screen you went back to. */}
         {isAuthenticated ? <ToastHost /> : null}
       </View>
+      </WorkoutBarInsetContext.Provider>
 
       {/* Gives every field - numeric ones included - a Done button, and the
           weight bar of a set being edited in its middle. */}

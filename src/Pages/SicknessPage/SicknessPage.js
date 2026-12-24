@@ -11,6 +11,7 @@ import {
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useFocusEffect } from "@react-navigation/native";
 import { useSQLiteContext } from "expo-sqlite";
+import { useRoomForWorkoutBar } from "@contexts/WorkoutBarInsetContext";
 import { useTranslation } from "@localization";
 
 import styles from "./SicknessPageStyle";
@@ -77,6 +78,7 @@ export default function SicknessPage() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
   const db = useSQLiteContext();
+  const footerStyle = useRoomForWorkoutBar(styles.footer);
   const todayLabel = getTodayLabel();
   const [startDate, setStartDate] = useState(todayLabel);
   const [endDate, setEndDate] = useState("");
@@ -366,7 +368,7 @@ export default function SicknessPage() {
         ))}
       </ScrollView>
 
-      <View style={[styles.footer, { borderTopColor: cardBorder }]}>
+      <View style={[footerStyle, { borderTopColor: cardBorder }]}>
         <ThemedButton
           title={t("calendar.sickness.newPeriod")}
           variant="primary"

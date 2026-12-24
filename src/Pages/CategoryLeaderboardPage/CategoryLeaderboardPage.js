@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, RefreshControl, TouchableOpacity, View, useColorScheme } from "react-native";
+import { RefreshControl, TouchableOpacity, View, useColorScheme } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
+import { useWorkoutBarInset } from "@contexts/WorkoutBarInsetContext";
 import { useTranslation } from "@localization";
 
 import styles from "./CategoryLeaderboardPageStyle";
@@ -15,7 +16,7 @@ import RankRow, { ListGapRow } from "./Components/RankRow";
 import { categoryLeaderboardService, gymService } from "@services";
 import { Colors } from "@resources/GlobalStyling/colors";
 import GenderSegment, { getSessionGender } from "@resources/Components/GenderSegment/GenderSegment";
-import { ThemedStateBlock, ThemedText, ThemedView } from "@resources/ThemedComponents";
+import { PageFlatList, ThemedStateBlock, ThemedText, ThemedView } from "@resources/ThemedComponents";
 import {
   RULE_PARAMS,
   activeFilterLabel,
@@ -95,6 +96,7 @@ function countryName(code, t) {
 export default function CategoryLeaderboardPage() {
   const navigation = useNavigation();
   const route = useRoute();
+  const workoutBarInset = useWorkoutBarInset();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
   const { t } = useTranslation();
@@ -477,7 +479,7 @@ export default function CategoryLeaderboardPage() {
 
   return (
     <ThemedView safe={["top", "left", "right"]} style={styles.container}>
-      <FlatList
+      <PageFlatList
         style={styles.list}
         contentContainerStyle={[styles.listContent, showMe ? styles.listContentPinned : null]}
         showsVerticalScrollIndicator={false}
@@ -559,7 +561,14 @@ export default function CategoryLeaderboardPage() {
       />
 
       {meCard ? (
-        <View style={[styles.pinned, isUpdating ? styles.dimmed : null]} pointerEvents="box-none">
+        <View
+          style={[
+            styles.pinned,
+            { bottom: styles.pinned.bottom + workoutBarInset },
+            isUpdating ? styles.dimmed : null,
+          ]}
+          pointerEvents="box-none"
+        >
           {meCard}
         </View>
       ) : null}

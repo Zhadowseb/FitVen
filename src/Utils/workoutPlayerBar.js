@@ -51,3 +51,13 @@ export function treadmillPosition(state, timeline) {
 
   return { kind: step.kind === "pause" ? "rest" : step.kind };
 }
+
+/**
+ * A page's content style with room after its last item for the bar floating
+ * over it: `inset` on top of the bottom padding the page already has.
+ */
+export function withRoomForBar(style, inset) {
+  const own = style?.paddingBottom ?? style?.paddingVertical ?? style?.padding ?? 0;
+
+  return { ...style, paddingBottom: (Number(own) || 0) + inset };
+}

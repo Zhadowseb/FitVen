@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  FlatList,
   ScrollView,
   TouchableOpacity,
   View,
@@ -9,6 +8,7 @@ import {
 } from "react-native";
 import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useWorkoutBarInset } from "@contexts/WorkoutBarInsetContext";
 import { useTranslation } from "@localization";
 
 import styles from "./GymExerciseLeaderboardPageStyle";
@@ -18,6 +18,7 @@ import LeaderboardRow from "@resources/Components/GymLeaderboard/LeaderboardRow"
 import RadialGlow from "@resources/Components/GymLeaderboard/RadialGlow";
 import ScopeToggle from "@resources/Components/GymLeaderboard/ScopeToggle";
 import {
+  PageFlatList,
   ThemedHeader,
   ThemedStateBlock,
   ThemedText,
@@ -139,6 +140,7 @@ export default function GymExerciseLeaderboardPage({ national: nationalProp = fa
   const navigation = useNavigation();
   const route = useRoute();
   const insets = useSafeAreaInsets();
+  const workoutBarInset = useWorkoutBarInset();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
   const { t } = useTranslation();
@@ -479,7 +481,7 @@ export default function GymExerciseLeaderboardPage({ national: nationalProp = fa
         </View>
       </ThemedHeader>
 
-      <FlatList
+      <PageFlatList
         style={styles.content}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
@@ -569,7 +571,7 @@ export default function GymExerciseLeaderboardPage({ national: nationalProp = fa
         <View
           style={[
             styles.pinnedMe,
-            { bottom: insets.bottom + 12, backgroundColor: theme.cardBackground, borderColor: theme.cardBorder },
+            { bottom: insets.bottom + 12 + workoutBarInset, backgroundColor: theme.cardBackground, borderColor: theme.cardBorder },
           ]}
         >
           <LeaderboardRow lift={me} unit={unit} showGym={national} />

@@ -19,3 +19,4 @@ export { default as ThemedSegmentedControl } from "./ThemedSegmentedControl";
 export { default as ThemedEditableCell} from "./ThemedEditableCell";
 export { default as ThemedDateWheelPicker } from "./ThemedDateWheelPicker";
 export { default as UserAvatar } from "./UserAvatar";
+export { PageFlatList, PageScrollView } from "./PageScroll";

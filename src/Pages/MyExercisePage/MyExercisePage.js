@@ -25,6 +25,7 @@ import {
   savedValuesFromDraft,
   savedValuesFromExercise,
 } from "./myExerciseDraft";
+import { useRoomForWorkoutBar } from "@contexts/WorkoutBarInsetContext";
 import { useTranslation } from "@localization";
 import { exerciseService } from "@services";
 import { showToast } from "@resources/Components/Toast/Toast";
@@ -99,6 +100,7 @@ export default function MyExercisePage() {
   const navigation = useNavigation();
   const route = useRoute();
   const db = useSQLiteContext();
+  const footerStyle = useRoomForWorkoutBar(styles.footer);
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
   const isLight = colorScheme === "light";
@@ -864,6 +866,7 @@ export default function MyExercisePage() {
         scroll
         bottomOffset={KEYBOARD_BOTTOM_OFFSET}
         contentContainerStyle={styles.scrollContent}
+        roomForWorkoutBar={!isReady}
         scrollViewProps={{ showsVerticalScrollIndicator: false }}
       >
         {header}
@@ -873,7 +876,7 @@ export default function MyExercisePage() {
       {isReady ? (
         <View
           style={[
-            styles.footer,
+            footerStyle,
             { backgroundColor: theme.background, borderTopColor: theme.hairline },
           ]}
         >

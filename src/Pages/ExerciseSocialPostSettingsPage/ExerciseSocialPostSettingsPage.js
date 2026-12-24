@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  FlatList,
   TextInput,
   View,
   useColorScheme,
@@ -16,6 +15,7 @@ import { Colors } from "../../Resources/GlobalStyling/colors";
 import Library from "../../Resources/Icons/UI-icons/Library";
 import Search from "../../Resources/Icons/UI-icons/Search";
 import {
+  PageFlatList,
   ThemedCard,
   ThemedHeader,
   ThemedStateBlock,
@@ -311,7 +311,7 @@ export default function ExerciseSocialPostSettingsPage() {
       {loading ? (
         <ThemedStateBlock fill variant="loading" message={t("exercises.loading")} />
       ) : (
-        <FlatList
+        <PageFlatList
           data={filteredExercises}
           keyExtractor={(item) =>
             `${getExerciseCloudId(item) ?? item.exercise_name}`

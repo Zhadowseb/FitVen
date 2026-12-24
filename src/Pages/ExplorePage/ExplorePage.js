@@ -19,7 +19,7 @@ import Library from "@resources/Icons/UI-icons/Library";
 import MapPin from "@resources/Icons/UI-icons/MapPin";
 import Search from "@resources/Icons/UI-icons/Search";
 import Star from "@resources/Icons/UI-icons/Star";
-import { ThemedText, ThemedView, UserAvatar } from "@resources/ThemedComponents";
+import { PageScrollView, ThemedText, ThemedView, UserAvatar } from "@resources/ThemedComponents";
 import { formatTimeAgo } from "@utils/dateUtils";
 import { getWorkoutCoverImage } from "@utils/workoutCoverImages";
 import { workoutDisplayName } from "@utils/workoutTypeLabel";
@@ -290,7 +290,7 @@ export default function ExplorePage() {
 
   return (
     <ThemedView safe={["top", "left", "right"]} style={styles.container}>
-      <ScrollView
+      <PageScrollView
         style={styles.content}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -592,7 +592,7 @@ export default function ExplorePage() {
             </ScrollView>
           </>
         ) : null}
-      </ScrollView>
+      </PageScrollView>
 
       {/* Your centre, set by hand - or back to the one you train in most. */}
       <ChangeGymSheet

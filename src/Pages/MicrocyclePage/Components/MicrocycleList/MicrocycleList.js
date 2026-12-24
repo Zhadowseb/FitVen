@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import {
   Alert,
-  FlatList,
   Image,
   Modal,
   Pressable,
@@ -38,6 +37,7 @@ import { programService } from "../../../../Services";
 import { useTranslation } from "@localization";
 
 import {
+  PageFlatList,
         ThemedText,
         ThemedBottomSheet,
         ThemedModal,
@@ -953,7 +953,7 @@ const MicrocycleList = ({
 
   return (
     <>
-    <FlatList
+    <PageFlatList
       keyboardShouldPersistTaps="handled"
       data={microcycles}
       renderItem={renderItem}

@@ -1,11 +1,12 @@
 import { useCallback, useMemo, useState } from "react";
-import { Platform, ScrollView, Switch, TouchableOpacity, View, useColorScheme } from "react-native";
+import { Platform, Switch, TouchableOpacity, View, useColorScheme } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useSQLiteContext } from "expo-sqlite";
 import { formatNumber, getLocaleTag, useTranslation } from "@localization";
 
 import { Colors, withAlpha } from "../../Resources/GlobalStyling/colors";
 import {
+  PageScrollView,
   ThemedBottomSheet,
   ThemedSegmentedControl,
   ThemedText,
@@ -230,7 +231,7 @@ export default function StepsPage() {
 
   return (
     <ThemedView safe={["top", "left", "right"]}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <PageScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* header */}
         <View style={styles.header}>
           <TouchableOpacity
@@ -515,7 +516,7 @@ export default function StepsPage() {
             </View>
           </>
         ) : null}
-      </ScrollView>
+      </PageScrollView>
 
       <ThemedBottomSheet visible={targetSheetVisible} onClose={() => setTargetSheetVisible(false)}>
         <View style={styles.sheetBody}>

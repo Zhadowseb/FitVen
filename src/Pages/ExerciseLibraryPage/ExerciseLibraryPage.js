@@ -1,5 +1,5 @@
 import { StatusBar } from "expo-status-bar";
-import { Alert, ScrollView, View, useColorScheme } from "react-native";
+import { Alert, View, useColorScheme } from "react-native";
 import { useCallback, useRef, useState } from "react";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useSQLiteContext } from "expo-sqlite";
@@ -10,6 +10,7 @@ import { useAuth } from "../../Contexts/AuthContext";
 import { Colors } from "../../Resources/GlobalStyling/colors";
 import RepeatWorkoutSheet from "../../Resources/Components/RepeatWorkoutSheet";
 import {
+  PageScrollView,
   ThemedDateWheelPicker,
   ThemedStateBlock,
   ThemedText,
@@ -255,7 +256,7 @@ export default function ExerciseLibraryPage() {
 
   return (
     <ThemedView safe={["top", "left", "right"]} style={styles.container}>
-      <ScrollView
+      <PageScrollView
         style={styles.content}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -319,7 +320,7 @@ export default function ExerciseLibraryPage() {
           <TrainLibraryGrid />
           <TrainTools />
         </View>
-      </ScrollView>
+      </PageScrollView>
 
       <RepeatWorkoutSheet
         visible={Boolean(repeatTarget)}

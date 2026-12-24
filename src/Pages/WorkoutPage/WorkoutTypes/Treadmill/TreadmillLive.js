@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, Text, Vibration, View, useColorScheme } from "react-native";
+import { Pressable, Text, Vibration, View, useColorScheme } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useSQLiteContext } from "expo-sqlite";
 import { useTranslation } from "@localization";
 
 import { Colors, withAlpha } from "../../../../Resources/GlobalStyling/colors";
-import { ThemedConfirmModal, ThemedText } from "../../../../Resources/ThemedComponents";
+import { PageScrollView, ThemedConfirmModal, ThemedText } from "../../../../Resources/ThemedComponents";
 import Checkmark from "../../../../Resources/Icons/UI-icons/Checkmark";
 import Play from "../../../../Resources/Icons/UI-icons/Play";
 import { treadmillService } from "../../../../Services";
@@ -301,7 +301,7 @@ export default function TreadmillLive({ workoutId, timeline, session, clock }) {
 
   return (
     <View style={styles.flex}>
-      <ScrollView contentContainerStyle={styles.liveContent}>
+      <PageScrollView contentContainerStyle={styles.liveContent}>
         <View style={styles.liveTopBar}>
           <Pressable
             accessibilityRole="button"
@@ -473,7 +473,7 @@ export default function TreadmillLive({ workoutId, timeline, session, clock }) {
             </>
           )}
         </View>
-      </ScrollView>
+      </PageScrollView>
 
       <ThemedConfirmModal
         visible={endConfirmVisible}

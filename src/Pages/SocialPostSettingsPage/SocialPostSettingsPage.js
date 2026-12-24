@@ -1,7 +1,6 @@
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
-  ScrollView,
   Switch,
   TouchableOpacity,
   View,
@@ -20,6 +19,7 @@ import TailArrowUpRight from "../../Resources/Icons/UI-icons/TailArrowUpRight";
 import { socialPostService } from "../../Services";
 import Star from "../../Resources/Icons/UI-icons/Star";
 import {
+  PageScrollView,
   ThemedCard,
   ThemedHeader,
   ThemedText,
@@ -322,7 +322,7 @@ export default function SocialPostSettingsPage() {
         </View>
       </ThemedHeader>
 
-      <ScrollView
+      <PageScrollView
         style={styles.content}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -622,7 +622,7 @@ export default function SocialPostSettingsPage() {
             />
           </TouchableOpacity>
         </ThemedCard>
-      </ScrollView>
+      </PageScrollView>
     </ThemedView>
   );
 }

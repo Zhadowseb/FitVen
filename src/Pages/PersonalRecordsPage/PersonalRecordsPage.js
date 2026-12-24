@@ -1,5 +1,5 @@
 import { StatusBar } from "expo-status-bar";
-import { ScrollView, View, useColorScheme } from "react-native";
+import { View, useColorScheme } from "react-native";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useSQLiteContext } from "expo-sqlite";
@@ -9,6 +9,7 @@ import styles from "./PersonalRecordsPageStyle";
 import { Colors } from "../../Resources/GlobalStyling/colors";
 import { useAnimationsEnabled } from "../../Resources/Components/animationHooks";
 import {
+  PageScrollView,
   ThemedHeader,
   ThemedStateBlock,
   ThemedText,
@@ -105,7 +106,7 @@ const PersonalRecordsPage = () => {
         </View>
       </ThemedHeader>
 
-      <ScrollView
+      <PageScrollView
         style={styles.content}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -122,7 +123,7 @@ const PersonalRecordsPage = () => {
             onOpenStatistics={() => navigation.navigate("StatisticsPage")}
           />
         )}
-      </ScrollView>
+      </PageScrollView>
 
       <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
     </ThemedView>

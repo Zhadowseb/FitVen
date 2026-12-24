@@ -1,11 +1,11 @@
 import { useEffect } from "react";
-import { ScrollView, TouchableOpacity, View, useColorScheme } from "react-native";
+import { TouchableOpacity, View, useColorScheme } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { useNavigation } from "@react-navigation/native";
 import { formatNumber, getLocaleTag, useTranslation } from "@localization";
 
 import { Colors } from "../../Resources/GlobalStyling/colors";
-import { ThemedText, ThemedView } from "../../Resources/ThemedComponents";
+import { PageScrollView, ThemedText, ThemedView } from "../../Resources/ThemedComponents";
 import ScienceLink from "../../Resources/Components/ScienceLink";
 import ChevronLeft from "../../Resources/Icons/UI-icons/ChevronLeft";
 import { getArticleById } from "../../Resources/Knowledge";
@@ -88,7 +88,7 @@ export default function KnowledgeArticlePage({ route }) {
 
   return (
     <ThemedView safe={["top", "left", "right"]}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <PageScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* header */}
         <View style={styles.header}>
           <TouchableOpacity
@@ -237,7 +237,7 @@ export default function KnowledgeArticlePage({ route }) {
             </ThemedText>
           </View>
         )}
-      </ScrollView>
+      </PageScrollView>
     </ThemedView>
   );
 }

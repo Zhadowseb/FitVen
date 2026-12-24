@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { Pressable, ScrollView, Text, View, useColorScheme } from "react-native";
+import { Pressable, Text, View, useColorScheme } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useSQLiteContext } from "expo-sqlite";
 import { useTranslation } from "@localization";
 
 import { Colors, withAlpha } from "../../../../Resources/GlobalStyling/colors";
-import { ThemedText } from "../../../../Resources/ThemedComponents";
+import { PageScrollView, ThemedText } from "../../../../Resources/ThemedComponents";
 import ArrowLeft from "../../../../Resources/Icons/UI-icons/ArrowLeft";
 import Checkmark from "../../../../Resources/Icons/UI-icons/Checkmark";
 import Fire from "../../../../Resources/Icons/UI-icons/Fire";
@@ -132,7 +132,7 @@ export default function TreadmillPlan({ workoutId, title, timeline, hasStarted, 
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.planContent}>
+      <PageScrollView contentContainerStyle={styles.planContent}>
         {sectionCard({
           step: warmup,
           type: "WARMUP",
@@ -291,7 +291,7 @@ export default function TreadmillPlan({ workoutId, title, timeline, hasStarted, 
             </Text>
           </Pressable>
         </View>
-      </ScrollView>
+      </PageScrollView>
 
       <SegmentEditModal
         step={editing}

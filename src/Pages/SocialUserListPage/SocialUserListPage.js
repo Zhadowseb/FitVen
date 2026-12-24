@@ -1,7 +1,6 @@
 import { StatusBar } from "expo-status-bar";
 import {
   Pressable,
-  ScrollView,
   View,
   useColorScheme,
 } from "react-native";
@@ -14,6 +13,7 @@ import { Colors } from "../../Resources/GlobalStyling/colors";
 import { useAuth } from "../../Contexts/AuthContext";
 import { socialService } from "../../Services";
 import {
+  PageScrollView,
   ThemedButton,
   ThemedCard,
   ThemedConfirmModal,
@@ -204,7 +204,7 @@ const SocialUserListPage = () => {
         </View>
       </ThemedHeader>
 
-      <ScrollView
+      <PageScrollView
         style={styles.content}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -335,7 +335,7 @@ const SocialUserListPage = () => {
             </ThemedText>
           </ThemedCard>
         )}
-      </ScrollView>
+      </PageScrollView>
 
       <ThemedConfirmModal
         visible={Boolean(unfollowTarget)}

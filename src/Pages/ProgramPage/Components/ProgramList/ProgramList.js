@@ -3,7 +3,6 @@ import {
   Alert,
   Image,
   RefreshControl,
-  ScrollView,
   TouchableOpacity,
   View,
   useColorScheme,
@@ -21,6 +20,7 @@ import Checkmark from "../../../../Resources/Icons/UI-icons/Checkmark";
 import { getWorkoutIconConfig } from "../../../../Resources/Icons/WorkoutLabels";
 import { getWorkoutCoverImage } from "../../../../Utils/workoutCoverImages";
 import {
+  PageScrollView,
   ThemedCard,
   ThemedButton,
   ThemedText,
@@ -269,7 +269,7 @@ const ProgramList = ({ refreshKey, onCreateProgram }) => {
     null;
 
   return (
-    <ScrollView
+    <PageScrollView
       contentContainerStyle={styles.listContainer}
       showsVerticalScrollIndicator={false}
       refreshControl={
@@ -783,7 +783,7 @@ const ProgramList = ({ refreshKey, onCreateProgram }) => {
           </TouchableOpacity>
         </View>
       )}
-    </ScrollView>
+    </PageScrollView>
   );
 };
 

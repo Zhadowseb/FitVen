@@ -5,6 +5,7 @@ import {
   KeyboardAwareScrollView,
 } from "react-native-keyboard-controller";
 
+import { useRoomForWorkoutBar } from "@contexts/WorkoutBarInsetContext";
 import { setEditorBar } from "@utils/setEditorBar";
 
 // Kept as an empty shim so ThemedTextInput and ThemedEditableCell can keep
@@ -27,9 +28,17 @@ const ThemedKeyboardProtection = ({
   style,
   bottomOffset = 24,
   footer = null,
+  // False on a page whose own pinned footer already clears the workout bar.
+  roomForWorkoutBar = true,
 }) => {
   const scrollProps = scrollViewProps ?? {};
   const scrollRef = useRef(null);
+  const contentStyle = [
+    styles.scrollContent,
+    scrollProps.contentContainerStyle,
+    contentContainerStyle,
+  ];
+  const contentStyleWithRoom = useRoomForWorkoutBar(contentStyle);
   const ownScrollEnabled = scrollProps.scrollEnabled !== false;
 
   // A finger dragging the reps carousel over the keyboard turns this page's
@@ -57,11 +66,7 @@ const ThemedKeyboardProtection = ({
       bottomOffset={bottomOffset}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
-      contentContainerStyle={[
-        styles.scrollContent,
-        scrollProps.contentContainerStyle,
-        contentContainerStyle,
-      ]}
+      contentContainerStyle={roomForWorkoutBar ? contentStyleWithRoom : contentStyle}
     >
       {children}
     </KeyboardAwareScrollView>

@@ -1,12 +1,12 @@
 import { StatusBar } from "expo-status-bar";
-import { ScrollView, TouchableOpacity, View, useColorScheme } from "react-native";
+import { TouchableOpacity, View, useColorScheme } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useTranslation } from "@localization";
 
 import styles from "./ExploreEmptyPageStyle";
 import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
 import ArrowLeft from "@resources/Icons/UI-icons/ArrowLeft";
-import { ThemedText, ThemedView } from "@resources/ThemedComponents";
+import { PageScrollView, ThemedText, ThemedView } from "@resources/ThemedComponents";
 
 /**
  * A page under Explore that has nothing in it yet - programs to choose from,
@@ -22,7 +22,7 @@ export default function ExploreEmptyPage({ title, emptyTitle, emptyBody, icon, t
 
   return (
     <ThemedView safe={["top", "left", "right"]} style={styles.container}>
-      <ScrollView style={styles.content} contentContainerStyle={styles.scrollContent}>
+      <PageScrollView style={styles.content} contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
           <TouchableOpacity
             accessibilityRole="button"
@@ -53,7 +53,7 @@ export default function ExploreEmptyPage({ title, emptyTitle, emptyBody, icon, t
             {emptyBody}
           </ThemedText>
         </View>
-      </ScrollView>
+      </PageScrollView>
 
       <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
     </ThemedView>

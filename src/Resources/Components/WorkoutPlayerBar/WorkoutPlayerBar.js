@@ -45,13 +45,18 @@ function PauseGlyph({ color }) {
  * The workout in progress, above the tabs on every screen but its own - the
  * bar under a song that is playing. Its name, where in it you are, and its
  * clock; the square pauses and resumes it, the rest of the bar opens it.
+ * It floats over the page, which is seen all the way round it.
  *
+ *   bottom          how far up it floats: the height of the tabs under it
+ *   onHeightChange  told how much of the page it covers, the air included
  *   mode      "running" | "paused" | "ready" (planned today, not started:
  *             the square starts it and there is no clock yet)
  *   timeText  the clock, or a rest's countdown while one runs
  *   isRest    the clock is a rest counting down, drawn in the rest colour
  */
 export default function WorkoutPlayerBar({
+  bottom = 0,
+  onHeightChange,
   title,
   subtitle = null,
   timeText = null,
@@ -77,8 +82,13 @@ export default function WorkoutPlayerBar({
 
   // Two buttons side by side, not one inside the other: a screen reader
   // reads a button as one thing and would never reach a second one in it.
+  // Only the bar takes a touch (box-none); beside it the page does.
   return (
-    <View style={styles.wrap}>
+    <View
+      pointerEvents="box-none"
+      onLayout={(event) => onHeightChange?.(Math.ceil(event.nativeEvent.layout.height))}
+      style={[styles.wrap, { bottom }]}
+    >
       <View
         style={[
           styles.bar,
@@ -86,7 +96,6 @@ export default function WorkoutPlayerBar({
             backgroundColor: theme.cardBackground,
             borderColor: theme.cardBorder,
             shadowColor: "#000",
-            opacity: disabled ? 0.72 : 1,
           },
         ]}
       >
@@ -98,7 +107,11 @@ export default function WorkoutPlayerBar({
           onPress={onToggle}
           style={({ pressed }) => [
             styles.toggle,
-            { backgroundColor: withAlpha(theme.primary, pressed ? 0.28 : 0.16) },
+            {
+              backgroundColor: withAlpha(theme.primary, pressed ? 0.28 : 0.16),
+              // What is in the bar dims, never the bar: the page is under it.
+              opacity: disabled ? 0.72 : 1,
+            },
           ]}
         >
           {isRunning ? (
@@ -113,7 +126,7 @@ export default function WorkoutPlayerBar({
           accessibilityLabel={[t("nav.player.open", { workout: title }), line, timeText].filter(Boolean).join(", ")}
           disabled={disabled}
           onPress={onOpen}
-          style={({ pressed }) => [styles.open, { opacity: pressed ? 0.75 : 1 }]}
+          style={({ pressed }) => [styles.open, { opacity: disabled ? 0.72 : pressed ? 0.75 : 1 }]}
         >
           <View style={styles.text}>
             <Text style={[styles.title, { color: theme.title }]} numberOfLines={1}>

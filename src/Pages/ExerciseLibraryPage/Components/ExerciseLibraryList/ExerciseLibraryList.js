@@ -1,6 +1,5 @@
 import {
   ActivityIndicator,
-  FlatList,
   Pressable,
   ScrollView,
   TextInput,
@@ -40,6 +39,7 @@ import {
 import { pickerNameKey } from "../../../../Utils/exercisePickerSession";
 import { popularLibraryEntries } from "../../../../Utils/exercisePopularity";
 import {
+  PageFlatList,
   ThemedModal,
   ThemedText,
   ThemedTitle,
@@ -1313,7 +1313,7 @@ const ExerciseLibraryList = ({
           holding a body-map image and an SVG overlay were all mounted at
           once, and every keystroke in the search field rebuilt the lot.
         */}
-        <FlatList
+        <PageFlatList
           data={filteredExercises}
           keyExtractor={(exercise) => exercise.exercise_name}
           keyboardShouldPersistTaps="handled"
@@ -1322,6 +1322,7 @@ const ExerciseLibraryList = ({
           initialNumToRender={VISIBLE_EXERCISE_COUNT}
           windowSize={5}
           style={styles.pickerExerciseList}
+          contentContainerStyle={styles.pickerExerciseListContent}
           ListEmptyComponent={
             isLoadingExercises && exercises.length === 0 ? (
               <View style={styles.pickerEmptyState}>
@@ -1656,7 +1657,7 @@ const ExerciseLibraryList = ({
 
   return (
     <>
-      <FlatList
+      <PageFlatList
         data={filteredExercises}
         keyExtractor={catalogKeyExtractor}
         renderItem={renderCatalogRow}

@@ -31,6 +31,7 @@ import CalendarWeekRows, {
   getWorkoutTypeIcon,
 } from "./Components/CalendarWeekRows/CalendarWeekRows";
 import {
+  PageScrollView,
   ThemedBottomSheet,
   ThemedHeader,
   ThemedStateBlock,
@@ -1011,7 +1012,7 @@ const WorkoutCalendarPage = () => {
           scrollEventThrottle={16}
         >
           {weekPages.map((weekPage) => (
-            <ScrollView
+            <PageScrollView
               key={weekPage.key}
               style={[styles.monthPage, { width: pageWidth }]}
               contentContainerStyle={styles.monthPageContent}
@@ -1073,7 +1074,7 @@ const WorkoutCalendarPage = () => {
                 onOpenDay={openDaySheet}
                 palette={gridPalette}
               />
-            </ScrollView>
+            </PageScrollView>
           ))}
         </ScrollView>
       ) : (
@@ -1088,7 +1089,7 @@ const WorkoutCalendarPage = () => {
           scrollEventThrottle={16}
         >
           {monthPages.map((monthPage) => (
-            <ScrollView
+            <PageScrollView
               key={monthPage.key}
               style={[styles.monthPage, { width: pageWidth }]}
               contentContainerStyle={styles.monthPageContent}
@@ -1244,7 +1245,7 @@ const WorkoutCalendarPage = () => {
                     onPressDay={openDaySheet}
                   />
                 </View>
-            </ScrollView>
+            </PageScrollView>
           ))}
         </ScrollView>
       )}

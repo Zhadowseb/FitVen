@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   Alert,
   AppState,
-  FlatList,
   Pressable,
   RefreshControl,
   TouchableOpacity,
@@ -48,6 +47,7 @@ import { requestOpenQuickWorkoutMenu } from "../../Utils/quickWorkoutMenuEvents"
 import { workoutDisplayName, workoutTypeLabel } from "@utils/workoutTypeLabel";
 
 import {
+  PageFlatList,
   ThemedBottomSheet,
   ThemedConfirmModal,
   ThemedText,
@@ -1019,7 +1019,7 @@ export default function FeedPage() {
 
   return (
     <ThemedView safe={["top", "left", "right"]} style={styles.container}>
-      <FlatList
+      <PageFlatList
         style={styles.content}
         contentContainerStyle={styles.contentContainer}
         data={workoutSummaryPosts}

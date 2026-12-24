@@ -2,9 +2,13 @@ import { StyleSheet } from "react-native";
 
 // Layout only; the colours come from the theme in WorkoutPlayerBar.js.
 export default StyleSheet.create({
-  // In the column above the tabs, not over the screen: nothing on a screen
-  // goes under it, and Android only takes a tap inside its parent's bounds.
+  // Floats over the screen, just above the tabs, with nothing drawn behind
+  // it. Its parent has to be the full-screen view in App.js, not the tabs:
+  // Android only takes a tap inside the parent's bounds.
   wrap: {
+    position: "absolute",
+    left: 0,
+    right: 0,
     paddingHorizontal: 10,
     paddingTop: 6,
     paddingBottom: 8,
