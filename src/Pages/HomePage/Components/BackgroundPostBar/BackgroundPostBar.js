@@ -72,7 +72,7 @@ export default function BackgroundPostBar() {
       </View>
 
       <View style={styles.message}>
-        <ThemedText style={styles.text} setColor={failed ? tone : theme.title} numberOfLines={2}>
+        <ThemedText style={styles.text} setColor={failed ? tone : theme.title} numberOfLines={3}>
           {failed
             ? t("home.backgroundPost.failed")
             : posted
@@ -82,7 +82,7 @@ export default function BackgroundPostBar() {
 
         {/* Why, so "failed" is something that can be told to somebody. */}
         {failed && reason ? (
-          <ThemedText style={styles.reason} setColor={theme.quietText} numberOfLines={2}>
+          <ThemedText style={styles.reason} setColor={theme.quietText} numberOfLines={3}>
             {reason}
           </ThemedText>
         ) : null}
