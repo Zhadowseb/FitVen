@@ -12,6 +12,7 @@ Business logic and multi-step flows. The cloud sync engine is
 ```
 cloudSyncFields.js  the field tables: how a row is normalised, compared, uploaded
 cloudSyncShared.js  identity, watcher/cascade, local deletes
+ownDeletes.js       which cloud rows a delete here may take with it
 programSync.js      ─┐
 mesocycleSync.js     │ each syncs its parent first, so the chain runs
 microcycleSync.js    │ parent to child and the modules stay acyclic
@@ -150,6 +151,11 @@ under a second normalisation.
   compares that version with the cloud's to decide which edit wins. A child's
   upload looks its parent up through these (`ensureXCloudIdentity` in
   `cloudSyncShared.js`), so do not route a version through them.
+- A row's place in the cloud does not prove whose it is: another record's rows
+  can lie under it. So queue what lies under a row before removing it
+  (`queueCloudDeletesUnder` in `ownDeletes.js`), and act on a cloud delete mark
+  only when `isConfirmedCloudDelete` says that very row was deleted.
+  `node scripts/test-delete-keeps-other-workouts.js` covers it.
 - Cloud sync is never triggered directly. Always `syncXInBackground(db)` or
   `enqueueSync()`, which serialise everything through one promise chain in
   `Services/syncScheduler.js`. Parallel calls break parent-before-child upload.

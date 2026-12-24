@@ -10,11 +10,13 @@ import { hasSetDecimals, resolveCloudSetDecimals } from "@utils/setDecimals";
 import { withKnownRestCounted } from "@utils/restCountUp";
 import {
   acceptLocalIdMatch,
+  isConfirmedCloudDelete,
   normalizeDeletedAt,
   normalizeSyncId,
   normalizeSyncVersion,
 } from "@utils/syncUtils";
 import {
+  EXERCISE_INSTANCE_CLOUD_TABLE,
   SET_CLOUD_SYNC_SELECT,
   SET_CLOUD_TABLE,
   ackCloudDeletionCascade,
@@ -26,14 +28,15 @@ import {
   compareEntitySyncVersions,
   createParentCloudIdCache,
   ensureExerciseInstanceCloudIdentity,
+  findForeignParentIds,
   getAuthenticatedUserId,
   getComparableSetSnapshot,
   isCloudSnapshotDeleted,
+  isLeftoverCloudDelete,
   normalizeOptionalInteger,
   parseCloudExerciseInstanceId,
   parseCloudSetId,
   probeSetDecimalColumns,
-  resolveCloudDeleteRequestedAt,
   resolveSetCloudLocalId,
   resolveSideBySideCloudId,
   restCountedColumn,
@@ -41,10 +44,12 @@ import {
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
+import { loadQueuedDeletes } from "./ownDeletes";
 import { syncExerciseInstancesWithCloud } from "./exerciseInstanceSync";
 
 export async function processQueuedSetDeletes(db, userId) {
   const queuedDeletes = await weightliftingRepository.getQueuedSetDeletes(db);
+  const ownDeletes = queuedDeletes.length ? await loadQueuedDeletes(db) : null;
   let deletedCount = 0;
 
   for (const queuedDelete of queuedDeletes) {
@@ -54,11 +59,7 @@ export async function processQueuedSetDeletes(db, userId) {
       userId,
       cloudId: parseCloudSetId(queuedDelete.cloud_set_id),
       syncId: normalizeSyncId(queuedDelete.sync_id),
-      legacyLocalId: normalizeOptionalInteger(
-        queuedDelete.remote_local_set_id,
-        null
-      ),
-      legacyLocalIdColumn: "local_set_id",
+      ownDeletes,
       deletedAt: normalizeDeletedAt(queuedDelete.deleted_at),
       syncVersion: normalizeSyncVersion(queuedDelete.sync_version, 0),
     });
@@ -196,7 +197,7 @@ export async function reconcileSetsFromCloud(db, userId) {
     return data;
   });
 
-  await claimCloudWatchers({
+  const watchedIds = await claimCloudWatchers({
     userId,
     tableName: SET_CLOUD_TABLE,
     cloudRecords: cloudSets,
@@ -260,6 +261,16 @@ export async function reconcileSetsFromCloud(db, userId) {
     localSetsByLocalId.set(localSet.sets_id, localSet);
   }
 
+  const foreignExerciseIds = await findForeignParentIds({
+    tableName: EXERCISE_INSTANCE_CLOUD_TABLE,
+    userId,
+    childRows: (cloudSets ?? []).filter(
+      (row) =>
+        !localSetsBySyncId.has(normalizeSyncId(row.sync_id)) &&
+        !localSetsByCloudId.has(parseCloudSetId(row.id))
+    ),
+    localParents: localExercisesByCloudId,
+  });
   let downloadedCount = 0;
   const pendingDeletionAcks = [];
 
@@ -284,10 +295,33 @@ export async function reconcileSetsFromCloud(db, userId) {
       // holds its weight or RPE cut off.
       let comparableCloudSet = getComparableSetSnapshot(cloudSet);
 
+      // This phone's own row was deleted. That holds wherever the row lies in
+      // the cloud: its parent may have moved to another cloud row since.
+      const isOwnDelete =
+        isConfirmedCloudDelete(cloudSet) && localSetsBySyncId.has(cloudSyncId);
+
+      // Deleted, and gone from here with its parent: only let go of it.
+      if (
+        !exerciseForCloudId &&
+        isLeftoverCloudDelete({
+          cloudRow: cloudSet,
+          watchedIds,
+          localRow:
+            localSetsBySyncId.get(cloudSyncId) ??
+            localSetsByCloudId.get(cloudSetId),
+        })
+      ) {
+        pendingDeletionAcks.push({
+          userId,
+          tableName: SET_CLOUD_TABLE,
+          cloudId: cloudSetId,
+        });
+      }
+
       if (
         cloudSetId === null ||
         cloudExerciseInstanceId === null ||
-        !exerciseForCloudId
+        (!exerciseForCloudId && !isOwnDelete)
       ) {
         continue;
       }
@@ -330,12 +364,15 @@ export async function reconcileSetsFromCloud(db, userId) {
       );
 
       if (isCloudSnapshotDeleted(cloudSet)) {
-        pendingDeletionAcks.push({
+        const deletionAck = {
           userId,
           tableName: SET_CLOUD_TABLE,
           cloudId: cloudSetId,
-          deleteRequestedAt: resolveCloudDeleteRequestedAt(cloudSet),
-        });
+        };
+
+        if (isConfirmedCloudDelete(cloudSet)) {
+          pendingDeletionAcks.push(deletionAck);
+        }
 
         if (localSet) {
           if (shouldKeepLocalEntityForCloudTombstone(localSet, cloudSet)) {
@@ -346,6 +383,10 @@ export async function reconcileSetsFromCloud(db, userId) {
           downloadedCount += 1;
         }
 
+        continue;
+      }
+
+      if (!localSet && foreignExerciseIds.has(cloudExerciseInstanceId)) {
         continue;
       }
 

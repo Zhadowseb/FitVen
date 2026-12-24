@@ -8,263 +8,19 @@
 // the cloud already has on a workout from the old workout.
 
 const assert = require("assert");
-const { DatabaseSync } = require("node:sqlite");
-const loadAppModule = require("./lib/loadAppModule");
+const {
+  OLD_VERSION, WATCHERS, cloud, cloudRow, enqueueSync, fullSync, localExercises, localNames,
+  openPhone, openWorkout, prepareWorkoutForSummaryPost, programService, rows,
+  seedWorkout, settle, weightliftingService,
+} = require("./lib/syncPhones");
 
-const load = loadAppModule;
-const { stubModule } = loadAppModule;
-
-const USER = "00000000-0000-4000-8000-000000000001";
-const OLD_VERSION = Math.floor(Date.now() / 1000) - 150 * 86400;
 const OLD_WORKOUT = 11;
 const RECENT_WORKOUT = 12;
-
-// ---- the cloud -------------------------------------------------------------
-
-const UNIQUE_NUMBER = {
-  Day: "local_day_id",
-  workout_type_instance: "local_workout_type_instance_id",
-  exercise_instance: "local_exercise_instance_id",
-};
-const WATCHERS = "sync_local_watchers";
-const same = (a, b) =>
-  a === b || (a != null && b != null && String(a) === String(b));
-let tables = {};
-let nextId = 10000;
-const rows = (table) => (tables[table] ??= []);
-
-function recountWatchers() {
-  for (const table of ["Day", "workout_type_instance", "exercise_instance", "set"]) {
-    for (const row of rows(table)) {
-      row.local_watchers = rows(WATCHERS).filter(
-        (watcher) =>
-          watcher.entity_table === table && same(watcher.entity_id, row.id)
-      ).length;
-    }
-  }
-}
-
-function runQuery(table, query) {
-  const matches = (row) => query.filters.every((filter) => filter(row));
-  const clash = (row, ownId) => {
-    const column = UNIQUE_NUMBER[table];
-
-    return column &&
-      row[column] != null &&
-      rows(table).some((other) => other.id !== ownId && same(other[column], row[column]))
-      ? { code: "23505", message: `duplicate key: ${column}` }
-      : null;
-  };
-  let result;
-
-  if (query.op === "insert") {
-    const error = clash(query.payload, null);
-    if (error) return { data: null, error };
-    result = [{ id: nextId++, is_deleting: false, deleted_at: null, ...query.payload }];
-    rows(table).push(...result);
-  } else if (query.op === "update") {
-    result = rows(table).filter(matches);
-    for (const row of result) {
-      const error = clash({ ...row, ...query.payload }, row.id);
-      if (error) return { data: null, error };
-    }
-    result.forEach((row) => Object.assign(row, query.payload));
-  } else if (query.op === "upsert") {
-    result = [].concat(query.payload);
-    if (table === WATCHERS) {
-      for (const watcher of result) {
-        const known = rows(table).some(
-          (row) =>
-            row.entity_table === watcher.entity_table &&
-            same(row.entity_id, watcher.entity_id) &&
-            row.device_id === watcher.device_id
-        );
-        if (!known) rows(table).push({ ...watcher });
-      }
-      recountWatchers();
-    }
-  } else if (query.op === "delete") {
-    result = rows(table).filter(matches);
-    tables[table] = rows(table).filter((row) => !matches(row));
-    recountWatchers();
-  } else {
-    result = rows(table).filter(matches);
-    for (const [column, ascending] of [...query.orders].reverse()) {
-      result = [...result].sort(
-        (a, b) =>
-          ((a[column] > b[column]) - (a[column] < b[column])) * (ascending ? 1 : -1)
-      );
-    }
-    if (query.head) return { count: result.length, error: null };
-    if (query.limit != null) result = result.slice(0, query.limit);
-  }
-
-  const copies = result.map((row) => ({ ...row }));
-  return query.single
-    ? { data: copies[0] ?? null, error: null }
-    : { data: copies, error: null };
-}
-
-function from(table) {
-  const query = { op: "select", filters: [], orders: [], limit: null, single: false };
-  const filter = (test) => (query.filters.push(test), builder);
-  const write = (op) => (payload) => ((query.op = op), (query.payload = payload), builder);
-  const builder = {
-    select: (_columns, options) => ((query.head = options?.head), builder),
-    eq: (column, value) => filter((row) => same(row[column], value)),
-    neq: (column, value) => filter((row) => !same(row[column], value)),
-    in: (column, values) => filter((row) => values.some((value) => same(value, row[column]))),
-    is: (column, value) => filter((row) => (row[column] ?? null) === value),
-    gt: (column, value) => filter((row) => row[column] > value),
-    gte: () => builder,
-    not: () => builder,
-    or: () => builder,
-    order: (column, { ascending = true } = {}) => (
-      query.orders.push([column, ascending]), builder
-    ),
-    limit: (count) => ((query.limit = count), builder),
-    insert: write("insert"),
-    update: write("update"),
-    upsert: write("upsert"),
-    delete: write("delete"),
-    maybeSingle: () => ((query.single = true), builder),
-    single: () => ((query.single = true), builder),
-    then: (resolve, reject) =>
-      Promise.resolve().then(() => runQuery(table, query)).then(resolve, reject),
-  };
-
-  return builder;
-}
-
-const seed = (table, row) =>
-  rows(table).push({
-    user_id: USER,
-    is_deleting: false,
-    deleted_at: null,
-    delete_requested_at: null,
-    local_watchers: 0,
-    last_updated: null,
-    sync_version: OLD_VERSION,
-    ...row,
-  });
-
-function seedWorkout({ id, number, date, exercises }) {
-  seed("Day", { id, local_day_id: id + 80, sync_id: `day${id}`, weekday: "Monday", Weekday: "Monday", date, done: true, is_sick: false });
-  seed("workout_type_instance", { id, local_workout_type_instance_id: number, sync_id: `w${id}`, cloud_day_id: id, workout_type: "Resistance", date, label: "Push", done: true, is_active: false, elapsed_time: 3000 });
-  exercises.forEach(([exerciseId, name, weight], index) => {
-    seed("exercise_instance", { id: exerciseId, local_exercise_instance_id: exerciseId + 40, sync_id: `e${exerciseId}`, cloud_workout_type_instance_id: id, exercise_name: name, exercise_order: index + 1, sets: 1, visible_columns: null, note: null, done: true, weight_mode: "total" });
-    seed("set", { id: exerciseId + 80, local_set_id: exerciseId + 600, sync_id: `s${exerciseId}`, cloud_exercise_instance_id: exerciseId, set_number: 1, personal_record: true, weight, reps: 1, done: true, failed: false, amrap: false, set_type: "working", rest_counted: false });
-  });
-}
-
-// ---- the phone -------------------------------------------------------------
-
-const auth = {
-  getSession: async () => ({ data: { session: { user: { id: USER } } }, error: null }),
-  getUser: async () => ({ data: { user: { id: USER } }, error: null }),
-  onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
-};
-const stored = {};
-stubModule("@supabase/supabase-js", {
-  createClient: () => ({ auth, from, rpc: async () => ({ data: null, error: null }), functions: { invoke: async () => ({ data: null, error: null }) } }),
-  processLock() {},
-});
-stubModule("react-native", { Platform: { OS: "android" }, AppState: { addEventListener: () => ({ remove() {} }) }, I18nManager: {}, NativeModules: {} });
-stubModule("@react-native-async-storage/async-storage", {
-  __esModule: true,
-  default: { getItem: async (key) => stored[key] ?? null, setItem: async (key, value) => { stored[key] = value; }, removeItem: async () => {}, getAllKeys: async () => [], multiRemove: async () => {} },
-});
-stubModule("expo-constants", { default: {} });
-stubModule("react-native-url-polyfill/auto", {});
-stubModule("expo-sqlite/localStorage/install", {});
-stubModule("expo-secure-store", { getItemAsync: async () => null, setItemAsync: async () => {} });
-stubModule("expo-notifications", { setNotificationHandler() {}, getPermissionsAsync: async () => ({ status: "denied" }) });
-stubModule("expo-location", { getForegroundPermissionsAsync: async () => ({ granted: false }) });
-stubModule("expo-crypto", { randomUUID: () => "this-phone" });
-
-const programService = load("src/Services/programService.js");
-const weightliftingService = load("src/Services/weightliftingService.js");
-const { enqueueSync } = load("src/Services/syncScheduler.js");
-const { prepareWorkoutForSummaryPost } = load("src/Services/cloudSync/workoutTypeInstanceSync.js");
-
-function openPhone() {
-  const sqlite = new DatabaseSync(":memory:");
-  const bind = (params) =>
-    (params.length === 1 && Array.isArray(params[0]) ? params[0] : params).map((value) =>
-      value === undefined ? null : typeof value === "boolean" ? Number(value) : value
-    );
-
-  sqlite.exec(load("src/Database/schema/location.js").locationSchemaSql);
-  sqlite.exec(load("src/Database/schema/program.js").programSchemaSql);
-  sqlite.exec(load("src/Database/schema/weightlifting.js").weightliftingSchemaSql);
-  sqlite.exec(load("src/Database/schema/running.js").runningSchemaSql);
-
-  return {
-    sqlite,
-    databasePath: "test",
-    execAsync: async (sql) => sqlite.exec(sql),
-    runAsync: async (sql, ...params) => {
-      const result = sqlite.prepare(sql).run(...bind(params));
-      return { lastInsertRowId: Number(result.lastInsertRowid), changes: Number(result.changes) };
-    },
-    getAllAsync: async (sql, ...params) =>
-      sqlite.prepare(sql).all(...bind(params)).map((row) => ({ ...row })),
-    getFirstAsync: async (sql, ...params) => {
-      const row = sqlite.prepare(sql).get(...bind(params));
-      return row ? { ...row } : null;
-    },
-    isInTransactionAsync: async () => Boolean(sqlite.isTransaction),
-  };
-}
-
-const fullSync = (db) => enqueueSync(() => programService.syncSetsWithCloud(db));
-
-// The services sync in the background. Each round lets what is queued finish
-// and gives it the chance to queue more.
-async function settle() {
-  for (let round = 0; round < 8; round += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    await enqueueSync(async () => {});
-  }
-}
-
-const describe = (exercises) =>
-  exercises.map(
-    ({ exercise_name, sets }) =>
-      `${exercise_name} ${(sets ?? []).map((set) => set.weight).join("/")}`
-  );
-
-/** The workout as its screen loads it (ExerciseList.js). */
-async function openWorkout(db, workoutId) {
-  let exercises = await weightliftingService.getWorkoutExercises(db, workoutId, { ensureHydrated: false });
-
-  if (
-    exercises.length === 0 ||
-    exercises.some((exercise) => exercise.plannedSetCount > 0 && exercise.setCount === 0)
-  ) {
-    exercises = await weightliftingService.getWorkoutExercises(db, workoutId, { ensureHydrated: true });
-  }
-
-  return describe(exercises);
-}
-
-const localExercises = (db, workoutId) =>
-  db.sqlite
-    .prepare(
-      `SELECT e.exercise_instance_id AS id, e.exercise_name AS name,
-              (SELECT group_concat(weight) FROM "Set" s WHERE s.exercise_instance_id = e.exercise_instance_id) AS weights
-       FROM Exercise_Instance e WHERE e.workout_type_instance_id = ? ORDER BY e.exercise_order, id`
-    )
-    .all(workoutId);
-const localNames = (db, workoutId) =>
-  localExercises(db, workoutId).map(({ name, weights }) => `${name} ${weights}`);
-const cloudRow = (table, id) => rows(table).find((row) => row.id === id);
-
 const OLD_WORKOUT_EXERCISES = ["Exercise B 10", "Exercise C 5"];
 
 /** A phone with the old workout and the recent workout on it, and today's quick start of the recent workout. */
 async function quickStart({ takenOverByOlderBuild = false } = {}) {
-  tables = {};
+  cloud.tables = {};
   // The old workout has the number the phone gives the next workout it makes: 3.
   seedWorkout({ id: OLD_WORKOUT, number: 3, date: "2030-01-01", exercises: [[21, "Exercise B", 10], [22, "Exercise C", 5]] });
   seedWorkout({ id: RECENT_WORKOUT, number: 40, date: "2030-01-02", exercises: [[24, "Exercise A", 30], [25, "Exercise B", 20]] });
@@ -296,7 +52,7 @@ async function quickStart({ takenOverByOlderBuild = false } = {}) {
 
     if (own !== OLD_WORKOUT) {
       const mine = cloudRow("workout_type_instance", own);
-      tables.workout_type_instance = rows("workout_type_instance").filter((row) => row !== mine);
+      cloud.tables.workout_type_instance = rows("workout_type_instance").filter((row) => row !== mine);
       Object.assign(cloudRow("workout_type_instance", OLD_WORKOUT), mine, { id: OLD_WORKOUT, local_workout_type_instance_id: 3 });
       rows("exercise_instance")
         .filter((row) => row.cloud_workout_type_instance_id === own)
@@ -313,7 +69,7 @@ async function quickStart({ takenOverByOlderBuild = false } = {}) {
 /** What a build without the local-id guard left: `to` lives in `from`'s row. */
 function exerciseTakesOver(db, { from: taken, to }) {
   const newer = cloudRow("exercise_instance", to);
-  tables.exercise_instance = rows("exercise_instance").filter((row) => row !== newer);
+  cloud.tables.exercise_instance = rows("exercise_instance").filter((row) => row !== newer);
   Object.assign(cloudRow("exercise_instance", taken), newer, { id: taken });
   rows("set")
     .filter((row) => row.cloud_exercise_instance_id === to)
@@ -405,7 +161,7 @@ async function main() {
     exerciseTakesOver(db, { from: 21, to: 25 });
     // Another phone has not seen the delete yet, so the row stays in the cloud.
     rows(WATCHERS).push({ entity_table: "exercise_instance", entity_id: 21, device_id: "another-phone" });
-    Object.assign(cloudRow("exercise_instance", 21), { is_deleting: true, deleted_at: new Date().toISOString(), delete_requested_at: new Date().toISOString() });
+    Object.assign(cloudRow("exercise_instance", 21), { is_deleting: true, sync_version: Math.floor(Date.now() / 1000), deleted_at: new Date().toISOString(), delete_requested_at: new Date().toISOString() });
     await fullSync(db);
     await fullSync(db);
     assert.deepStrictEqual(localNames(db, recent), ["Exercise A 30"], "the deleted exercise should be gone");
@@ -415,7 +171,7 @@ async function main() {
   // 8. The same tombstones, met by opening or copying the old workout itself.
   {
     const { db, old } = await quickStart();
-    const deleted = { is_deleting: true, deleted_at: new Date().toISOString(), delete_requested_at: new Date().toISOString() };
+    const deleted = { is_deleting: true, sync_version: Math.floor(Date.now() / 1000), deleted_at: new Date().toISOString(), delete_requested_at: new Date().toISOString() };
     Object.assign(cloudRow("exercise_instance", 21), deleted, { sync_id: "a-newer-exercise" });
     Object.assign(cloudRow("set", 102), deleted, { sync_id: "a-newer-set" });
     await weightliftingService.hydrateStrengthWorkoutDataForWorkout(db, old, { forceTargetedHydration: true });
@@ -426,7 +182,7 @@ async function main() {
   //    then tied to that cloud row. It must be a row of its own: there is one
   //    post per cloud workout, so on the old workout's row it would replace the old workout's post.
   {
-    tables = {};
+    cloud.tables = {};
     seedWorkout({ id: OLD_WORKOUT, number: 2, date: "2030-01-01", exercises: [[21, "Exercise B", 10]] });
     seedWorkout({ id: RECENT_WORKOUT, number: 40, date: "2030-01-02", exercises: [] });
     const db = openPhone();

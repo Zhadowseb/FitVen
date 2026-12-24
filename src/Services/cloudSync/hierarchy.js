@@ -2,7 +2,7 @@
 // This is what SetSync mounts; there is deliberately no per-level component.
 import { weightliftingRepository } from "@repository";
 import { getAuthenticatedUserId } from "./cloudSyncShared";
-import { uploadDirtyDays } from "./daySync";
+import { processQueuedDayDeletes, uploadDirtyDays } from "./daySync";
 import {
   processQueuedExerciseInstanceDeletes,
   uploadDirtyExerciseInstances,
@@ -44,6 +44,7 @@ async function pushDirtyProgramHierarchyWithCloudInternal(db) {
   deletedCount += await processQueuedProgramDeletes(db, userId);
   deletedCount += await processQueuedMesocycleDeletes(db, userId);
   deletedCount += await processQueuedMicrocycleDeletes(db, userId);
+  deletedCount += await processQueuedDayDeletes(db, userId);
   deletedCount += await processQueuedWorkoutTypeInstanceDeletes(db, userId);
   deletedCount += await processQueuedExerciseInstanceDeletes(db, userId);
   deletedCount += await processQueuedSetDeletes(db, userId);

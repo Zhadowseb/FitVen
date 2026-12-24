@@ -7,6 +7,7 @@ import { withTransaction } from "@services/shared";
 import { startBackgroundSync } from "@services/syncScheduler";
 import {
   acceptLocalIdMatch,
+  isConfirmedCloudDelete,
   normalizeDeletedAt,
   normalizeSyncId,
   normalizeSyncVersion,
@@ -15,6 +16,7 @@ import {
   DAY_CLOUD_SYNC_SELECT,
   DAY_CLOUD_TABLE,
   ackCloudDeletionCascade,
+  applyQueuedCloudDelete,
   areComparableDaysEqual,
   buildCloudDayPayload,
   claimCloudWatchers,
@@ -27,17 +29,43 @@ import {
   getDayIdentityKey,
   getStandaloneDayIdentityKey,
   isCloudSnapshotDeleted,
+  isLeftoverCloudDelete,
   normalizeOptionalInteger,
   parseCloudDayId,
   parseCloudMicrocycleId,
-  resolveCloudDeleteRequestedAt,
   resolveDayCloudLocalId,
   resolveDayDateFallback,
   resolveSideBySideCloudId,
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
+import { loadQueuedDeletes, loadRowsUnder } from "./ownDeletes";
 import { syncMicrocyclesWithCloud } from "./microcycleSync";
+
+// A day goes with its week, block or program; nothing deletes one by itself.
+export async function processQueuedDayDeletes(db, userId) {
+  const queuedDeletes = await programRepository.getQueuedDayDeletes(db);
+  const ownDeletes = queuedDeletes.length ? await loadQueuedDeletes(db) : null;
+  let deletedCount = 0;
+
+  for (const queuedDelete of queuedDeletes) {
+    const wasDeletedNow = await applyQueuedCloudDelete({
+      tableName: DAY_CLOUD_TABLE,
+      selectColumns: DAY_CLOUD_SYNC_SELECT,
+      userId,
+      cloudId: parseCloudDayId(queuedDelete.cloud_day_id),
+      syncId: normalizeSyncId(queuedDelete.sync_id),
+      ownDeletes,
+      deletedAt: normalizeDeletedAt(queuedDelete.deleted_at),
+      syncVersion: normalizeSyncVersion(queuedDelete.sync_version, 0),
+    });
+
+    await programRepository.deleteQueuedDayDelete(db, queuedDelete.day_sync_delete_id);
+    deletedCount += wasDeletedNow ? 1 : 0;
+  }
+
+  return deletedCount;
+}
 
 export async function uploadDirtyDays(
   db,
@@ -180,7 +208,7 @@ async function reconcileDaysFromCloud(db, userId) {
     throw error;
   }
 
-  await claimCloudWatchers({
+  const watchedIds = await claimCloudWatchers({
     userId,
     tableName: DAY_CLOUD_TABLE,
     cloudRecords: cloudDays,
@@ -289,6 +317,25 @@ async function reconcileDaysFromCloud(db, userId) {
             normalizedCloudDay.weekday
           );
 
+      // Deleted, and gone from here with its parent: only let go of it.
+      if (
+        !isStandaloneCloudDay &&
+        !parentMicrocycle &&
+        isLeftoverCloudDelete({
+          cloudRow: cloudDay,
+          watchedIds,
+          localRow:
+            localDaysBySyncId.get(cloudSyncId) ??
+            localDaysByCloudId.get(cloudDayId),
+        })
+      ) {
+        pendingDeletionAcks.push({
+          userId,
+          tableName: DAY_CLOUD_TABLE,
+          cloudId: cloudDayId,
+        });
+      }
+
       if (
         cloudDayId === null ||
         localDayId === null ||
@@ -308,18 +355,26 @@ async function reconcileDaysFromCloud(db, userId) {
         null;
 
       if (isCloudSnapshotDeleted(cloudDay)) {
-        pendingDeletionAcks.push({
+        const deletionAck = {
           userId,
           tableName: DAY_CLOUD_TABLE,
           cloudId: cloudDayId,
-          deleteRequestedAt: resolveCloudDeleteRequestedAt(cloudDay),
-        });
+        };
+
+        if (isConfirmedCloudDelete(cloudDay)) {
+          pendingDeletionAcks.push(deletionAck);
+        }
 
         if (localDay) {
           if (shouldKeepLocalEntityForCloudTombstone(localDay, cloudDay)) {
             continue;
           }
 
+          deletionAck.removedRows = await loadRowsUnder(
+            db,
+            "day",
+            localDay.day_id
+          );
           await deleteLocalDayHierarchy(db, localDay.day_id);
           downloadedCount += 1;
         }
@@ -518,6 +573,7 @@ async function syncDaysWithCloudInternal(db) {
     };
   }
 
+  const deletedCount = await processQueuedDayDeletes(db, userId);
   const initialDownloadedCount = await reconcileDaysFromCloud(db, userId);
   const uploadedCount = await uploadDirtyDays(db, userId);
   // Only worth a second pass when the first pass had something to push. This
@@ -528,7 +584,7 @@ async function syncDaysWithCloudInternal(db) {
   const downloadedCount = initialDownloadedCount + finalDownloadedCount;
 
   return {
-    changed: uploadedCount > 0 || downloadedCount > 0,
+    changed: deletedCount > 0 || uploadedCount > 0 || downloadedCount > 0,
     downloadedCount,
     uploadedCount,
   };
