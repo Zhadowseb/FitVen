@@ -4,7 +4,7 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { getLocaleTag, useTranslation } from "@localization";
 
 import { Colors, withAlpha } from "../../Resources/GlobalStyling/colors";
-import { ThemedText, ThemedView } from "../../Resources/ThemedComponents";
+import { PageScrollView, ThemedText, ThemedView } from "../../Resources/ThemedComponents";
 import Book from "../../Resources/Icons/UI-icons/Book";
 import ChevronLeft from "../../Resources/Icons/UI-icons/ChevronLeft";
 import ChevronRight from "../../Resources/Icons/UI-icons/ChevronRight";
@@ -95,7 +95,7 @@ export default function KnowledgePage() {
 
   return (
     <ThemedView safe={["top", "left", "right"]}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <PageScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {/* header */}
         <View style={styles.header}>
           <TouchableOpacity
@@ -242,7 +242,7 @@ export default function KnowledgePage() {
             })}
           </View>
         ) : null}
-      </ScrollView>
+      </PageScrollView>
     </ThemedView>
   );
 }

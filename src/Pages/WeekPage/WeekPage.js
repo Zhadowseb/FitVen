@@ -1,5 +1,5 @@
 import { StatusBar } from "expo-status-bar";
-import { RefreshControl, ScrollView, View, useColorScheme } from "react-native";
+import { RefreshControl, View, useColorScheme } from "react-native";
 import { useSQLiteContext } from "expo-sqlite";
 import { useCallback, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";
@@ -12,6 +12,7 @@ import { useTranslation } from "@localization";
 import Day from "./Components/Day/Day";
 
 import {
+  PageScrollView,
   ThemedHeader,
   ThemedStateBlock,
   ThemedText,
@@ -122,7 +123,7 @@ const WeekPage = ({ route }) => {
           onAction={() => loadWeek({ showLoader: true })}
         />
       ) : (
-        <ScrollView
+        <PageScrollView
           style={styles.scroll}
           contentContainerStyle={styles.body}
           showsVerticalScrollIndicator={false}
@@ -153,7 +154,7 @@ const WeekPage = ({ route }) => {
               />
             ))
           )}
-        </ScrollView>
+        </PageScrollView>
       )}
 
       <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />

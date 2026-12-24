@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
-  ScrollView,
   TextInput,
   TouchableOpacity,
   View,
@@ -32,6 +31,7 @@ import ScopeBreadcrumbs from "@resources/Components/ScopeBreadcrumbs/ScopeBreadc
 import { countryName, gymWhere } from "@resources/Components/ScopeBreadcrumbs/scopeNames";
 import { openScopeLevel } from "@resources/Components/ScopeBreadcrumbs/scopeNavigation";
 import {
+  PageScrollView,
   ThemedStateBlock,
   ThemedText,
   ThemedView,
@@ -528,7 +528,7 @@ export default function GymLeaderboardPage() {
 
   return (
     <ThemedView safe={["left", "right"]} style={styles.container}>
-      <ScrollView
+      <PageScrollView
         style={styles.content}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -655,7 +655,7 @@ export default function GymLeaderboardPage() {
             {isSearchingExercises ? renderExerciseMatches() : renderCentre()}
           </View>
         )}
-      </ScrollView>
+      </PageScrollView>
 
       <ChangeGymSheet
         visible={isChangeSheetOpen}

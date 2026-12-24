@@ -1,5 +1,5 @@
 import { StatusBar } from "expo-status-bar";
-import { ScrollView, View, useColorScheme } from "react-native";
+import { View, useColorScheme } from "react-native";
 
 import styles from "./TermsOfUsePageStyle";
 import { Colors } from "../../Resources/GlobalStyling/colors";
@@ -8,6 +8,7 @@ import {
   TERMS_SECTIONS,
 } from "../../Resources/Legal/termsOfUse";
 import {
+  PageScrollView,
   ThemedHeader,
   ThemedText,
   ThemedTitle,
@@ -40,7 +41,7 @@ export default function TermsOfUsePage() {
         </View>
       </ThemedHeader>
 
-      <ScrollView
+      <PageScrollView
         style={styles.content}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -57,7 +58,7 @@ export default function TermsOfUsePage() {
             </ThemedText>
           </View>
         ))}
-      </ScrollView>
+      </PageScrollView>
 
       <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
     </ThemedView>

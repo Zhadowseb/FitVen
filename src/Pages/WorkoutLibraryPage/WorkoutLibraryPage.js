@@ -1,7 +1,6 @@
 import { StatusBar } from "expo-status-bar";
 import {
   Alert,
-  FlatList,
   TouchableOpacity,
   View,
   useColorScheme,
@@ -22,6 +21,7 @@ import Star from "../../Resources/Icons/UI-icons/Star";
 import Resistance from "../../Resources/Icons/WorkoutLabels/Resistance";
 import Run from "../../Resources/Icons/WorkoutLabels/Run";
 import {
+  PageFlatList,
   ThemedBottomSheet,
   ThemedHeader,
   ThemedStateBlock,
@@ -821,7 +821,7 @@ const WorkoutLibraryPage = () => {
       {isLoading ? (
         <ThemedStateBlock />
       ) : (
-        <FlatList
+        <PageFlatList
           data={visibleWorkouts}
           keyExtractor={(workout) => String(workout.workout_id)}
           ListHeaderComponent={listHeader}

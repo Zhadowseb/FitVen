@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ScrollView, TouchableOpacity, View, useColorScheme } from "react-native";
+import { TouchableOpacity, View, useColorScheme } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useSQLiteContext } from "expo-sqlite";
 
@@ -33,6 +33,7 @@ import Pencil from "@resources/Icons/UI-icons/Pencil";
 import Social from "@resources/Icons/UI-icons/Social";
 import FeedbackModal from "@resources/Components/FeedbackModal/FeedbackModal";
 import {
+  PageScrollView,
   ThemedButton,
   ThemedConfirmModal,
   ThemedModal,
@@ -485,7 +486,7 @@ export default function ProfilePage() {
         <View style={styles.topBarSide} />
       </View>
 
-      <ScrollView
+      <PageScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
@@ -893,7 +894,7 @@ export default function ProfilePage() {
         <ThemedText style={styles.footer} setColor={theme.quietText}>
           {t("profile.footer", { version: appVersion })}
         </ThemedText>
-      </ScrollView>
+      </PageScrollView>
 
       <FeedbackModal
         visible={feedbackModalVisible}
