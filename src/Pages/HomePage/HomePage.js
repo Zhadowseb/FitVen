@@ -1,5 +1,5 @@
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, AppState, RefreshControl, ScrollView, TouchableOpacity, useColorScheme } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useSQLiteContext } from "expo-sqlite";
@@ -83,6 +83,7 @@ export default function HomePage() {
   const [hasLoadedHome, setHasLoadedHome] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
+  const isStartingRef = useRef(false);
   const [homeError, setHomeError] = useState("");
   // Ask FitVen's bar is there until it is turned off under Profile. Read from
   // the phone, so it does not wait for the network.
@@ -274,15 +275,17 @@ export default function HomePage() {
 
   // Both buttons make a workout and open it. No sheet in between: the box
   // exists so somebody who already knows what she is doing does not have to
-  // answer a question first. The copy brings the exercises and the set
-  // structure from last time and leaves the numbers empty, with last time's
-  // as the placeholder - which is what the workout screen already does.
+  // answer a question first. The copy brings the exercises, the sets
+  // and the numbers as they were left last time, with nothing ticked off.
   const startWorkout = useCallback(
     async (createWorkout) => {
-      if (isStarting) {
+      // The ref, not the state: a second tap can land before the state has
+      // been drawn, and would make a second copy.
+      if (isStartingRef.current) {
         return;
       }
 
+      isStartingRef.current = true;
       setIsStarting(true);
 
       try {
@@ -309,10 +312,11 @@ export default function HomePage() {
             : t("home.quickStart.startFailedBody")
         );
       } finally {
+        isStartingRef.current = false;
         setIsStarting(false);
       }
     },
-    [isStarting, navigation, t]
+    [navigation, t]
   );
 
   const openWorkoutFromSplit = useCallback(
@@ -328,11 +332,13 @@ export default function HomePage() {
           startedFrom: STARTED_FROM.RECENT,
         });
 
-        // Which chosen session this was; not awaited, it is bookkeeping.
-        splitService.noteSplitSessionStarted(db, {
+        // The card points to the copy from now on. Awaited - it only writes
+        // on the phone - so the app closing right after does not lose it.
+        await splitService.noteSplitSessionStarted(db, {
           userId: user?.id ?? null,
           entry: group.entry ?? null,
           workoutId: copied?.workout_id ?? null,
+          sourceWorkoutId: group.lastWorkoutId,
         });
 
         return copied;

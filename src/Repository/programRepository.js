@@ -1637,7 +1637,8 @@ export async function getNewestWorkoutOfEachName(db, { limit = 500 } = {}) {
 
 /**
  * The workouts with these sync_ids that are still there - the split's pinned
- * workouts and the copies made from them - with what the split card shows.
+ * workouts and the copies made from them - with what the split card shows, and
+ * how many of the sets (a run's intervals too) are ticked off.
  * The same deleted rules as the library: a workout, its day or its program
  * deleted is not returned.
  */
@@ -1659,7 +1660,10 @@ export async function getWorkoutsBySyncIds(db, syncIds = []) {
         ${workoutIsoDateSql} AS date_iso,
         w.done,
         ${workoutExerciseCountSql("w")} AS exercise_count,
-        ${workoutSetCountSql("w")} AS set_count
+        ${workoutSetCountSql("w")} AS set_count,
+        ${workoutSetCountSql("w", { doneOnly: true })} +
+          (SELECT COUNT(*) FROM Run r
+            WHERE r.workout_id = w.workout_id AND r.done = 1) AS completed_count
      FROM Workout_Type_Instance w
      JOIN Day d ON d.day_id = w.day_id
      LEFT JOIN Program p ON p.program_id = d.program_id

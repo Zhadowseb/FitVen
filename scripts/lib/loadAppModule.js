@@ -27,6 +27,26 @@ const moduleResolver = (babelConfig.plugins ?? []).find(
 
 const EXTENSIONS = [".js", ".json"];
 const cache = new Map();
+let followsDynamicImports = false;
+
+// `await import("./x")` as a require through this loader. Off by default:
+// Node gets those as they are and fails to load them, which is what keeps the
+// background uploads out of most tests.
+function dynamicImportToRequire({ types: t, template }) {
+  const build = template.expression("Promise.resolve().then(() => require(SOURCE))");
+  const replace = (path, source) => path.replaceWith(build({ SOURCE: t.cloneNode(source) }));
+
+  return {
+    visitor: {
+      CallExpression(path) {
+        if (path.node.callee.type === "Import") replace(path, path.node.arguments[0]);
+      },
+      ImportExpression(path) {
+        replace(path, path.node.source);
+      },
+    },
+  };
+}
 // Stand-ins for packages a test wants to drive rather than avoid - a fake
 // secure store, say. Keyed by the specifier the module imports.
 const stubs = new Map();
@@ -53,6 +73,7 @@ function compile(file) {
     configFile: false,
     plugins: [
       moduleResolver,
+      ...(followsDynamicImports ? [dynamicImportToRequire] : []),
       // The barrels (Services/index.js, Repository/index.js) are
       // `export * as x from`, which the app's preset transforms and the
       // CommonJS plugin alone refuses. Without it nothing that imports a
@@ -124,6 +145,12 @@ function loadAppModule(relativePath) {
  */
 loadAppModule.stubModule = function stubModule(specifier, replacement) {
   stubs.set(specifier, replacement);
+  cache.clear();
+};
+
+/** For a test that runs a service reaching another with `await import(...)`. */
+loadAppModule.followDynamicImports = function followDynamicImports() {
+  followsDynamicImports = true;
   cache.clear();
 };
 
