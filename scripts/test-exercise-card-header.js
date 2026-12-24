@@ -11,14 +11,10 @@ const ROW =
 const read = (file) => fs.readFileSync(path.resolve(__dirname, "..", ROW, file), "utf8");
 const rule = loadAppModule(`${ROW}/exerciseNameRule.js`);
 
-/* ------------------------------------------------------ one line or more -- */
+/* ------------------------------------------------- the row it stands in -- */
 {
   for (const scale of [0.85, 1, 1.3, 2]) {
     const line = rule.NAME_LINE_HEIGHT * scale;
-
-    assert.strictEqual(rule.isNameCut(line, scale), false, `one line at ${scale} is called cut`);
-    assert.strictEqual(rule.isNameCut(line + 4, scale), false, "a font's own padding is a second line");
-    assert.strictEqual(rule.isNameCut(line * 2, scale), true, `two lines at ${scale} are not called cut`);
 
     const row = rule.nameRow(scale);
 
@@ -72,6 +68,7 @@ const rule = loadAppModule(`${ROW}/exerciseNameRule.js`);
   const actions = read("ExerciseCardActions.js");
 
   assert.ok(/accessibilityLabel=\{name\}/.test(name), "a screen reader gets the cut name");
+  assert.ok(/onTextLayout=\{\(event\) => setIsCut\(event\.nativeEvent\.lines\.length > 1\)\}/.test(name), "whether the name is cut is guessed from a height");
   assert.ok(/onPress=\{showsFull \? .*setIsFull\(false\).* : onFold\}/.test(name), "a name with nothing more to show does not fold the card");
   assert.ok(/handleCardPress\(historySheet\.open\)/.test(row) && /handleCardPress\(toggleNotePanel\)/.test(row));
   assert.ok(!/headerMainExpanded|textAlign: "center"/.test(row + read("ExerciseRowStyle.js")), "the name moves as the card opens");

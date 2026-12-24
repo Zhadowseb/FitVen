@@ -19,13 +19,6 @@ export function nameRow(fontScale = 1) {
   return { height, paddingTop: (height - line) / 2 };
 }
 
-/** Whether a name that is `fullHeight` tall when written out needs a second line. */
-export function isNameCut(fullHeight, fontScale = 1) {
-  const scale = Number(fontScale) > 0 ? Number(fontScale) : 1;
-
-  return fullHeight > NAME_LINE_HEIGHT * scale * 1.5;
-}
-
 // Letters measured one by one are not quite as wide as the word they make.
 const LETTER_SLACK = 2;
 

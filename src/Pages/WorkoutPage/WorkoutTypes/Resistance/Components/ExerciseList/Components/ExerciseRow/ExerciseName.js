@@ -4,7 +4,7 @@ import { TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { ThemedText, ThemedTitle } from "@resources/ThemedComponents";
 import { useTranslation } from "@localization";
 
-import { cutName, cutTouchArea, isNameCut, nameLetters, nameRow } from "./exerciseNameRule";
+import { cutName, cutTouchArea, nameLetters, nameRow } from "./exerciseNameRule";
 import styles from "./ExerciseNameStyle";
 
 /**
@@ -94,9 +94,9 @@ export default function ExerciseName({
               <ThemedTitle
                 type="h3"
                 style={styles.name}
-                onLayout={(event) =>
-                  setIsCut(isNameCut(event.nativeEvent.layout.height, fontScale))
-                }
+                // Counted, not worked out from its height: large text does not
+                // grow by the same factor on every phone.
+                onTextLayout={(event) => setIsCut(event.nativeEvent.lines.length > 1)}
               >
                 {name}
               </ThemedTitle>
