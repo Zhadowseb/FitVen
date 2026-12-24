@@ -19,6 +19,7 @@ below never executes — no matter how complete it looks.
 | `PushNotificationRegistrationSync` | yes | the device's push token |
 | `WorkoutMusicSync` | yes | what is playing during a live workout, to `workout_music`, every 30 s while sharing is on |
 | `GymMatchSync` | yes | the centre match and the leaderboard lifts a finished workout could not complete, retried on launch and on return to the foreground |
+| `WorkoutPostSync` | yes | the workout posts that wait on the phone, gone on with on launch and on return to the foreground until they are out (`pendingWorkoutPostService`) |
 | `AppOpenSync` | yes | when the app was last opened, on which platform and in which version, to your own `profile_private` - at most once an hour, and only once the privacy policy this build carries has been accepted |
 | `DailyStepsSync` | yes | the one number a day keeps: the phone's sources (health app, motion history) are read into `Daily_Steps` for the last few days, then it meets `public.daily_steps` - the days a new phone has not seen come back, what this phone has goes up. At most every five minutes, and the upload waits for the privacy policy this build carries to have been accepted |
 | `LiveWorkoutSync` | yes | nothing to the cloud: the running strength workout to the lock screen (iOS Live Activity, Android notification) through `liveWorkoutService`, and the taps on the card's buttons back into the workout |

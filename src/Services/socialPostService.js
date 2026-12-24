@@ -6,6 +6,7 @@ import {
   supabase,
 } from "../Database/supaBaseClient";
 import { normalizeElapsedDurationSeconds } from "../Utils/timeUtils";
+import { isAnotherWorkoutsPost, settledInCloud } from "@utils/workoutPostQueue";
 import { ensureOwnProfile } from "./socialService";
 import { formatOptionalNumber } from "../Utils/numberUtils";
 import { TOTAL, convertWeight, totalLoadSql, weightModeOf } from "@utils/weightMode";
@@ -416,6 +417,7 @@ async function getWorkoutPostSource(db, workoutId) {
         w.elapsed_time,
         w.done,
         w.date,
+        w.original_start_time,
         COALESCE(
           NULLIF(w.label, w.workout_type),
           NULLIF(wt.display_name, ''),
@@ -628,7 +630,7 @@ async function getWorkoutTopSets(
 async function getWorkoutPersonalRecords(
   db,
   workoutId,
-  { limit = 2, hiddenExerciseIdSet = new Set() } = {}
+  { limit = PERSONAL_RECORD_LIMIT, hiddenExerciseIdSet = new Set() } = {}
 ) {
   const rows = await db.getAllAsync(
     `SELECT
@@ -681,10 +683,13 @@ async function getWorkoutPersonalRecords(
   ).slice(0, limit);
 }
 
+// The personal records a post carries.
+const PERSONAL_RECORD_LIMIT = 2;
+
 async function buildWorkoutSummaryPayload(
   db,
   workoutSource,
-  { hiddenExerciseIds = [] } = {}
+  { hiddenExerciseIds = [], personalRecordLimit = PERSONAL_RECORD_LIMIT } = {}
 ) {
   const workoutId = workoutSource.workout_id;
   const hiddenExerciseIdSet = new Set(
@@ -702,7 +707,10 @@ async function buildWorkoutSummaryPayload(
     getWorkoutExerciseCount(db, workoutId),
     getWorkoutDoneSetCount(db, workoutId),
     getWorkoutTopSets(db, workoutId, { hiddenExerciseIdSet }),
-    getWorkoutPersonalRecords(db, workoutId, { hiddenExerciseIdSet }),
+    getWorkoutPersonalRecords(db, workoutId, {
+      limit: personalRecordLimit,
+      hiddenExerciseIdSet,
+    }),
     getExercisePersonalBestsBeforeWorkout(db, workoutId),
   ]);
   const topSetsWithBaseline = topSets.map((topSet) => {
@@ -1168,14 +1176,135 @@ export async function backfillWorkoutSummaryPostBaselines(
   return { updated, skipped: false };
 }
 
+/**
+ * What a post will say about the workout, read off the phone when the person
+ * taps Post and kept with it while it waits (pendingWorkoutPostService). A post
+ * that goes out hours later shows the workout as it was then, whatever a sync
+ * has done to its rows since. { title, payload }, or null for a workout with
+ * nothing to post or a type that is not kept this way: that post is then made
+ * from the workout when it is sent.
+ *
+ * Nothing here asks the cloud. The hidden exercises live there, so they are
+ * still in the snapshot; snapshotPayload takes them out before it is sent.
+ */
+export async function buildWorkoutPostSnapshot(db, { workoutId, shareRoute = null, user }) {
+  const workoutSource = await getWorkoutPostSource(db, workoutId);
+
+  if (workoutSource?.workout_type === "Walk") {
+    const payload = await walkPostService.buildWalkSummaryPayload(db, workoutId, {
+      shareRoute: shareRoute ?? (await getWalkPostShareRoute({ user })),
+    });
+
+    return payload
+      ? { title: walkPostService.walkPostTitle(workoutSource), payload }
+      : null;
+  }
+
+  if (workoutSource?.workout_type !== "Resistance") {
+    return null;
+  }
+
+  const payload = await buildWorkoutSummaryPayload(db, workoutSource, {
+    // Every one, so that two are left when some turn out to be hidden.
+    personalRecordLimit: 1000,
+  });
+
+  return normalizeInteger(payload.setsCount, 0) > 0
+    ? { title: workoutSource.workout_label ?? workoutSource.workout_type, payload }
+    : null;
+}
+
+// The snapshot as it may be sent, by the settings the person has now: the
+// newest choice about what to share wins over the one when Post was tapped.
+async function snapshotPayload(snapshot, { user, isWalk, postMode }) {
+  if (isWalk) {
+    const summaryOnly = postMode === WORKOUT_SUMMARY_POST_MODES.SUMMARY_ONLY;
+
+    return {
+      ...snapshot.payload,
+      route: summaryOnly ? null : snapshot.payload.route,
+      postMode: normalizeWorkoutSummaryPostMode(postMode),
+    };
+  }
+
+  const hiddenExerciseIds = await getHiddenWorkoutSummaryExerciseIds({ user });
+  const hiddenExerciseIdSet = new Set(hiddenExerciseIds);
+
+  return applyWorkoutSummaryPostMode(
+    {
+      ...snapshot.payload,
+      topSets: filterVisibleExerciseRecords(snapshot.payload.topSets, hiddenExerciseIdSet),
+      personalRecords: filterVisibleExerciseRecords(
+        snapshot.payload.personalRecords,
+        hiddenExerciseIdSet
+      ).slice(0, PERSONAL_RECORD_LIMIT),
+      exerciseVisibilitySignature: buildExerciseVisibilitySignature(hiddenExerciseIds),
+    },
+    postMode
+  );
+}
+
+// Whether the cloud row a post is about to be tied to is the workout it was made
+// from. The upload can pair a new workout with an old one's row by its number on
+// the phone; the sync ids then differ. Unknown on either side counts as yes.
+async function isCloudWorkoutOf(cloudWorkoutTypeInstanceId, syncId) {
+  const { data, error } = await supabase
+    .from("workout_type_instance")
+    .select("sync_id")
+    .eq("id", cloudWorkoutTypeInstanceId)
+    .maybeSingle();
+
+  if (error) {
+    throw normalizeSocialPostError(error);
+  }
+
+  return !syncId || !data?.sync_id || data.sync_id === syncId;
+}
+
+/**
+ * Takes back a post that was cancelled when it might already have been out.
+ * Found by the id it carries, so no other post can be hit; nothing happens
+ * when it never got there.
+ */
+export async function removeCancelledWorkoutPost({ userId, clientPostId }) {
+  const user = await getAuthenticatedUser();
+
+  if (!user?.id || user.id !== userId) {
+    return { skipped: true, reason: "other_account" };
+  }
+
+  const now = new Date().toISOString();
+  const { error } = await supabase
+    .from(SOCIAL_POST_TABLE)
+    .update({ deleted_at: now, updated_at: now })
+    .eq("author_id", user.id)
+    .eq("post_type", WORKOUT_SUMMARY_POST_TYPE)
+    .eq("payload->>clientPostId", clientPostId);
+
+  if (error) {
+    throw normalizeSocialPostError(error);
+  }
+
+  return { skipped: false };
+}
+
+/**
+ * `queued` is given for a post that waited on the phone
+ * (pendingWorkoutPostService): { id, userId, syncId, queuedAt, snapshot,
+ * beforeWrite }.
+ */
 export async function createWorkoutSummaryPostForCompletedWorkout(
   db,
-  { workoutId, source = "automatic", note = null, shareRoute = null }
+  { workoutId, source = "automatic", note = null, shareRoute = null, queued = null }
 ) {
   const user = await getAuthenticatedUser();
 
   if (!user?.id) {
     return { skipped: true, reason: "signed_out" };
+  }
+
+  if (queued && queued.userId !== user.id) {
+    return { skipped: true, reason: "other_account" };
   }
 
   const workoutSource = await getWorkoutPostSource(db, workoutId);
@@ -1215,7 +1344,14 @@ export async function createWorkoutSummaryPostForCompletedWorkout(
   let payload;
   let postTitle = workoutSource.workout_label ?? workoutSource.workout_type;
 
-  if (isWalk) {
+  if (queued?.snapshot) {
+    payload = await snapshotPayload(queued.snapshot, {
+      user,
+      isWalk,
+      postMode: selectedPostMode,
+    });
+    postTitle = queued.snapshot.title;
+  } else if (isWalk) {
     // A walk's numbers are on the phone that tracked it. Without them - a new
     // phone, nothing recorded - there is no post, and a post that is already
     // out is left as it is rather than rewritten with zeros.
@@ -1258,6 +1394,40 @@ export async function createWorkoutSummaryPostForCompletedWorkout(
     userId: user.id,
     cloudWorkoutTypeInstanceId,
   });
+
+  // There is one post per cloud workout, and sending another replaces it. If
+  // this workout has been given an older one's cloud row, that would be the
+  // older workout's post.
+  if (
+    isAnotherWorkoutsPost(existingPost, {
+      date: workoutSource.date,
+      startedAtSeconds: workoutSource.original_start_time,
+    })
+  ) {
+    return { skipped: true, reason: "another_workouts_post" };
+  }
+
+  if (queued) {
+    const settled = settledInCloud(existingPost, queued);
+
+    if (settled === "out") {
+      return withAuthorAvatar(mapSocialPostRow(existingPost));
+    }
+
+    if (settled === "deleted") {
+      return { skipped: true, reason: "deleted_since" };
+    }
+
+    if (!(await isCloudWorkoutOf(cloudWorkoutTypeInstanceId, queued.syncId))) {
+      return { skipped: true, reason: "another_workouts_post" };
+    }
+
+    if (!(await queued.beforeWrite())) {
+      return { skipped: true, reason: "stopped" };
+    }
+
+    payload = { ...payload, clientPostId: queued.id };
+  }
 
   // A walk's post is written again every time: the person may have changed
   // their mind about the route.

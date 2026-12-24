@@ -2,18 +2,13 @@ import { weightliftingRepository, workoutRepository } from "../Repository";
 import { guessSplitGroups } from "@utils/splitGuess";
 import * as gymService from "./gymService";
 import * as notificationService from "./notificationService";
+import * as pendingWorkoutPostService from "./pendingWorkoutPostService";
 import * as restCountUpService from "./restCountUpService";
 import { withTransaction } from "./shared";
 import { enqueueSync, startBackgroundSync } from "./syncScheduler";
 import { getCurrentStoredTimestampSeconds } from "@utils/timeUtils";
 import { findPausedWorkoutInProgress } from "@utils/workoutClock";
 import { notifyWorkoutDataChanged } from "@utils/workoutDataEvents";
-import {
-  clearWorkoutPostStatus,
-  getWorkoutPostStatus,
-  setWorkoutPostStatus,
-  updateWorkoutPostStatus,
-} from "@utils/workoutPostEvents";
 
 let dirtyWorkoutHierarchyPushScheduled = false;
 let dirtyWorkoutHierarchyPushNeedsRerun = false;
@@ -44,7 +39,7 @@ function pushDirtyWorkoutHierarchyInBackground(db) {
 async function createCompletedWorkoutPost(
   db,
   workoutId,
-  { source = "automatic", note = null, shareRoute = null } = {}
+  { source = "automatic", note = null, shareRoute = null, queued = null } = {}
 ) {
   return enqueueSync(async () => {
     const socialPostServiceModule = await import("./socialPostService");
@@ -53,16 +48,16 @@ async function createCompletedWorkoutPost(
     let result =
       await socialPostServiceModule.createWorkoutSummaryPostForCompletedWorkout(
         db,
-        { workoutId, source, note, shareRoute }
+        { workoutId, source, note, shareRoute, queued }
       );
 
     if (result?.skipped && result.reason === "missing_cloud_workout_id") {
-      const programServiceModule = await import("./programService");
-      await programServiceModule.prepareWorkoutForSummaryPost(db, workoutId);
+      const cloudSyncModule = await import("./cloudSync");
+      await cloudSyncModule.prepareWorkoutForSummaryPost(db, workoutId);
       result =
         await socialPostServiceModule.createWorkoutSummaryPostForCompletedWorkout(
           db,
-          { workoutId, source, note, shareRoute }
+          { workoutId, source, note, shareRoute, queued }
         );
     }
 
@@ -411,9 +406,17 @@ export async function repostWorkoutSummaryPost(
   return result;
 }
 
-// How long "posted" stays on Home before the bar goes by itself.
-const POSTED_STATUS_MS = 3500;
-let backgroundPostCounter = 0;
+// How a waiting post is sent, and how one that was cancelled too late is taken
+// back: both in the sync queue, like every other upload.
+const waitingPostSender = {
+  send: createCompletedWorkoutPost,
+  remove: (post) =>
+    enqueueSync(async () => {
+      const socialPostServiceModule = await import("./socialPostService");
+
+      return socialPostServiceModule.removeCancelledWorkoutPost(post);
+    }),
+};
 
 /**
  * Posts a finished workout's summary without anybody waiting for it.
@@ -426,59 +429,39 @@ let backgroundPostCounter = 0;
  * workoutPostEvents for the bar on Home: "posting", then "posted" for a
  * moment, or "failed" with a way to try again.
  *
+ * The post is kept on the phone until it is out (pendingWorkoutPostService),
+ * so closing the app or losing the network only pauses it.
+ *
  * Returns the id the status is kept under.
  */
 export function postWorkoutSummaryInBackground(
   db,
   { workoutId, note = null, shareRoute = null }
 ) {
-  const id = ++backgroundPostCounter;
+  return pendingWorkoutPostService.queueWorkoutPost(
+    db,
+    { workoutId, note, shareRoute },
+    waitingPostSender
+  );
+}
 
-  // The route choice is kept with the status, so a retry sends what the person
-  // chose and not whatever the default is by then.
-  setWorkoutPostStatus({
-    id,
-    workoutId,
-    note,
-    shareRoute,
-    state: "posting",
-    error: null,
-  });
+/** Goes on with the posts that wait on this phone (Sync/WorkoutPostSync.js). */
+export function resumeBackgroundWorkoutPosts(db) {
+  return pendingWorkoutPostService.resumeWorkoutPosts(db, waitingPostSender);
+}
 
-  void (async () => {
-    try {
-      await repostWorkoutSummaryPost(db, { workoutId, note, shareRoute });
-      updateWorkoutPostStatus(id, { state: "posted" });
-      setTimeout(() => clearWorkoutPostStatus(id), POSTED_STATUS_MS);
-    } catch (error) {
-      console.error("Could not post the workout summary:", error);
-      updateWorkoutPostStatus(id, {
-        state: "failed",
-        error: error?.message ?? null,
-      });
-    }
-  })();
-
-  return id;
+export function pauseBackgroundWorkoutPosts(db) {
+  pendingWorkoutPostService.pauseWorkoutPosts(db);
 }
 
 /** Sends the failed post again, with the note it had. */
 export function retryBackgroundWorkoutPost(db) {
-  const status = getWorkoutPostStatus();
-
-  if (status?.state !== "failed") {
-    return null;
-  }
-
-  return postWorkoutSummaryInBackground(db, {
-    workoutId: status.workoutId,
-    note: status.note,
-    shareRoute: status.shareRoute ?? null,
-  });
+  return pendingWorkoutPostService.retryWorkoutPost(db, waitingPostSender);
 }
 
+/** Cancels the post Home shows: one that waits, or one that failed. */
 export function dismissBackgroundWorkoutPost() {
-  clearWorkoutPostStatus();
+  pendingWorkoutPostService.cancelWorkoutPost();
 }
 
 export async function syncWorkoutSummaryPostForCompletionState(
