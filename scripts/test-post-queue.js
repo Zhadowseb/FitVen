@@ -619,6 +619,18 @@ const tests = {
     assert.equal(cloud.posts.length, 0, "a deleted post came back");
     assert.deepEqual(waiting(), []);
 
+    // The other way to delete, from the list of workouts, keeps the row.
+    const workoutId = addWorkout(db, { cloudId: 79 });
+
+    cloud.onWrite = "answer-lost";
+    app.workoutService.postWorkoutSummaryInBackground(db, { workoutId });
+    await settle();
+    app = openApp();
+    await loadAppModule("src/Services/socialPostService.js").deleteWorkoutSummaryPostForWorkout(db, { workoutId });
+    await app.workoutService.resumeBackgroundWorkoutPosts(db);
+    assert.ok(cloud.posts[0].deleted_at, "a deleted post came back");
+    assert.deepEqual(waiting(), []);
+
     // From another phone, before this one has read it back.
     cloud.afterWrite = () => (cloud.online = false);
     app.workoutService.postWorkoutSummaryInBackground(db, { workoutId: addWorkout(db, { cloudId: 78 }) });
