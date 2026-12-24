@@ -161,6 +161,9 @@ export default {
   exercise: {
     addFirstSet: "Add first set",
     expand: "Expand exercise",
+    collapse: "Fold exercise",
+    showFullName: "Show the whole name",
+    shortenName: "Shows the name on one line",
     deleteTitle: "Delete exercise?",
     deleteMessage: "This removes the exercise and all sets saved inside it.",
     deleteConfirm: "Delete exercise",

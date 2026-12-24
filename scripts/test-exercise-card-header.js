@@ -1,0 +1,88 @@
+// The header of an exercise card in a strength workout: a name on one line,
+// where it is cut and hit, and that the row is the same folded and open.
+
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+const loadAppModule = require("./lib/loadAppModule");
+
+const ROW =
+  "src/Pages/WorkoutPage/WorkoutTypes/Resistance/Components/ExerciseList/Components/ExerciseRow";
+const read = (file) => fs.readFileSync(path.resolve(__dirname, "..", ROW, file), "utf8");
+const rule = loadAppModule(`${ROW}/exerciseNameRule.js`);
+
+/* ------------------------------------------------------ one line or more -- */
+{
+  for (const scale of [0.85, 1, 1.3, 2]) {
+    const line = rule.NAME_LINE_HEIGHT * scale;
+
+    assert.strictEqual(rule.isNameCut(line, scale), false, `one line at ${scale} is called cut`);
+    assert.strictEqual(rule.isNameCut(line + 4, scale), false, "a font's own padding is a second line");
+    assert.strictEqual(rule.isNameCut(line * 2, scale), true, `two lines at ${scale} are not called cut`);
+
+    const row = rule.nameRow(scale);
+
+    assert.ok(row.height >= 32 && row.height >= line, "the name is taller than its row");
+    assert.ok(Math.abs(row.paddingTop * 2 + line - row.height) < 0.001, "the name is off its row's middle");
+  }
+
+  assert.deepStrictEqual(rule.nameRow(1), { height: 32, paddingTop: 3.5 });
+}
+
+/* ---------------------------------------------------------- where it cuts -- */
+{
+  const name = "Standing calf raise";
+  // Every letter 10 wide and the "…" 12.
+  const widths = [...Array.from(name, () => 10), 12];
+
+  assert.strictEqual(rule.cutName(name, widths, 100).start, "Standing");
+  assert.strictEqual(rule.cutName(name, widths, 124).start, "Standing ca");
+  assert.strictEqual(rule.cutName(name, widths, 114).start, "Standing c");
+  assert.strictEqual(rule.cutName(name, widths, 104).start, "Standing", "a space is left hanging before the …");
+
+  for (let width = 40; width < 200; width += 1) {
+    const { start, middle } = rule.cutName(name, widths, width);
+
+    assert.ok(name.startsWith(start) && start.length * 10 + 12 <= width, `too long for ${width}`);
+    assert.strictEqual(middle, start.length * 10 + 6, "the … is not where it is said to be");
+
+    // 44 wide, over the whole "…", and it stops before the dots.
+    const area = rule.cutTouchArea({ start, middle }, width);
+
+    assert.ok(area.width === 44 && area.left <= middle - 6 && area.left + 44 >= middle + 6);
+    assert.ok(area.left + 44 <= Math.max(44, width + rule.NAME_GAP));
+  }
+
+  // Not known yet, or no use: the line cuts itself.
+  assert.strictEqual(rule.cutName(name, widths, 0), null);
+  assert.strictEqual(rule.cutName(name, [10, 10], 100), null, "widths of another name are used");
+  assert.strictEqual(rule.cutName(name, widths, 10), null);
+  assert.strictEqual(rule.cutName(name, widths, 1000), null);
+  assert.strictEqual(rule.cutName("", [12], 100), null);
+  // A letter is never cut in half.
+  assert.strictEqual(rule.cutName("A💪💪💪", [10, 20, 20, 20, 12], 46).start, "A💪");
+  assert.deepStrictEqual(rule.nameLetters("e\u0301a👨‍👩‍👧💪🏽"), ["e\u0301", "a", "👨‍👩‍👧", "💪🏽"]);
+  assert.strictEqual(rule.nameLetters("Fjällräven").join(""), "Fjällräven");
+}
+
+/* ------------------------------------------------------------- the wiring -- */
+{
+  const row = read("ExerciseRow.js");
+  const name = read("ExerciseName.js");
+  const actions = read("ExerciseCardActions.js");
+
+  assert.ok(/accessibilityLabel=\{name\}/.test(name), "a screen reader gets the cut name");
+  assert.ok(/onPress=\{showsFull \? .*setIsFull\(false\).* : onFold\}/.test(name), "a name with nothing more to show does not fold the card");
+  assert.ok(/handleCardPress\(historySheet\.open\)/.test(row) && /handleCardPress\(toggleNotePanel\)/.test(row));
+  assert.ok(!/headerMainExpanded|textAlign: "center"/.test(row + read("ExerciseRowStyle.js")), "the name moves as the card opens");
+  assert.ok(/t\("workout\.note\.title"\)/.test(actions) && /t\("workout\.history\.title"\)/.test(actions));
+
+  const { touch } = (() => {
+    loadAppModule.stubModule("react-native", { StyleSheet: { create: (styles) => styles } });
+    return loadAppModule(`${ROW}/ExerciseCardActionsStyle.js`).default;
+  })();
+
+  assert.ok(touch.width >= 44 && touch.height >= 44, "the note and the history are too small to hit");
+}
+
+console.log("Exercise card header: the name's line, its cut, where it is hit and the two buttons passed.");

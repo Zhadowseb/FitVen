@@ -21,63 +21,24 @@ export default StyleSheet.create({
     overflow: "visible",
   },
 
+  // From the top: a name on more lines grows down, and the dots and the arrow
+  // stay beside its first.
   headerRow: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
+    // Over the card's own padding, so what is tapped above the name is inside.
+    marginTop: -12,
+    paddingTop: 12,
   },
 
   headerRowExpanded: {
-    minHeight: 32,
     position: "relative",
     zIndex: 2,
-  },
-
-  headerMain: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    paddingLeft: 0,
-    paddingRight: 10,
-  },
-
-  // As wide as the actions on the right, so the title stays centred.
-  headerMainExpanded: {
-    paddingLeft: 88,
-    paddingRight: 0,
-  },
-
-  titleBlock: {
-    flex: 1,
-    justifyContent: "center",
-    paddingRight: 8,
-  },
-
-  titleBlockExpanded: {
-    alignItems: "center",
-    paddingRight: 0,
-  },
-
-  exerciseTitle: {
-    fontSize: 19,
-    lineHeight: 25,
-    marginBottom: 0,
-  },
-
-  exerciseTitleExpanded: {
-    width: "100%",
-    textAlign: "center",
   },
 
   actionsRow: {
     flexDirection: "row",
     alignItems: "center",
-  },
-
-  // Two 40 dp icons and their 4 dp gaps.
-  actionsRowExpanded: {
-    width: 88,
-    minHeight: 32,
-    justifyContent: "flex-end",
   },
 
   collapsedExpandButton: {
@@ -88,11 +49,11 @@ export default StyleSheet.create({
     justifyContent: "center",
   },
 
-  // 40 x 40 with a radius, so the open panel's icon can sit on a surface.
+  // As tall as the row, so a folded card with a note is no taller than one
+  // without, and nothing moves when it opens. Its hitSlop makes up the rest.
   actionButton: {
     width: 40,
-    height: 40,
-    borderRadius: 12,
+    height: 32,
     justifyContent: "center",
     alignItems: "center",
     marginLeft: 4,
@@ -206,10 +167,16 @@ export default StyleSheet.create({
   // vertically. The negative horizontal margins sit on this layer too, so the
   // bleed past the card edge is outside the clip.
   expandedAnimator: {
-    marginTop: 10,
     marginHorizontal: -12,
     marginBottom: -12,
     overflow: "hidden",
+  },
+
+  // Back inside the card's padding. The panel has 8 above it of its own.
+  notePanel: {
+    marginTop: -8,
+    marginHorizontal: 12,
+    marginBottom: 8,
   },
 
   expandedSection: {

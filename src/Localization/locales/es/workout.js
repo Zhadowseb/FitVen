@@ -161,6 +161,9 @@ export default {
   exercise: {
     addFirstSet: "Añadir primera serie",
     expand: "Expandir ejercicio",
+    collapse: "Contraer ejercicio",
+    showFullName: "Mostrar el nombre completo",
+    shortenName: "Muestra el nombre en una línea",
     deleteTitle: "¿Eliminar ejercicio?",
     deleteMessage: "Esto elimina el ejercicio y todas las series guardadas en él.",
     deleteConfirm: "Eliminar ejercicio",

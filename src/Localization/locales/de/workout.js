@@ -155,6 +155,9 @@ export default {
   exercise: {
     addFirstSet: "Ersten Satz hinzufügen",
     expand: "Übung ausklappen",
+    collapse: "Übung einklappen",
+    showFullName: "Ganzen Namen anzeigen",
+    shortenName: "Zeigt den Namen in einer Zeile",
     deleteTitle: "Übung löschen?",
     deleteMessage: "Das entfernt die Übung und alle darin gespeicherten Sätze.",
     deleteConfirm: "Übung löschen",
