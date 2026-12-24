@@ -1,10 +1,13 @@
 // Workout posts on their way out. A post is written to the phone before
 // anything is sent, with what it needs - the note, the route choice, which
 // workout, and what the post says about it - and leaves the list only when it
-// is out, cancelled or dismissed. So closing the app, or losing the network,
-// pauses it: Sync/WorkoutPostSync.js goes on with the list when the app opens
-// and when it comes back to the front, and a timer tries again while it is
-// open. The rules are in Utils/workoutPostQueue.js.
+// has been read back from the cloud, when it turns out the person has deleted
+// it, or when it can never be posted and they have closed the bar that says so.
+// Until then it is tried again, without asking and without a last time:
+// Sync/WorkoutPostSync.js goes on with the list when the app opens and when it
+// comes back to the front, and a timer and the connection coming back
+// (Utils/connectionEvents.js) do it while it is open. The rules are in
+// Utils/workoutPostQueue.js.
 //
 // An entry belongs to the account that made it (its database, and then its
 // user id), and stays untouched while another account is signed in.
@@ -12,6 +15,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { getCurrentUserId } from "@database/supaBaseClient";
 import { workoutRepository } from "@repository";
+import { subscribeConnectionBack } from "@utils/connectionEvents";
 import {
   clearWorkoutPostStatus,
   getWorkoutPostStatus,
@@ -20,15 +24,14 @@ import {
 } from "@utils/workoutPostEvents";
 import {
   FAILED,
-  MAX_POST_ATTEMPTS,
   WAITING,
   createPostId,
   createQueuedPost,
   databaseKeyOf,
   entryFromOlderApp,
   pickQueuedWorkout,
+  postErrorCode,
   postErrorKind,
-  postErrorText,
   retryDelayMs,
   statusForEntries,
 } from "@utils/workoutPostQueue";
@@ -38,11 +41,13 @@ const STORAGE_KEY = "fitven.workoutPostQueue";
 const OLDER_STORAGE_KEY = "fitven.pendingWorkoutPost";
 // How long "posted" stays on Home before the bar goes by itself.
 const POSTED_STATUS_MS = 3500;
+// From the connection coming back to the next try. It can come and go.
+const CONNECTION_BACK_MS = 2000;
 
 let entries = [];
 let loading = null;
 let writing = Promise.resolve();
-// The account whose posts are being sent: { db, database, send, remove }.
+// The account whose posts are being sent: { db, database, send, readBack }.
 let account = null;
 let draining = null;
 let drainAgain = false;
@@ -208,21 +213,81 @@ async function findWorkoutId(db, entry) {
   return workout.workout_id;
 }
 
+// What reading the post back came to. True when it is done with.
+async function settleReadBack(entry, result) {
+  if (result?.skipped) {
+    throw reasonError(result.reason);
+  }
+
+  switch (result?.state) {
+    case "ok":
+      await finish(entry, { isOut: true });
+
+      return true;
+    case "deleted":
+      await finish(entry, { isOut: false });
+
+      return true;
+    case "mixed_up":
+      throw reasonError("another_workouts_post");
+    case "missing":
+      // The cloud had it, so somebody has taken it away since, and that is the
+      // person's own doing. Without its answer it never got there.
+      if (entry.written) {
+        await finish(entry, { isOut: false });
+
+        return true;
+      }
+
+      return false;
+    default:
+      entry.written = false;
+      entry.rewrite = true;
+      await save();
+
+      return false;
+  }
+}
+
+async function finish(entry, { isOut }) {
+  // Dropped or replaced meanwhile: not this entry's status to show.
+  if (!entries.includes(entry)) {
+    return;
+  }
+
+  await drop(entry);
+
+  if (isOut) {
+    showPosted(entry);
+  }
+}
+
 async function sendEntry(sender, entry) {
-  const isStillWanted = () =>
-    entries.includes(entry) && !entry.cancelled && account?.database === entry.database;
+  const isStillWanted = () => entries.includes(entry) && account?.database === entry.database;
 
   await prepare(sender.db, entry);
+
+  const post = {
+    id: entry.id,
+    userId: entry.userId,
+    syncId: entry.syncId,
+    hasNote: Boolean(String(entry.note ?? "").trim()),
+  };
+
+  // It may be out already. That is asked first, before anything about the
+  // workout: a post that is out is out, whatever has become of the workout.
+  if (entry.mayBeOut && (await settleReadBack(entry, await sender.readBack(post)))) {
+    return;
+  }
 
   const result = await sender.send(sender.db, await findWorkoutId(sender.db, entry), {
     source: "manual",
     note: entry.note,
     shareRoute: entry.shareRoute,
     queued: {
-      id: entry.id,
-      userId: entry.userId,
-      syncId: entry.syncId,
+      ...post,
       queuedAt: entry.queuedAt,
+      rewrite: entry.rewrite,
       snapshot: entry.snapshot,
       // Asked just before the post is written. From here on it may be out,
       // and the phone has to know that even if the answer never arrives.
@@ -236,103 +301,62 @@ async function sendEntry(sender, entry) {
 
         return isStillWanted();
       },
+      afterWrite: async () => {
+        entry.mayBeOut = true;
+        entry.written = true;
+        entry.rewrite = false;
+        await save();
+      },
     },
   });
 
   // A post the person has deleted in the meantime is not put back.
-  if (result?.skipped && result.reason !== "deleted_since") {
-    throw reasonError(result.reason);
+  if (result?.skipped && result.reason === "deleted_since") {
+    await finish(entry, { isOut: false });
+
+    return;
   }
 
-  return !result?.skipped;
+  if (!(await settleReadBack(entry, result))) {
+    throw reasonError("not_as_sent");
+  }
 }
 
-/** One try at one entry. True when it has to be tried again later. */
+/** One try at one entry: null when it is settled, or why it has to wait. */
 async function handleEntry(sender, entry) {
-  const isTakingBack = entry.cancelled;
-
   try {
-    if (isTakingBack) {
-      const result = await sender.remove({ userId: entry.userId, clientPostId: entry.id });
+    await sendEntry(sender, entry);
 
-      if (result?.skipped) {
-        throw reasonError(result.reason);
-      }
-
-      await drop(entry);
-
-      return false;
-    }
-
-    const isOut = await sendEntry(sender, entry);
-
-    // Cancelled while the request was on its way: the next round takes it back.
-    if (entry.cancelled) {
-      drainAgain = true;
-
-      return false;
-    }
-
-    // Dropped or replaced meanwhile: not this entry's status to show.
-    if (entries.includes(entry)) {
-      await drop(entry);
-
-      if (isOut) {
-        showPosted(entry);
-      }
-    }
-
-    return false;
+    return null;
   } catch (error) {
     // The account was switched under it: whatever went wrong says nothing
     // about the post, which waits for its own account.
     if (account?.database !== entry.database || !entries.includes(entry)) {
-      return false;
-    }
-
-    if (entry.cancelled && !isTakingBack) {
-      if (entry.mayBeOut) {
-        drainAgain = true;
-      } else {
-        await drop(entry);
-      }
-
-      return false;
+      return null;
     }
 
     const kind = postErrorKind(error);
 
-    if (kind === "wait") {
-      return true;
-    }
+    if (kind !== "final") {
+      if (kind === "retry") {
+        console.warn("A workout post did not get through; it is tried again:", error);
+      }
 
-    entry.attempts += 1;
-
-    if (kind === "retry" && entry.attempts < MAX_POST_ATTEMPTS) {
-      await save();
-
-      return true;
-    }
-
-    if (isTakingBack) {
-      console.warn("Could not take back a cancelled workout post:", error);
-      await drop(entry);
-
-      return false;
+      return kind;
     }
 
     console.error("Could not post the workout summary:", error);
     entry.state = FAILED;
-    entry.error = postErrorText(error);
+    entry.error = postErrorCode(error);
     await save();
 
-    return false;
+    return null;
   }
 }
 
 async function drainOnce() {
   const sender = account;
-  let hasWaiting = false;
+  const waitingFor = [];
 
   if (!sender) {
     return;
@@ -345,18 +369,25 @@ async function drainOnce() {
       break;
     }
 
-    if (entries.includes(entry) && (entry.state === WAITING || entry.cancelled)) {
-      hasWaiting = (await handleEntry(sender, entry)) || hasWaiting;
+    if (entries.includes(entry) && entry.state === WAITING) {
+      const reason = await handleEntry(sender, entry);
+
+      if (reason) {
+        waitingFor.push(reason);
+      }
+
       showStatus();
     }
   }
 
   clearTimeout(retryTimer);
   retryTimer = null;
-  failedRounds = hasWaiting ? failedRounds + 1 : 0;
+  failedRounds = waitingFor.length > 0 ? failedRounds + 1 : 0;
 
-  if (hasWaiting && account === sender) {
-    retryTimer = setTimeout(drain, retryDelayMs(failedRounds));
+  if (waitingFor.length > 0 && account === sender) {
+    const cloudFailed = waitingFor.every((reason) => reason === "retry");
+
+    retryTimer = setTimeout(drain, retryDelayMs(failedRounds, { cloudFailed }));
   }
 }
 
@@ -385,11 +416,20 @@ function drain() {
   return draining;
 }
 
-function adoptAccount(db, { send, remove }) {
+// Only when something is waiting for its next try, which is then brought
+// forward. A round that is running already has the connection.
+subscribeConnectionBack(() => {
+  if (retryTimer !== null && !draining) {
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(drain, CONNECTION_BACK_MS);
+  }
+});
+
+function adoptAccount(db, { send, readBack }) {
   const database = databaseKeyOf(db?.databasePath);
 
   if (account?.db !== db) {
-    account = { db, database, send, remove };
+    account = { db, database, send, readBack };
   }
 
   return database;
@@ -399,7 +439,7 @@ function adoptAccount(db, { send, remove }) {
 
 /**
  * Puts a post in the list and sends it, without anybody waiting. `send` and
- * `remove` are the workout service's. Returns the entry's id.
+ * `readBack` are the workout service's. Returns the entry's id.
  */
 export function queueWorkoutPost(db, { workoutId, note = null, shareRoute = null }, sender) {
   const entry = createQueuedPost({
@@ -412,6 +452,7 @@ export function queueWorkoutPost(db, { workoutId, note = null, shareRoute = null
   });
 
   setWorkoutPostStatus({ id: entry.id, workoutId, state: "posting", error: null });
+  failedRounds = 0;
 
   void (async () => {
     await load();
@@ -451,66 +492,28 @@ export function pauseWorkoutPosts(db) {
   }
 }
 
-/** "Try again" on the failed post Home shows. */
-export function retryWorkoutPost(db, sender) {
-  const entry = entries.find(
-    ({ id, state }) => id === getWorkoutPostStatus()?.id && state === FAILED
-  );
-
-  if (!entry) {
-    return null;
-  }
-
-  adoptAccount(db, sender);
-  entry.state = WAITING;
-  entry.error = null;
-  entry.attempts = 0;
-  showStatus();
-  void save().then(drain);
-
-  return entry.id;
-}
-
 /**
- * Cancels the post Home shows, waiting or failed. One that may already be out
- * (the answer never came) is taken back as soon as the cloud can be reached.
+ * Closes the bar on the post Home shows, and lets go of it. Only one that can
+ * never be posted: a post on its way is not stopped from here.
  */
-export function cancelWorkoutPost() {
-  const shown = getWorkoutPostStatus();
-  const entry = entries.find(({ id }) => id === shown?.id);
+export function dismissWorkoutPost() {
+  const entry = entries.find(({ id }) => id === getWorkoutPostStatus()?.id);
 
-  clearWorkoutPostStatus();
-
-  if (!entry) {
-    // Not in the list yet: it is on its way there (queueWorkoutPost).
-    void load().then(() => {
-      const late = entries.find(({ id }) => id === shown?.id);
-
-      return late ? cancelEntry(late) : null;
-    });
-
-    return;
+  if (entry?.state === FAILED) {
+    void drop(entry);
+    showStatus();
   }
-
-  void cancelEntry(entry);
 }
 
-async function cancelEntry(entry) {
-  entry.cancelled = true;
-  entry.attempts = 0;
-  // Nobody will read them again.
-  entry.note = null;
-  entry.snapshot = null;
+/** The person has deleted this post in the feed; it is not to be sent again. */
+export async function forgetWorkoutPost(id) {
+  await load();
 
-  if (!entry.mayBeOut) {
-    entries = entries.filter((other) => other !== entry);
-  }
+  const entry = entries.find((other) => other.id === id);
 
-  showStatus();
-  await save();
-
-  if (entry.mayBeOut) {
-    await drain();
+  if (entry) {
+    await drop(entry);
+    showStatus();
   }
 }
 

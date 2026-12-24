@@ -292,7 +292,7 @@ async function stalledNetwork() {
   assert.match(read("src/Database/supaBaseClient.js"), /fetchWithTimeout\(fetch, input, init\)/, "the Supabase client does not use the timeout");
   assert.match(read("App.js"), /<WorkoutPostSync \/>/, "nothing goes on with the posts that wait");
   assert.match(read("src/Sync/WorkoutPostSync.js"), /resumeBackgroundWorkoutPosts\(db\)/);
-  assert.match(read("src/Pages/HomePage/Components/BackgroundPostBar/BackgroundPostBar.js"), /home\.backgroundPost\.tookTooLong/);
+  assert.match(read("src/Pages/HomePage/Components/BackgroundPostBar/BackgroundPostBar.js"), /home\.backgroundPost\.workoutMissing/);
 }
 
 (async () => {

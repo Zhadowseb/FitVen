@@ -6,7 +6,7 @@ import {
   supabase,
 } from "../Database/supaBaseClient";
 import { normalizeElapsedDurationSeconds } from "../Utils/timeUtils";
-import { isAnotherWorkoutsPost, settledInCloud } from "@utils/workoutPostQueue";
+import { isAnotherWorkoutsPost, readBackPost, settledInCloud } from "@utils/workoutPostQueue";
 import { ensureOwnProfile } from "./socialService";
 import { formatOptionalNumber } from "../Utils/numberUtils";
 import { TOTAL, convertWeight, totalLoadSql, weightModeOf } from "@utils/weightMode";
@@ -1244,10 +1244,10 @@ async function snapshotPayload(snapshot, { user, isWalk, postMode }) {
   );
 }
 
-// Whether the cloud row a post is about to be tied to is the workout it was made
-// from. The upload can pair a new workout with an old one's row by its number on
-// the phone; the sync ids then differ. Unknown on either side counts as yes.
-async function isCloudWorkoutOf(cloudWorkoutTypeInstanceId, syncId) {
+// The sync id of the cloud row a post is, or is about to be, tied to. The upload
+// can pair a new workout with an old one's row by its number on the phone; the
+// sync ids then differ. Null when there is no such row.
+async function getCloudWorkoutIdentity(cloudWorkoutTypeInstanceId) {
   const { data, error } = await supabase
     .from("workout_type_instance")
     .select("sync_id")
@@ -1258,40 +1258,57 @@ async function isCloudWorkoutOf(cloudWorkoutTypeInstanceId, syncId) {
     throw normalizeSocialPostError(error);
   }
 
-  return !syncId || !data?.sync_id || data.sync_id === syncId;
+  return data ?? null;
 }
 
 /**
- * Takes back a post that was cancelled when it might already have been out.
- * Found by the id it carries, so no other post can be hit; nothing happens
- * when it never got there.
+ * Reads a waiting post back from the cloud, by the id it carries, and says how
+ * it is: { state } as readBackPost has it. Only as the person who made it - to
+ * anybody else, and to nobody, the cloud answers that there is no such post -
+ * so the account is looked at on both sides of the read.
  */
-export async function removeCancelledWorkoutPost({ userId, clientPostId }) {
-  const user = await getAuthenticatedUser();
+export async function readBackWorkoutPost({ id, userId, syncId, hasNote }) {
+  const isOwnAccount = async () => (await getAuthenticatedUser())?.id === userId;
 
-  if (!user?.id || user.id !== userId) {
+  if (!(await isOwnAccount())) {
     return { skipped: true, reason: "other_account" };
   }
 
-  const now = new Date().toISOString();
-  const { error } = await supabase
+  // Deleted ones too: that is an answer as well.
+  const { data, error } = await supabase
     .from(SOCIAL_POST_TABLE)
-    .update({ deleted_at: now, updated_at: now })
-    .eq("author_id", user.id)
+    .select(SOCIAL_POST_SELECT_FIELDS)
+    .eq("author_id", userId)
     .eq("post_type", WORKOUT_SUMMARY_POST_TYPE)
-    .eq("payload->>clientPostId", clientPostId);
+    .eq("payload->>clientPostId", id)
+    .limit(1)
+    .maybeSingle();
 
   if (error) {
     throw normalizeSocialPostError(error);
   }
 
-  return { skipped: false };
+  const cloudWorkout = data
+    ? await getCloudWorkoutIdentity(data.source_workout_type_instance_id)
+    : null;
+
+  if (!(await isOwnAccount())) {
+    return { skipped: true, reason: "other_account" };
+  }
+
+  return {
+    state: readBackPost(data ?? null, {
+      syncId,
+      cloudSyncId: cloudWorkout?.sync_id ?? null,
+      hasNote,
+    }),
+  };
 }
 
 /**
  * `queued` is given for a post that waited on the phone
- * (pendingWorkoutPostService): { id, userId, syncId, queuedAt, snapshot,
- * beforeWrite }.
+ * (pendingWorkoutPostService): { id, userId, syncId, queuedAt, rewrite,
+ * snapshot, beforeWrite }.
  */
 export async function createWorkoutSummaryPostForCompletedWorkout(
   db,
@@ -1350,7 +1367,8 @@ export async function createWorkoutSummaryPostForCompletedWorkout(
       isWalk,
       postMode: selectedPostMode,
     });
-    postTitle = queued.snapshot.title;
+    // The cloud refuses a post without a title.
+    postTitle = String(queued.snapshot.title ?? "").trim() || workoutSource.workout_type;
   } else if (isWalk) {
     // A walk's numbers are on the phone that tracked it. Without them - a new
     // phone, nothing recorded - there is no post, and a post that is already
@@ -1418,12 +1436,33 @@ export async function createWorkoutSummaryPostForCompletedWorkout(
       return { skipped: true, reason: "deleted_since" };
     }
 
-    if (!(await isCloudWorkoutOf(cloudWorkoutTypeInstanceId, queued.syncId))) {
+    const cloudWorkout = await getCloudWorkoutIdentity(cloudWorkoutTypeInstanceId);
+
+    // The number the phone has is of a row that is gone: the caller finds or
+    // makes the workout's row, and comes back.
+    if (!cloudWorkout) {
+      return { skipped: true, reason: "missing_cloud_workout_id" };
+    }
+
+    // Unknown on either side is no reason to stop.
+    if (queued.syncId && cloudWorkout.sync_id && cloudWorkout.sync_id !== queued.syncId) {
       return { skipped: true, reason: "another_workouts_post" };
     }
 
     if (!(await queued.beforeWrite())) {
       return { skipped: true, reason: "stopped" };
+    }
+
+    // A post that says more than this one keeps what it says, but still takes
+    // the new text, and the id it is read back by.
+    if (
+      !isWalk &&
+      shouldKeepExistingWorkoutSummaryPost(existingPost, payload, {
+        visibility: selectedPostVisibility,
+      })
+    ) {
+      payload = existingPost.payload;
+      note = normalizePostNote(note) ? note : null;
     }
 
     payload = { ...payload, clientPostId: queued.id };
@@ -1765,15 +1804,30 @@ export async function deleteWorkoutSummaryPost({ user, postId }) {
 
   await ensureOwnProfile(user);
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from(SOCIAL_POST_TABLE)
     .delete()
     .eq("id", postId)
     .eq("author_id", user.id)
-    .eq("post_type", WORKOUT_SUMMARY_POST_TYPE);
+    .eq("post_type", WORKOUT_SUMMARY_POST_TYPE)
+    .select("id, payload");
 
   if (error) {
     throw normalizeSocialPostError(error);
+  }
+
+  // One that still waits here for its answer must not be posted again. The post
+  // is deleted whatever becomes of this.
+  try {
+    const clientPostId = data?.[0]?.payload?.clientPostId;
+
+    if (clientPostId) {
+      const { forgetWorkoutPost } = await import("./pendingWorkoutPostService");
+
+      await forgetWorkoutPost(clientPostId);
+    }
+  } catch (queueError) {
+    console.warn("Could not take a deleted post off the list that waits:", queueError);
   }
 
   return { deleted: true };

@@ -6,18 +6,19 @@
 export const WAITING = "waiting";
 export const FAILED = "failed";
 
-// How many times a post is tried when the cloud answers with something that
-// may pass (a 500, a task that ran out of time). A missing network is not
-// counted: it is waited out, however long it takes.
-export const MAX_POST_ATTEMPTS = 5;
+// Without a network, and when the cloud answers but fails. The second goes on
+// growing: a fault on the server's side is not mended by asking often.
+const NETWORK_DELAYS_MS = [15000, 30000, 60000, 120000];
+const CLOUD_DELAYS_MS = [...NETWORK_DELAYS_MS, 300000, 900000];
 
-const RETRY_DELAYS_MS = [15000, 30000, 60000, 120000];
+/**
+ * How long until the waiting posts are tried again while the app is open.
+ * There is no last time: a post is tried until it is out.
+ */
+export function retryDelayMs(failedRounds, { cloudFailed = false } = {}) {
+  const delays = cloudFailed ? CLOUD_DELAYS_MS : NETWORK_DELAYS_MS;
 
-/** How long until the waiting posts are tried again while the app is open. */
-export function retryDelayMs(failedRounds) {
-  const index = Math.max(0, Math.min(RETRY_DELAYS_MS.length, failedRounds) - 1);
-
-  return RETRY_DELAYS_MS[index];
+  return delays[Math.max(0, Math.min(delays.length, failedRounds) - 1)];
 }
 
 /**
@@ -55,7 +56,6 @@ export function createQueuedPost({ id, database, workoutId, note, shareRoute, qu
     queuedAt,
     state: WAITING,
     error: null,
-    attempts: 0,
     // Filled in by the service: which workout it is, whatever its number, and
     // what the post says about it.
     prepared: false,
@@ -65,13 +65,17 @@ export function createQueuedPost({ id, database, workoutId, note, shareRoute, qu
     snapshot: null,
     // True from just before the post is written: from then on it may be out.
     mayBeOut: false,
-    cancelled: false,
+    // True once the cloud has said that it has the post. It then only has to be
+    // read back; if it is gone by then, the person has deleted it.
+    written: false,
+    // True when it was read back without its text, and is to be written again.
+    rewrite: false,
   };
 }
 
 /* ------------------------------------------------------------- errors -- */
 
-// Reasons and codes a wait does not change.
+// What no wait and no new try can change. Everything else is tried again.
 const FINAL_REASONS = new Set([
   "not_completed",
   "no_sets_logged",
@@ -83,16 +87,17 @@ const FINAL_REASONS = new Set([
 const WAIT_REASONS = new Set(["signed_out", "other_account", "stopped"]);
 const NETWORK_ERROR =
   /network request failed|failed to fetch|networkerror|network error|timed out|internet connection|unable to resolve host/i;
-// Postgres and PostgREST codes for trouble on the server's side: connection,
-// resources, a statement cut off, a deadlock, an expired token.
-const PASSING_CODE = /^(08|53|57|58|40|XX)|^PGRST(00\d|30\d)$/;
-const CLOUD_CODE = /^([0-9A-Z]{5}|PGRST\d+)$/;
+// The cloud read the post and will not have it as it is: a value it cannot
+// store (22), one that is missing (23502), or a rule on the content (23514,
+// which is also the filter on words). Not 42501 or 23503: those are about the
+// workout's row or the session, and come right when those do.
+const REFUSED_CODE = /^(22[0-9A-Z]{3}|23502|23514)$/;
 
 /**
  * What an error means for a waiting post:
  *   "wait"  - nothing is wrong with the post, there is just no way through now
- *   "retry" - the cloud failed in a way that may pass: a few more tries
- *   "final" - it was refused, and will be again
+ *   "retry" - the cloud failed: tried again, with longer and longer between
+ *   "final" - it can never be posted
  */
 export function postErrorKind(error) {
   const reason = error?.reason ?? null;
@@ -101,26 +106,20 @@ export function postErrorKind(error) {
     return "wait";
   }
 
-  if (FINAL_REASONS.has(reason)) {
+  if (FINAL_REASONS.has(reason) || REFUSED_CODE.test(String(error?.code ?? ""))) {
     return "final";
   }
 
-  if (
-    error?.name === "TimeoutError" ||
+  return error?.name === "TimeoutError" ||
     error?.name === "AuthRetryableFetchError" ||
     NETWORK_ERROR.test(String(error?.message ?? ""))
-  ) {
-    return "wait";
-  }
-
-  const code = String(error?.code ?? "");
-
-  return CLOUD_CODE.test(code) && !PASSING_CODE.test(code) ? "final" : "retry";
+    ? "wait"
+    : "retry";
 }
 
-/** What a failed entry keeps to say why: a code the bar knows, or the message. */
-export function postErrorText(error) {
-  return error?.reason ?? error?.message ?? null;
+/** Why a post can never go out, as a code the bar on Home has words for. */
+export function postErrorCode(error) {
+  return FINAL_REASONS.has(error?.reason) ? error.reason : "refused";
 }
 
 /* ------------------------------------------------------------ workout -- */
@@ -196,26 +195,58 @@ function localDayMs(date) {
  *   "deleted" - the person has deleted the workout's post since they sent this
  *   null      - go on
  */
-export function settledInCloud(existingPost, { id, queuedAt } = {}) {
+export function settledInCloud(existingPost, { id, queuedAt, rewrite = false } = {}) {
   if (!existingPost || !id) {
     return null;
   }
 
-  if (existingPost.payload?.clientPostId === id) {
-    return "out";
+  const deletedAt = Date.parse(existingPost.deleted_at ?? "");
+  const isThisPost = existingPost.payload?.clientPostId === id;
+
+  if (Number.isFinite(deletedAt)) {
+    return isThisPost || (queuedAt && deletedAt > queuedAt) ? "deleted" : null;
   }
 
-  const deletedAt = Date.parse(existingPost.deleted_at ?? "");
+  return isThisPost && !rewrite ? "out" : null;
+}
 
-  return Number.isFinite(deletedAt) && queuedAt && deletedAt > queuedAt ? "deleted" : null;
+/**
+ * What reading a post back says, given the row that carries its id (or null):
+ *   "ok"       - it is there, for the right workout, with its text
+ *   "missing"  - it is not there
+ *   "deleted"  - it was, and has been deleted
+ *   "mixed_up" - it hangs on another workout
+ *   "no_text"  - the text it was sent with is not in it
+ *
+ * A post is written in one piece, so a row with this id has its numbers and its
+ * route as they were sent. A text that differs is one the person has edited
+ * since, and so is an empty one with a later updated_at. Asking for more than
+ * the write puts there would have a good post written again and again.
+ */
+export function readBackPost(row, { syncId = null, cloudSyncId = null, hasNote = false } = {}) {
+  if (!row) {
+    return "missing";
+  }
+
+  if (row.deleted_at) {
+    return "deleted";
+  }
+
+  if (syncId && cloudSyncId && syncId !== cloudSyncId) {
+    return "mixed_up";
+  }
+
+  const isEdited = Date.parse(row.updated_at ?? "") > Date.parse(row.completed_at ?? "");
+
+  return hasNote && !String(row.body ?? "").trim() && !isEdited ? "no_text" : "ok";
 }
 
 /* ------------------------------------------------- from an older app -- */
 
 /**
  * The single post an app up to 2.17.11 kept (fitven.pendingWorkoutPost), as an
- * entry, or null. One that was cut off by the app closing, or by the network,
- * goes on by itself; one that failed keeps its reason and "Try again".
+ * entry, or null. Also one that had failed there: that app gave up on things
+ * that pass, and if this one cannot be posted, the next try says so.
  */
 export function entryFromOlderApp(record, { id, queuedAt }) {
   const workoutId = Number(record?.workoutId);
@@ -225,7 +256,7 @@ export function entryFromOlderApp(record, { id, queuedAt }) {
     return null;
   }
 
-  const entry = createQueuedPost({
+  return createQueuedPost({
     id,
     database,
     workoutId,
@@ -233,28 +264,19 @@ export function entryFromOlderApp(record, { id, queuedAt }) {
     shareRoute: record.shareRoute,
     queuedAt,
   });
-  const wasCutOff =
-    record.state !== "failed" ||
-    !record.error ||
-    record.error === "interrupted" ||
-    record.error === "sync-timeout" ||
-    NETWORK_ERROR.test(String(record.error));
-
-  return wasCutOff ? entry : { ...entry, state: FAILED, error: record.error };
 }
 
 /* ------------------------------------------------------- what is shown -- */
 
 /**
  * The status for the bar on Home (Utils/workoutPostEvents.js) from one
- * account's entries: the post on its way, or else one that failed, or null. A
- * post that only waits says "posting": nothing is asked of the person.
+ * account's entries: the post on its way, or else one that can never be posted,
+ * or null. A post that waits says "posting": nothing is asked of the person.
  */
 export function statusForEntries(entries) {
-  const visible = entries.filter((entry) => !entry.cancelled);
   const entry =
-    visible.find(({ state }) => state === WAITING) ??
-    visible.find(({ state }) => state === FAILED) ??
+    entries.find(({ state }) => state === WAITING) ??
+    entries.find(({ state }) => state === FAILED) ??
     null;
 
   return entry

@@ -8,7 +8,7 @@ const assert = require("node:assert/strict");
 const { DatabaseSync } = require("node:sqlite");
 const loadAppModule = require("./lib/loadAppModule");
 
-console.warn = () => {};
+console.warn = process.env.LOUD ? console.log : () => {};
 console.info = () => {};
 console.error = () => {};
 
@@ -66,8 +66,13 @@ const cloud = {
   writes: [],
   online: true,
   // null, or what happens to the next post that is written:
-  // "lost" (never arrives), "answer-lost" (written, no answer), an error.
+  // "lost" (never arrives), "answer-lost" (written, no answer), "no-text"
+  // (written without its text), an error.
   onWrite: null,
+  // Runs once, after a post is written and before it is read back.
+  afterWrite: null,
+  // How often a post was read back by its own id.
+  readBacks: 0,
 };
 let signedInUser = USER_A;
 let nextPostId = 1;
@@ -92,7 +97,17 @@ function from(lifeline, table) {
     }
 
     if (query.op === "select") {
+      if (query.filters.some(([column]) => column === "payload->>clientPostId")) cloud.readBacks += 1;
+
       return { data: rows.filter((row) => query.filters.every((filter) => matches(row, filter))), error: null };
+    }
+
+    if (query.op === "delete") {
+      const found = rows.filter((row) => query.filters.every((filter) => matches(row, filter)));
+
+      found.forEach((row) => rows.splice(rows.indexOf(row), 1));
+
+      return { data: found, error: null };
     }
 
     if (query.op === "update") {
@@ -110,7 +125,7 @@ function from(lifeline, table) {
     cloud.onWrite = null;
 
     if (outcome === "lost") return never();
-    if (outcome && outcome !== "answer-lost") return { data: null, error: outcome };
+    if (outcome && typeof outcome !== "string") return { data: null, error: outcome };
 
     const existing = cloud.posts.find(
       (post) =>
@@ -122,7 +137,13 @@ function from(lifeline, table) {
 
     Object.assign(stored, JSON.parse(JSON.stringify(query.row)));
     if (!existing) cloud.posts.push(stored);
+    if (outcome === "no-text") stored.body = "";
     cloud.writes.push(existing ? "update" : "insert");
+
+    const after = cloud.afterWrite;
+
+    cloud.afterWrite = null;
+    after?.();
 
     return outcome === "answer-lost" ? never() : { data: [stored], error: null };
   };
@@ -131,6 +152,7 @@ function from(lifeline, table) {
     upsert: (row) => ((query.op = "upsert"), (query.row = row), builder),
     insert: (row) => ((query.op = "insert"), (query.row = row), builder),
     update: (row) => ((query.op = "update"), (query.row = row), builder),
+    delete: () => ((query.op = "delete"), builder),
     eq: (column, value) => (query.filters.push([column, value]), builder),
     is: (column, value) => (query.filters.push([column, value]), builder),
     maybeSingle: one,
@@ -153,7 +175,8 @@ function openApp() {
   running = lifeline;
   loadAppModule.stubModule("@supabase/supabase-js", {
     processLock: () => {},
-    createClient: () => ({
+    createClient: (url, key, options) => ({
+      fetchUsed: (lifeline.fetch = options.global.fetch),
       auth: {
         getSession: async () => ({ data: { session: signedInUser ? { user: { id: signedInUser } } : null }, error: null }),
         onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
@@ -183,6 +206,7 @@ function openApp() {
     workoutService,
     events,
     seen,
+    fetch: (...args) => lifeline.fetch(...args),
     state: () => events.getWorkoutPostStatus()?.state ?? null,
     error: () => events.getWorkoutPostStatus()?.error ?? null,
   };
@@ -246,6 +270,10 @@ function addWorkout(db, { cloudId, syncId = `sync-${cloudId}`, exercise = "Exerc
   );
   const exerciseId = run(`INSERT INTO Exercise_Instance (workout_type_instance_id, exercise_name) VALUES (?, ?)`, workoutId, exercise);
 
+  if (cloudId && !cloud.workouts.some(({ id }) => id === cloudId)) {
+    cloud.workouts.push({ id: cloudId, user_id: /datab-user-(.+)\.db$/.exec(db.databasePath)[1], local_workout_type_instance_id: workoutId, sync_id: syncId, sync_version: 0, deleted_at: null });
+  }
+
   run(`INSERT INTO "Set" (exercise_instance_id, set_number, weight, reps, done) VALUES (?, 1, ?, 8, 1)`, exerciseId, weight);
 
   return workoutId;
@@ -268,7 +296,7 @@ function addWalk(db, cloudId) {
 function reset() {
   disk.clear();
   databases.clear();
-  Object.assign(cloud, { posts: [], workouts: [], hidden: [], writes: [], online: true, onWrite: null });
+  Object.assign(cloud, { posts: [], workouts: [], hidden: [], writes: [], online: true, onWrite: null, afterWrite: null, readBacks: 0 });
   signedInUser = USER_A;
 }
 
@@ -290,6 +318,7 @@ const tests = {
     assert.equal(cloud.posts[0].body, "Heavy day");
     assert.equal(topSet(cloud.posts[0]).weight, 40);
     assert.equal(cloud.posts[0].payload.personalRecords.length <= 2, true);
+    assert.equal(cloud.readBacks, 1, "the post was not read back");
     assert.deepEqual(waiting(), [], "a post that is out is still kept");
     fireTimers(3500);
     assert.equal(app.state(), null);
@@ -380,45 +409,257 @@ const tests = {
     assert.ok(!app.seen.includes("failed"), "a missing network was shown as an error");
   },
 
-  async "refused: the red box at once, and Try again works"() {
+  async "a cloud that keeps failing: tried until it is up, further and further apart"() {
+    const db = databaseOf(USER_A);
+    const down = { code: "57014", message: "canceling statement due to statement timeout" };
+    let app = openApp();
+
+    cloud.onWrite = down;
+    app.workoutService.postWorkoutSummaryInBackground(db, { workoutId: addWorkout(db, { cloudId: 77 }), note: "Mine" });
+    await settle();
+
+    for (const delay of [15000, 30000, 60000, 120000, 300000, 900000, 900000, 900000]) {
+      assert.equal(app.state(), "posting");
+      cloud.onWrite = down;
+      assert.equal(fireTimers(delay), 1, `no new try after ${delay} ms`);
+      await settle();
+    }
+
+    // Also when the cloud says no for a reason that can pass, and after a restart.
+    cloud.onWrite = { code: "42501", message: "new row violates row-level security policy" };
+    app = openApp();
+    await app.workoutService.resumeBackgroundWorkoutPosts(db);
+    assert.equal(app.state(), "posting");
+    assert.equal(waiting()[0].note, "Mine");
+    assert.equal(fireTimers(15000), 1);
+    await settle();
+    assert.equal(app.state(), "posted");
+    assert.equal(cloud.posts[0].body, "Mine");
+    assert.deepEqual(cloud.writes, ["insert"]);
+  },
+
+  async "offline for days, the app closed and opened again and again"() {
+    const db = databaseOf(USER_A);
+    let app = openApp();
+
+    cloud.online = false;
+    app.workoutService.postWorkoutSummaryInBackground(db, { workoutId: addWorkout(db, { cloudId: 77 }), note: "Days ago" });
+    await settle();
+
+    for (let day = 0; day < 12; day += 1) {
+      app = openApp();
+      await app.workoutService.resumeBackgroundWorkoutPosts(db);
+      assert.equal(app.state(), "posting");
+      assert.equal(waiting().length, 1);
+    }
+
+    cloud.online = true;
+    app = openApp();
+    await app.workoutService.resumeBackgroundWorkoutPosts(db);
+    assert.equal(app.state(), "posted");
+    assert.equal(cloud.posts[0].body, "Days ago");
+    assert.deepEqual(cloud.writes, ["insert"]);
+  },
+
+  async "the connection comes back: goes out then, not at the next long wait"() {
     const db = databaseOf(USER_A);
     const app = openApp();
+    const realFetch = globalThis.fetch;
 
-    cloud.onWrite = { code: "42501", message: "new row violates row-level security policy" };
+    try {
+      // The app's real fetch wrapper, which every request to the cloud goes through.
+      globalThis.fetch = async () => {
+        if (!cloud.online) throw new TypeError("Network request failed");
+
+        return { ok: false, status: 500 };
+      };
+      cloud.online = false;
+      app.workoutService.postWorkoutSummaryInBackground(db, { workoutId: addWorkout(db, { cloudId: 77 }) });
+      await settle();
+      await assert.rejects(app.fetch("https://cloud.test/anything"), /Network request failed/);
+      assert.equal(fireTimers(2000), 0);
+      cloud.online = true;
+      await app.fetch("https://cloud.test/anything");
+      await app.fetch("https://cloud.test/anything");
+      assert.equal(fireTimers(2000), 1, "the connection coming back was not noticed, or more than once");
+      await settle();
+      assert.equal(app.state(), "posted");
+      assert.equal(fireTimers(15000), 0, "the old timer is still there");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  },
+
+  async "it can never go out: says so, keeps the text, and only the cross lets go of it"() {
+    const db = databaseOf(USER_A);
+    let app = openApp();
+
+    // The filter on words, as the table's trigger answers.
+    cloud.onWrite = { code: "23514", message: "This post cannot be published." };
     app.workoutService.postWorkoutSummaryInBackground(db, { workoutId: addWorkout(db, { cloudId: 77 }), note: "Mine" });
     await settle();
     assert.equal(app.state(), "failed");
-    assert.match(app.error(), /row-level security/);
-
-    // It is still there, and still says so, after a restart.
-    const again = openApp();
-
-    await again.workoutService.resumeBackgroundWorkoutPosts(db);
-    assert.equal(again.state(), "failed");
-    again.workoutService.retryBackgroundWorkoutPost(db);
+    assert.equal(app.error(), "refused");
+    app = openApp();
+    await app.workoutService.resumeBackgroundWorkoutPosts(db);
+    assert.equal(app.state(), "failed");
+    assert.equal(cloud.posts.length, 0);
+    assert.equal(waiting()[0].note, "Mine");
+    assert.ok(waiting()[0].snapshot);
+    app.workoutService.dismissBackgroundWorkoutPost();
     await settle();
-    assert.equal(again.state(), "posted");
-    assert.equal(cloud.posts[0].body, "Mine");
+    assert.equal(app.state(), null);
+    assert.deepEqual(waiting(), []);
+
+    // The workout is deleted while its post waits.
+    const workoutId = addWorkout(db, { cloudId: 78 });
+
+    cloud.online = false;
+    app.workoutService.postWorkoutSummaryInBackground(db, { workoutId });
+    await settle();
+    db.sqlite.prepare(`UPDATE Workout_Type_Instance SET deleted_at = '2026-01-16' WHERE workout_id = ?`).run(workoutId);
+    cloud.online = true;
+    await app.workoutService.resumeBackgroundWorkoutPosts(db);
+    assert.equal(app.error(), "workout_missing");
   },
 
-  async "a cloud that keeps failing: five tries, then the red box"() {
+  async "a post on its way cannot be stopped from the bar"() {
+    const db = databaseOf(USER_A);
+    const app = openApp();
+
+    cloud.online = false;
+    app.workoutService.postWorkoutSummaryInBackground(db, { workoutId: addWorkout(db, { cloudId: 77 }) });
+    await settle();
+    app.workoutService.dismissBackgroundWorkoutPost();
+    await settle();
+    assert.equal(app.state(), "posting");
+    assert.equal(waiting().length, 1);
+  },
+
+  async "killed between the write and the reading back: only read back"() {
+    const db = databaseOf(USER_A);
+    const first = openApp();
+    const workoutId = addWorkout(db, { cloudId: 77 });
+
+    cloud.afterWrite = () => (cloud.online = false);
+    first.workoutService.postWorkoutSummaryInBackground(db, { workoutId, note: "Once" });
+    await settle();
+    assert.equal(first.state(), "posting", "called posted without having been read back");
+    assert.equal(waiting()[0].written, true);
+
+    // Whatever has become of the workout since, the post is out.
+    db.sqlite.prepare(`UPDATE Workout_Type_Instance SET deleted_at = '2026-01-16' WHERE workout_id = ?`).run(workoutId);
+    cloud.online = true;
+
+    const second = openApp();
+
+    await second.workoutService.resumeBackgroundWorkoutPosts(db);
+    assert.equal(second.state(), "posted");
+    assert.deepEqual(cloud.writes, ["insert"]);
+    assert.deepEqual(waiting(), []);
+  },
+
+  async "signed out, or another account, between the write and the reading back: kept"() {
+    const db = databaseOf(USER_A);
+    const app = openApp();
+
+    cloud.afterWrite = () => (signedInUser = null);
+    app.workoutService.postWorkoutSummaryInBackground(db, { workoutId: addWorkout(db, { cloudId: 77 }) });
+    await settle();
+
+    for (const user of [null, USER_B]) {
+      signedInUser = user;
+      await app.workoutService.resumeBackgroundWorkoutPosts(db);
+      assert.equal(waiting().length, 1, "dropped without having been read back");
+    }
+
+    signedInUser = USER_A;
+    await app.workoutService.resumeBackgroundWorkoutPosts(db);
+    assert.equal(app.state(), "posted");
+    assert.deepEqual(cloud.writes, ["insert"]);
+  },
+
+  async "read back without its text: written again; a good post never is"() {
+    const db = databaseOf(USER_A);
+    const app = openApp();
+
+    cloud.onWrite = "no-text";
+    app.workoutService.postWorkoutSummaryInBackground(db, { workoutId: addWorkout(db, { cloudId: 77 }), note: "Kept" });
+    await settle();
+    assert.equal(app.state(), "posting");
+    assert.equal(fireTimers(15000), 1);
+    await settle();
+    assert.equal(app.state(), "posted");
+    assert.equal(cloud.posts[0].body, "Kept");
+    assert.deepEqual(cloud.writes, ["insert", "update"]);
+
+    for (const [index, note] of ["   ", "  long \n\n".repeat(400), null].entries()) {
+      cloud.writes.length = 0;
+      app.workoutService.postWorkoutSummaryInBackground(db, { workoutId: addWorkout(db, { cloudId: 90 + index }), note });
+      await settle();
+      await app.workoutService.resumeBackgroundWorkoutPosts(db);
+      assert.deepEqual(cloud.writes, ["insert"]);
+      assert.deepEqual(waiting(), []);
+    }
+  },
+
+  async "the person deletes the post right after it went up: not posted again"() {
+    const db = databaseOf(USER_A);
+
+    // On this phone, from the feed, while the answer is lost.
+    let app = openApp();
+
+    cloud.onWrite = "answer-lost";
+    app.workoutService.postWorkoutSummaryInBackground(db, { workoutId: addWorkout(db, { cloudId: 77 }) });
+    await settle();
+    app = openApp();
+    await loadAppModule("src/Services/socialPostService.js").deleteWorkoutSummaryPost({ user: { id: USER_A }, postId: cloud.posts[0].id });
+    assert.equal(cloud.posts.length, 0);
+    await app.workoutService.resumeBackgroundWorkoutPosts(db);
+    assert.equal(cloud.posts.length, 0, "a deleted post came back");
+    assert.deepEqual(waiting(), []);
+
+    // From another phone, before this one has read it back.
+    cloud.afterWrite = () => (cloud.online = false);
+    app.workoutService.postWorkoutSummaryInBackground(db, { workoutId: addWorkout(db, { cloudId: 78 }) });
+    await settle();
+    cloud.posts.length = 0;
+    cloud.online = true;
+    await app.workoutService.resumeBackgroundWorkoutPosts(db);
+    assert.equal(cloud.posts.length, 0, "a deleted post came back");
+    assert.equal(app.state(), null);
+    assert.deepEqual(waiting(), []);
+  },
+
+  async "a post that says more than this one: keeps it, takes the new text, and is done"() {
     const db = databaseOf(USER_A);
     const app = openApp();
     const workoutId = addWorkout(db, { cloudId: 77 });
 
-    cloud.onWrite = { code: "57014", message: "canceling statement due to statement timeout" };
+    app.workoutService.postWorkoutSummaryInBackground(db, { workoutId, note: "First" });
+    await settle();
+    cloud.posts[0].payload.exerciseCount = 5;
+
+    for (const [note, body] of [["Second", "Second"], ["", "Second"]]) {
+      app.workoutService.postWorkoutSummaryInBackground(db, { workoutId, note });
+      await settle();
+      assert.equal(app.state(), "posted");
+      assert.equal(cloud.posts[0].payload.exerciseCount, 5);
+      assert.equal(cloud.posts[0].body, body);
+      assert.deepEqual(waiting(), []);
+    }
+  },
+
+  async "the workout's cloud row has another number by now: found, and one post"() {
+    const db = databaseOf(USER_A);
+    const app = openApp();
+    const workoutId = addWorkout(db, { cloudId: 77 });
+
+    cloud.workouts[0].id = 99;
     app.workoutService.postWorkoutSummaryInBackground(db, { workoutId });
     await settle();
-
-    for (const delay of [15000, 30000, 60000, 120000]) {
-      assert.equal(app.state(), "posting");
-      cloud.onWrite = { code: "57014", message: "canceling statement due to statement timeout" };
-      fireTimers(delay);
-      await settle();
-    }
-
-    assert.equal(app.state(), "failed");
-    assert.equal(cloud.posts.length, 0);
+    assert.equal(app.state(), "posted");
+    assert.deepEqual(cloud.posts.map((post) => post.source_workout_type_instance_id), [99]);
   },
 
   async "another account signed in: its posts are its own"() {
@@ -489,64 +730,23 @@ const tests = {
     assert.deepEqual(waiting(), []);
   },
 
-  async "the one kept by build 68 goes on by itself; a real failure keeps Try again"() {
+  async "the one kept by build 68 goes on by itself, whatever it had failed with"() {
     const db = databaseOf(USER_A);
     const workoutId = addWorkout(db, { cloudId: 77 });
-    // As build 68 wrote it, before an update moved the app's folder.
-    const older = { database: "/var/old-folder/SQLite/datab-user-user-a.db", workoutId, note: "From 68", shareRoute: null, state: "failed", error: "interrupted" };
 
-    disk.set("fitven.pendingWorkoutPost", JSON.stringify(older));
+    for (const error of ["interrupted", "permission denied"]) {
+      cloud.posts.length = 0;
+      // As build 68 wrote it, before an update moved the app's folder.
+      disk.set("fitven.pendingWorkoutPost", JSON.stringify({ database: "/var/old-folder/SQLite/datab-user-user-a.db", workoutId, note: "From 68", shareRoute: null, state: "failed", error }));
 
-    let app = openApp();
+      const app = openApp();
 
-    await app.workoutService.resumeBackgroundWorkoutPosts(db);
-    assert.equal(cloud.posts.length, 1);
-    assert.equal(cloud.posts[0].body, "From 68");
-    assert.ok(!app.seen.includes("failed"));
-    assert.equal(disk.has("fitven.pendingWorkoutPost"), false);
-
-    cloud.posts.length = 0;
-    disk.set("fitven.pendingWorkoutPost", JSON.stringify({ ...older, error: "permission denied" }));
-    app = openApp();
-    await app.workoutService.resumeBackgroundWorkoutPosts(db);
-    assert.equal(app.state(), "failed");
-    assert.equal(app.error(), "permission denied");
-    app.workoutService.retryBackgroundWorkoutPost(db);
-    await settle();
-    assert.equal(cloud.posts.length, 1);
-  },
-
-  async "cancelled: gone when it only waits, taken back when it may be out"() {
-    const db = databaseOf(USER_A);
-    let app = openApp();
-
-    cloud.online = false;
-    app.workoutService.postWorkoutSummaryInBackground(db, { workoutId: addWorkout(db, { cloudId: 77 }) });
-    await settle();
-    app.workoutService.dismissBackgroundWorkoutPost();
-    await settle();
-    assert.equal(app.state(), null);
-    assert.deepEqual(waiting(), []);
-    cloud.online = true;
-    await app.workoutService.resumeBackgroundWorkoutPosts(db);
-    assert.equal(cloud.posts.length, 0);
-
-    cloud.onWrite = "answer-lost";
-    app.workoutService.postWorkoutSummaryInBackground(db, { workoutId: addWorkout(db, { cloudId: 78 }), note: "Secret" });
-    await settle();
-    cloud.online = false;
-    app = openApp();
-    void app.workoutService.resumeBackgroundWorkoutPosts(db);
-    await settle();
-    app.workoutService.dismissBackgroundWorkoutPost();
-    await settle();
-    assert.equal(app.state(), null, "a cancelled post is still shown");
-    assert.ok(!JSON.stringify(waiting()).includes("Secret"));
-    assert.equal(cloud.posts[0].deleted_at, null);
-    cloud.online = true;
-    await app.workoutService.resumeBackgroundWorkoutPosts(db);
-    assert.ok(cloud.posts[0].deleted_at, "a post cancelled too late stays out");
-    assert.deepEqual(waiting(), []);
+      await app.workoutService.resumeBackgroundWorkoutPosts(db);
+      assert.equal(cloud.posts.length, 1);
+      assert.equal(cloud.posts[0].body, "From 68");
+      assert.ok(!app.seen.includes("failed"));
+      assert.equal(disk.has("fitven.pendingWorkoutPost"), false);
+    }
   },
 
   async "which workout: by its sync id, never by a number that has become another's"() {
@@ -660,7 +860,7 @@ const tests = {
 
   // Nothing here has a picture or a video in it. If a post ever gets one, the
   // file has to be copied to the app's own folder before the post is queued.
-  console.log(`Post queue: ${Object.keys(tests).length} cases passed (killed, offline, refused, accounts, two waiting, build 68, cancelled, which workout).`);
+  console.log(`Post queue: ${Object.keys(tests).length} cases passed (killed, offline, read back, refused, accounts, two waiting, build 68, deleted, which workout).`);
   process.exit(0);
 })().catch((error) => {
   process.stderr.write(`${error?.stack ?? error}\n`);

@@ -61,6 +61,12 @@ async function createCompletedWorkoutPost(
         );
     }
 
+    if (queued && !result?.skipped) {
+      await queued.afterWrite();
+
+      return socialPostServiceModule.readBackWorkoutPost(queued);
+    }
+
     return result;
   });
 }
@@ -406,15 +412,16 @@ export async function repostWorkoutSummaryPost(
   return result;
 }
 
-// How a waiting post is sent, and how one that was cancelled too late is taken
-// back: both in the sync queue, like every other upload.
+// How a waiting post is sent, and how it is read back: both in the sync queue,
+// like every other upload. `queued.afterWrite` runs in the same turn as the
+// post, so the reading does not queue up behind other uploads.
 const waitingPostSender = {
   send: createCompletedWorkoutPost,
-  remove: (post) =>
+  readBack: (post) =>
     enqueueSync(async () => {
       const socialPostServiceModule = await import("./socialPostService");
 
-      return socialPostServiceModule.removeCancelledWorkoutPost(post);
+      return socialPostServiceModule.readBackWorkoutPost(post);
     }),
 };
 
@@ -427,10 +434,11 @@ const waitingPostSender = {
  * the share sheet used to sit on "Posting..." for as long as that took. Now
  * the sheet hands the post over and goes, and the progress lives in
  * workoutPostEvents for the bar on Home: "posting", then "posted" for a
- * moment, or "failed" with a way to try again.
+ * moment, or "failed" when it can never be posted.
  *
- * The post is kept on the phone until it is out (pendingWorkoutPostService),
- * so closing the app or losing the network only pauses it.
+ * The post is kept on the phone until it has been read back from the cloud
+ * (pendingWorkoutPostService), and tried until then: closing the app or losing
+ * the network only pauses it.
  *
  * Returns the id the status is kept under.
  */
@@ -454,14 +462,9 @@ export function pauseBackgroundWorkoutPosts(db) {
   pendingWorkoutPostService.pauseWorkoutPosts(db);
 }
 
-/** Sends the failed post again, with the note it had. */
-export function retryBackgroundWorkoutPost(db) {
-  return pendingWorkoutPostService.retryWorkoutPost(db, waitingPostSender);
-}
-
-/** Cancels the post Home shows: one that waits, or one that failed. */
+/** Closes the bar on a post that can never go out, and lets go of the post. */
 export function dismissBackgroundWorkoutPost() {
-  pendingWorkoutPostService.cancelWorkoutPost();
+  pendingWorkoutPostService.dismissWorkoutPost();
 }
 
 export async function syncWorkoutSummaryPostForCompletionState(

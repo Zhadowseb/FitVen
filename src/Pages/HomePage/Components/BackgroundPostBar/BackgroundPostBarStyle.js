@@ -30,9 +30,4 @@ export default StyleSheet.create({
     fontSize: 11.5,
     fontWeight: "600",
   },
-  action: {
-    fontSize: 12.5,
-    fontWeight: "800",
-    textDecorationLine: "underline",
-  },
 });
