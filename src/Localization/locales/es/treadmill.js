@@ -2,7 +2,6 @@
 export default {
   kinds: {
     title: "Cinta de correr",
-    intro: "Elige qué tipo de carrera quieres hacer.",
     back: "Tipos de entrenamiento",
     intervals: "Intervalos",
     intervalsDetail: "Tramos rápidos con descansos entre ellos",

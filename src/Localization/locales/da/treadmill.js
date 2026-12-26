@@ -3,7 +3,6 @@
 export default {
   kinds: {
     title: "Løbebånd",
-    intro: "Vælg hvilken slags løb du vil lave.",
     back: "Træningstyper",
     intervals: "Intervaller",
     intervalsDetail: "Hurtige stræk med pause imellem",

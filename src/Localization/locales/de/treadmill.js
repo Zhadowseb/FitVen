@@ -2,7 +2,6 @@
 export default {
   kinds: {
     title: "Laufband",
-    intro: "Wähle, welche Art von Lauf du machen willst.",
     back: "Trainingsarten",
     intervals: "Intervalle",
     intervalsDetail: "Schnelle Abschnitte mit Pausen dazwischen",

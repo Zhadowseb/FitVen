@@ -2,7 +2,6 @@
 export default {
   kinds: {
     title: "Löpband",
-    intro: "Välj vilken sorts löpning du vill göra.",
     back: "Träningstyper",
     intervals: "Intervaller",
     intervalsDetail: "Snabba sträckor med vila emellan",

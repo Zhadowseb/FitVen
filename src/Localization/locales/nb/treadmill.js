@@ -2,7 +2,6 @@
 export default {
   kinds: {
     title: "Tredemølle",
-    intro: "Velg hva slags løp du vil gjøre.",
     back: "Treningstyper",
     intervals: "Intervaller",
     intervalsDetail: "Raske drag med pause imellom",

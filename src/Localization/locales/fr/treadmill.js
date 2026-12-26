@@ -2,7 +2,6 @@
 export default {
   kinds: {
     title: "Tapis de course",
-    intro: "Choisis le type de course que tu veux faire.",
     back: "Types d'entraînement",
     intervals: "Fractionné",
     intervalsDetail: "Des portions rapides avec des pauses entre elles",

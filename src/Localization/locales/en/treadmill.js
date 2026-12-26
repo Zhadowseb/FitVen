@@ -3,7 +3,6 @@
 export default {
   kinds: {
     title: "Treadmill",
-    intro: "Choose what kind of run you want to do.",
     back: "Workout types",
     intervals: "Intervals",
     intervalsDetail: "Fast stretches with rests in between",
