@@ -1,12 +1,12 @@
 import { TouchableOpacity, View } from "react-native";
 
 import { useTranslation } from "@localization";
-import { withAlpha } from "@resources/GlobalStyling/colors";
 import Note from "@resources/Icons/UI-icons/Note";
 import ReplayHistory from "@resources/Icons/UI-icons/ReplayHistory";
 
 import styles from "./ExerciseCardActionsStyle";
 import NoteBadge from "./NoteBadge";
+import { actionButtonColors } from "./actionButtonColors";
 
 function CardAction({ Icon, label, isOpen, disabled, onPress, theme, children }) {
   return (
@@ -20,13 +20,7 @@ function CardAction({ Icon, label, isOpen, disabled, onPress, theme, children })
       style={styles.touch}
     >
       <View
-        style={[
-          styles.button,
-          {
-            backgroundColor: withAlpha(theme.title, isOpen ? 0.18 : 0.08),
-            borderColor: withAlpha(theme.title, isOpen ? 0.4 : 0.14),
-          },
-        ]}
+        style={[styles.button, actionButtonColors(theme, isOpen)]}
       >
         <Icon width={15} height={15} color={theme.title} />
         {children}

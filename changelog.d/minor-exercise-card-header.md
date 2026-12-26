@@ -2,7 +2,8 @@
 - **An open exercise card keeps its header where it was.** The name used to jump to the middle, and the set dots and
   the arrow disappeared. Now the name, the dots and the arrow stay put, the arrow turns, and only the card grows.
 - **The note and the history have a row of their own under the name.** Two buttons that always look the same, and a
-  small yellow "!" on the note's when there is one to read. It comes and goes as you write.
+  small yellow "!" on the note's when there is one to read. It comes and goes as you write. The note button of a
+  single set works the same way.
 - **A long exercise name can be read in full.** It takes one line and ends in "…". In an open card the "…" is coloured,
   and a tap on it writes the whole name out; a tap on the name, or folding the card, puts it back on one line.
 - **An exercise's note is written straight on the card.** It used to sit in a box inside a box inside the card. The

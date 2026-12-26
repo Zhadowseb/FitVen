@@ -79,6 +79,13 @@ const rule = loadAppModule(`${ROW}/exerciseNameRule.js`);
   assert.ok(/\{hasNote \? <NoteBadge/.test(actions));
   assert.ok(/hasNoteText\(noteDraft \?\? exerciseNote\)/.test(read("ExerciseRow.js")), "the badge waits for the save");
 
+  // A single set's note button follows the same rule, on what is being written.
+  const sheet = read("SetList/SetTypeSheet.js");
+
+  assert.ok(/const hasNote = hasNoteText\(note\);/.test(sheet) && /\{hasNote \? <NoteBadge/.test(sheet));
+  assert.ok(/hasNote \? t\("workout\.note\.titleWritten"\) : t\("workout\.setType\.note"\)/.test(sheet));
+  assert.ok(/actionButtonColors\(theme, noteOpen\)/.test(sheet), "a set's note button lights up for a note again");
+
   for (const locale of ["en", "da", "de", "es", "fr", "nb", "sv"]) {
     const { note } = loadAppModule(`src/Localization/locales/${locale}/workout.js`).default;
 

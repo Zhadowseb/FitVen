@@ -22,7 +22,10 @@ export default StyleSheet.create({
     fontSize: 20,
     fontWeight: "900",
   },
+  // 4 down: the note's badge stands that far out of its button, and the sheet
+  // scrolls, which cuts off what is above its first line.
   headerActions: {
+    marginTop: 4,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
