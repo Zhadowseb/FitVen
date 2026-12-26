@@ -74,6 +74,13 @@ const rule = loadAppModule(`${ROW}/exerciseNameRule.js`);
   assert.ok(!/headerMainExpanded|textAlign: "center"/.test(row + read("ExerciseRowStyle.js")), "the name moves as the card opens");
   assert.ok(/t\("workout\.note\.title"\)/.test(actions) && /t\("workout\.history\.title"\)/.test(actions));
 
+  // The note lies on the card itself: no frame and no fill, also as a field.
+  const panel = read("ExerciseNotePanel.js");
+  const panelStyle = read("ExerciseNotePanelStyle.js");
+
+  assert.ok(!/borderColor|surface/.test(panel) && !/borderStyle|borderWidth: [1-9]/.test(panelStyle), "the note is in a box again");
+  assert.ok(/borderWidth: 0/.test(panelStyle) && /backgroundColor: "transparent"/.test(panel), "the note's field is framed");
+
   const { touch } = (() => {
     loadAppModule.stubModule("react-native", { StyleSheet: { create: (styles) => styles } });
     return loadAppModule(`${ROW}/ExerciseCardActionsStyle.js`).default;

@@ -5,3 +5,5 @@
   one to read.
 - **A long exercise name can be read in full.** It takes one line and ends in "…". In an open card the "…" is coloured,
   and a tap on it writes the whole name out; a tap on the name, or folding the card, puts it back on one line.
+- **An exercise's note is written straight on the card.** It used to sit in a box inside a box inside the card. The
+  note, the field it is written in and the one from last time now start where the exercise's name does, with no frame.

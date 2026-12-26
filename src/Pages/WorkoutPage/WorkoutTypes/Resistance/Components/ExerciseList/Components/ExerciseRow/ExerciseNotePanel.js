@@ -3,13 +3,14 @@ import { Keyboard, Pressable, TouchableOpacity, View, useColorScheme } from "rea
 import { useTranslation } from "@localization";
 
 import styles from "./ExerciseNotePanelStyle";
-import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
+import { Colors } from "@resources/GlobalStyling/colors";
 import Note from "@resources/Icons/UI-icons/Note";
 import ReplayHistory from "@resources/Icons/UI-icons/ReplayHistory";
 import { ThemedText, ThemedTextInput } from "@resources/ThemedComponents";
 
 /**
- * This exercise's note, and the one from last time underneath it.
+ * This exercise's note, and the one from last time underneath it. Written
+ * straight on the card, with no frame of its own: a box here is a box in a box.
  *
  * Edited where it is read: tap the text and it becomes the field, rather than
  * opening a modal on top of the card. It is saved on Done, when the keyboard
@@ -20,7 +21,7 @@ import { ThemedText, ThemedTextInput } from "@resources/ThemedComponents";
  * A note from three sessions back, shown under that heading, would be about
  * a different day.
  */
-export default function ExerciseNotePanel({ note, previousNote, onSave, surface, border }) {
+export default function ExerciseNotePanel({ note, previousNote, onSave }) {
   const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
@@ -70,76 +71,72 @@ export default function ExerciseNotePanel({ note, previousNote, onSave, surface,
   const primaryText = theme.primaryText ?? theme.primary;
 
   return (
-    <View style={[styles.panel, { backgroundColor: surface, borderColor: border }]}>
-      <View
-        style={[
-          styles.box,
-          {
-            backgroundColor: surface,
-            borderColor: isEditing ? withAlpha(theme.primary, 0.5) : withAlpha(theme.title, 0.07),
-          },
-        ]}
-      >
-        <View style={styles.overlineRow}>
-          <Note width={14} height={14} color={primaryText} />
-          <ThemedText style={styles.overline} setColor={primaryText}>
-            {t("workout.note.title")}
-          </ThemedText>
+    <View>
+      <View style={styles.overlineRow}>
+        <Note width={14} height={14} color={primaryText} />
+        <ThemedText style={styles.overline} setColor={primaryText}>
+          {t("workout.note.title")}
+        </ThemedText>
 
-          <View style={styles.spacer} />
-
-          {isEditing ? (
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel={t("workout.note.done")}
-              activeOpacity={0.85}
-              onPress={finish}
-              hitSlop={8}
-              style={[styles.doneButton, { backgroundColor: theme.primary }]}
-            >
-              <ThemedText style={styles.doneText} setColor={theme.textInverted}>
-                {t("workout.note.done")}
-              </ThemedText>
-            </TouchableOpacity>
-          ) : null}
-        </View>
+        <View style={styles.spacer} />
 
         {isEditing ? (
-          <ThemedTextInput
-            value={draft}
-            onChangeText={(value) => {
-              setDraft(value);
-              draftRef.current = value;
-            }}
-            onEndEditing={finish}
-            onBlur={save}
-            placeholder={t("workout.note.placeholder")}
-            multiline
-            autoFocus
-            textAlignVertical="top"
-            inputStyle={[
-              styles.input,
-              { borderColor: withAlpha(theme.primary, 0.5), color: theme.title },
-            ]}
-          />
-        ) : (
-          <Pressable
+          <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel={hasNote ? t("workout.note.edit") : t("workout.note.placeholder")}
-            onPress={() => setIsEditing(true)}
+            accessibilityLabel={t("workout.note.done")}
+            activeOpacity={0.85}
+            onPress={finish}
+            hitSlop={8}
+            style={[styles.doneButton, { backgroundColor: theme.primary }]}
           >
-            <ThemedText
-              style={styles.noteText}
-              setColor={hasNote ? theme.title : theme.quietText}
-            >
-              {hasNote ? draft : t("workout.note.placeholder")}
+            <ThemedText style={styles.doneText} setColor={theme.textInverted}>
+              {t("workout.note.done")}
             </ThemedText>
-          </Pressable>
-        )}
+          </TouchableOpacity>
+        ) : null}
       </View>
 
+      {isEditing ? (
+        <ThemedTextInput
+          value={draft}
+          onChangeText={(value) => {
+            setDraft(value);
+            draftRef.current = value;
+          }}
+          onEndEditing={finish}
+          onBlur={save}
+          placeholder={t("workout.note.placeholder")}
+          placeholderTextColor={theme.quietText}
+          // No frame says that this is a field, so the caret has to.
+          selectionColor={theme.primary}
+          cursorColor={theme.primary}
+          multiline
+          autoFocus
+          textAlignVertical="top"
+          inputStyle={[
+            styles.input,
+            { backgroundColor: "transparent", color: theme.title },
+          ]}
+        />
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={hasNote ? t("workout.note.edit") : t("workout.note.placeholder")}
+          onPress={() => setIsEditing(true)}
+          hitSlop={{ top: 12 }}
+          style={styles.note}
+        >
+          <ThemedText
+            style={styles.noteText}
+            setColor={hasNote ? theme.title : theme.quietText}
+          >
+            {hasNote ? draft : t("workout.note.placeholder")}
+          </ThemedText>
+        </Pressable>
+      )}
+
       {previousNote ? (
-        <View style={[styles.box, styles.previousBox, { borderColor: withAlpha(theme.title, 0.1) }]}>
+        <View style={styles.previous}>
           <View style={styles.overlineRow}>
             <ReplayHistory width={13} height={13} color={theme.quietText} />
             <ThemedText style={styles.overline} setColor={theme.quietText}>

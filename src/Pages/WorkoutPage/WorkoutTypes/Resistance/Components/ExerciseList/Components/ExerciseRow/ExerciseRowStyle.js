@@ -172,11 +172,11 @@ export default StyleSheet.create({
     overflow: "hidden",
   },
 
-  // Back inside the card's padding. The panel has 8 above it of its own.
+  // Back inside the card's padding, so the note starts where the name does. Its
+  // heading has room of its own above it, and its text below.
   notePanel: {
-    marginTop: -8,
+    marginTop: -4,
     marginHorizontal: 12,
-    marginBottom: 8,
   },
 
   expandedSection: {

@@ -661,8 +661,6 @@ const ExerciseRow = ({
   const cardBorder = theme.cardBorder ?? theme.iconColor ?? theme.text;
   const cardSurface = theme.cardBackground ?? theme.background;
   const innerSurface = theme.uiBackground ?? cardSurface;
-  const setListSurface =
-    colorScheme === "dark" ? "rgba(16, 17, 24, 0.58)" : "#f5f4fa";
   const quietText = theme.quietText ?? theme.iconColor ?? theme.text;
   const addSetColor = theme.iconColor ?? quietText;
   const titleColor = theme.title ?? theme.text;
@@ -1024,8 +1022,6 @@ const ExerciseRow = ({
                   note={exerciseNote}
                   previousNote={previousNote}
                   onSave={saveExerciseNote}
-                  surface={setListSurface}
-                  border={cardBorder}
                 />
               </View>
             )}
