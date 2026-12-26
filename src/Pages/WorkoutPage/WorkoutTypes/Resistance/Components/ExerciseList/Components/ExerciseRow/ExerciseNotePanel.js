@@ -3,6 +3,7 @@ import { Keyboard, Pressable, TouchableOpacity, View, useColorScheme } from "rea
 import { useTranslation } from "@localization";
 
 import styles from "./ExerciseNotePanelStyle";
+import { hasNoteText } from "./exerciseNoteRule";
 import { Colors } from "@resources/GlobalStyling/colors";
 import Note from "@resources/Icons/UI-icons/Note";
 import ReplayHistory from "@resources/Icons/UI-icons/ReplayHistory";
@@ -21,7 +22,7 @@ import { ThemedText, ThemedTextInput } from "@resources/ThemedComponents";
  * A note from three sessions back, shown under that heading, would be about
  * a different day.
  */
-export default function ExerciseNotePanel({ note, previousNote, onSave }) {
+export default function ExerciseNotePanel({ note, previousNote, onSave, onDraftChange }) {
   const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
@@ -63,11 +64,13 @@ export default function ExerciseNotePanel({ note, previousNote, onSave }) {
 
   const finish = () => {
     save();
+    // Saved or unchanged: what is stored speaks for itself again.
+    onDraftChange?.(null);
     setIsEditing(false);
     Keyboard.dismiss();
   };
 
-  const hasNote = draft.trim().length > 0;
+  const hasNote = hasNoteText(draft);
   const primaryText = theme.primaryText ?? theme.primary;
 
   return (
@@ -101,6 +104,7 @@ export default function ExerciseNotePanel({ note, previousNote, onSave }) {
           value={draft}
           onChangeText={(value) => {
             setDraft(value);
+            onDraftChange?.(value);
             draftRef.current = value;
           }}
           onEndEditing={finish}

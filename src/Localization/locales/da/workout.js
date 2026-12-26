@@ -37,6 +37,7 @@ export default {
   },
   note: {
     title: "Note",
+    titleWritten: "Note, har tekst",
     done: "Færdig",
     placeholder: "Tilføj note",
     edit: "Rediger note",

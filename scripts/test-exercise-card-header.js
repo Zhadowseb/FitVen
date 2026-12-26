@@ -61,6 +61,40 @@ const rule = loadAppModule(`${ROW}/exerciseNameRule.js`);
   assert.strictEqual(rule.nameLetters("Fjällräven").join(""), "Fjällräven");
 }
 
+/* ------------------------------------------------------- the note's badge -- */
+{
+  const { hasNoteText } = loadAppModule(`${ROW}/exerciseNoteRule.js`);
+
+  for (const empty of [undefined, null, "", "   ", "\n \t\n"]) {
+    assert.strictEqual(hasNoteText(empty), false, `${JSON.stringify(empty)} is called a note`);
+  }
+
+  for (const text of ["Slow on the way down", " x ", "0"]) {
+    assert.strictEqual(hasNoteText(text), true);
+  }
+
+  const actions = read("ExerciseCardActions.js");
+
+  assert.ok(/label=\{hasNote \? t\("workout\.note\.titleWritten"\) : t\("workout\.note\.title"\)\}/.test(actions), "a screen reader is not told of the note");
+  assert.ok(/\{hasNote \? <NoteBadge/.test(actions));
+  assert.ok(/hasNoteText\(noteDraft \?\? exerciseNote\)/.test(read("ExerciseRow.js")), "the badge waits for the save");
+
+  for (const locale of ["en", "da", "de", "es", "fr", "nb", "sv"]) {
+    const { note } = loadAppModule(`src/Localization/locales/${locale}/workout.js`).default;
+
+    assert.ok(note.titleWritten.startsWith(note.title) && note.titleWritten !== note.title, `${locale}: the two labels sound the same`);
+  }
+
+  // It can be told from the button, the card and its own "!" in both themes.
+  const { Colors } = loadAppModule("src/Resources/GlobalStyling/colors.js");
+  const { contrastRatio } = loadAppModule("src/Utils/categoryFormat.js");
+
+  assert.ok(contrastRatio(Colors.dark.planned, Colors.dark.cardBackground) >= 3);
+  assert.ok(contrastRatio(Colors.light.planned, Colors.light.cardBackground) >= 3);
+  assert.ok(contrastRatio(Colors.dark.planned, Colors.dark.background) >= 4.5);
+  assert.ok(contrastRatio(Colors.light.planned, Colors.light.title) >= 4.5);
+}
+
 /* ------------------------------------------------------------- the wiring -- */
 {
   const row = read("ExerciseRow.js");

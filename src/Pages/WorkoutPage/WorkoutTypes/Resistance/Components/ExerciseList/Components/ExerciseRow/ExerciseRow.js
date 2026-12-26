@@ -32,6 +32,7 @@ import ExerciseNotePanel from "./ExerciseNotePanel";
 import WeightModeTabs from "./WeightModeTabs";
 import UndoToast from "./SetList/UndoToast";
 import { nameRow } from "./exerciseNameRule";
+import { hasNoteText } from "./exerciseNoteRule";
 import { shouldStoreExpandedHeight } from "./expandedHeightRule";
 import useExerciseHistorySheet from "./useExerciseHistorySheet";
 import { weightliftingService } from "@services";
@@ -45,6 +46,7 @@ import {
 } from "@utils/weightMode";
 import { getWeightStep } from "@utils/weightStep";
 import { cardPressAction } from "@utils/cardPress";
+import { mixHexColors } from "@utils/colorMix";
 import { useExerciseViewSettings } from "@contexts/ExerciseViewSettingsContext";
 import ReanimatedAnimated, {
   runOnJS,
@@ -98,6 +100,9 @@ const ExerciseRow = ({
   // The note's area under the two buttons. The history opens as a sheet over the
   // workout instead.
   const [notePanelOpen, setNotePanelOpen] = useState(false);
+  // What is being written, for the note's badge: it follows the words and does
+  // not wait for them to be saved. Null when nothing is.
+  const [noteDraft, setNoteDraft] = useState(null);
   const [previousNote, setPreviousNote] = useState(null);
   const { fontScale } = useWindowDimensions();
   const [addingSet, setAddingSet] = useState(false);
@@ -326,6 +331,13 @@ const ExerciseRow = ({
     setExerciseNote(exercise.note ?? "");
   }, [exercise.note]);
 
+  // Shut without a change to save, the panel leaves no draft behind.
+  useEffect(() => {
+    if (!notePanelOpen) {
+      setNoteDraft(null);
+    }
+  }, [notePanelOpen]);
+
   useEffect(() => {
     setNotePanelOpen(false);
     setPreviousNote(null);
@@ -464,6 +476,7 @@ const ExerciseRow = ({
   // in the settings sheet as well, which made two places to edit one thing.
   const saveExerciseNote = async (note) => {
     setExerciseNote(note);
+    setNoteDraft(null);
 
     try {
       await weightliftingService.updateExerciseNote(db, {
@@ -652,7 +665,7 @@ const ExerciseRow = ({
   };
 
   const isDone = Number(exercise.done) === 1;
-  const hasNote = exerciseNote.trim().length > 0;
+  const hasNote = hasNoteText(noteDraft ?? exerciseNote);
   const trackerSetCount = exercise.sets.length;
   const primaryColor = theme.primary ?? theme.iconColor ?? theme.text;
   const primaryTextColor = theme.primaryText ?? theme.primary;
@@ -687,6 +700,10 @@ const ExerciseRow = ({
   const exerciseCardBackground = isRecordExercise
     ? (colorScheme === "dark" ? "rgba(242,193,78,0.05)" : "rgba(192,138,18,0.05)")
     : exerciseIsDone ? withAlpha(secondaryColor, 0.07) : cardSurface;
+  // The same as it looks on the page, with nothing to see through.
+  const exerciseCardColor = isRecordExercise
+    ? mixHexColors(theme.background, colorScheme === "dark" ? "#F2C14E" : "#C08A12", 0.05)
+    : exerciseIsDone ? mixHexColors(theme.background, secondaryColor, 0.07) : cardSurface;
   const exerciseCardBorderColor = isRecordExercise
     ? "rgba(242,193,78,0.45)"
     : exerciseIsDone ? withAlpha(secondaryColor, 0.35) : cardBorder;
@@ -1013,6 +1030,7 @@ const ExerciseRow = ({
               disabled={!isExpanded}
               onNotePress={() => handleCardPress(toggleNotePanel)}
               onHistoryPress={() => handleCardPress(historySheet.open)}
+              cardColor={exerciseCardColor}
               theme={theme}
             />
 
@@ -1022,6 +1040,7 @@ const ExerciseRow = ({
                   note={exerciseNote}
                   previousNote={previousNote}
                   onSave={saveExerciseNote}
+                  onDraftChange={setNoteDraft}
                 />
               </View>
             )}

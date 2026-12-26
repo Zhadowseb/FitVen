@@ -6,8 +6,9 @@ import Note from "@resources/Icons/UI-icons/Note";
 import ReplayHistory from "@resources/Icons/UI-icons/ReplayHistory";
 
 import styles from "./ExerciseCardActionsStyle";
+import NoteBadge from "./NoteBadge";
 
-function CardAction({ Icon, label, isOn = false, isOpen, disabled, onPress, theme }) {
+function CardAction({ Icon, label, isOpen, disabled, onPress, theme, children }) {
   return (
     <TouchableOpacity
       activeOpacity={0.75}
@@ -21,30 +22,23 @@ function CardAction({ Icon, label, isOn = false, isOpen, disabled, onPress, them
       <View
         style={[
           styles.button,
-          isOn
-            ? {
-                backgroundColor: withAlpha(theme.primary, 0.14),
-                borderColor: withAlpha(theme.primary, 0.45),
-              }
-            : {
-                backgroundColor: withAlpha(theme.title, 0.05),
-                borderColor: theme.cardBorder,
-              },
+          {
+            backgroundColor: withAlpha(theme.title, isOpen ? 0.18 : 0.08),
+            borderColor: withAlpha(theme.title, isOpen ? 0.4 : 0.14),
+          },
         ]}
       >
-        <Icon
-          width={15}
-          height={15}
-          color={isOn ? theme.primaryText ?? theme.primary : theme.quietText}
-        />
+        <Icon width={15} height={15} color={theme.title} />
+        {children}
       </View>
     </TouchableOpacity>
   );
 }
 
 /**
- * The row under the name in the open card: the note and the history. The note
- * is coloured when there is one to read.
+ * The row under the name in the open card: the note and the history. The two
+ * always look the same, so neither looks switched off beside the other. That
+ * there is a note is the badge's to say, and a lighter button is an open one.
  */
 export default function ExerciseCardActions({
   hasNote,
@@ -53,6 +47,8 @@ export default function ExerciseCardActions({
   disabled = false,
   onNotePress,
   onHistoryPress,
+  // What the badge is cut free with: the card as it looks, without see-through.
+  cardColor,
   theme,
 }) {
   const { t } = useTranslation();
@@ -61,13 +57,14 @@ export default function ExerciseCardActions({
     <View style={styles.row}>
       <CardAction
         Icon={Note}
-        label={t("workout.note.title")}
-        isOn={hasNote}
+        label={hasNote ? t("workout.note.titleWritten") : t("workout.note.title")}
         isOpen={isNoteOpen}
         disabled={disabled}
         onPress={onNotePress}
         theme={theme}
-      />
+      >
+        {hasNote ? <NoteBadge cardColor={cardColor} /> : null}
+      </CardAction>
       <CardAction
         Icon={ReplayHistory}
         label={t("workout.history.title")}
