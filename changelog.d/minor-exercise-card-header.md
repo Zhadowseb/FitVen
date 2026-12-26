@@ -8,3 +8,7 @@
   and a tap on it writes the whole name out; a tap on the name, or folding the card, puts it back on one line.
 - **An exercise's note is written straight on the card.** It used to sit in a box inside a box inside the card. The
   note, the field it is written in and the one from last time now start where the exercise's name does, with no frame.
+
+### Fixed
+- **The note column of a set shows real notes only.** A note of nothing but spaces no longer gets an icon, and a screen
+  reader now says what the icon is.

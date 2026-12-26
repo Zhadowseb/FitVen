@@ -70,6 +70,7 @@ import {
   weightStepToStore,
 } from "@utils/weightStep";
 import SetTypeSheet from "./SetTypeSheet";
+import { hasNoteText } from "../exerciseNoteRule";
 import UndoToast from "./UndoToast";
 import { isToneRow, setTypeColor } from "./setTypeColors";
 
@@ -1453,8 +1454,10 @@ const SetList = ({
 
     switch (key) {
       case "note":
-        return set.note ? (
+        return hasNoteText(set.note) ? (
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={t("workout.note.titleWritten")}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             style={styles.note_button}
             onPress={() => {

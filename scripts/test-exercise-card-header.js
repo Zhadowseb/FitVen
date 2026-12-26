@@ -86,6 +86,12 @@ const rule = loadAppModule(`${ROW}/exerciseNameRule.js`);
   assert.ok(/hasNote \? t\("workout\.note\.titleWritten"\) : t\("workout\.setType\.note"\)/.test(sheet));
   assert.ok(/actionButtonColors\(theme, noteOpen\)/.test(sheet), "a set's note button lights up for a note again");
 
+  // The set row's own note icon, in the column that can be turned on.
+  assert.ok(
+    /case "note":\s+return hasNoteText\(set\.note\) \? \(\s+<TouchableOpacity\s+accessibilityRole="button"\s+accessibilityLabel=\{t\("workout\.note\.titleWritten"\)\}/.test(read("SetList/SetList.js")),
+    "the set row shows an icon for a note of spaces, or one with no label"
+  );
+
   for (const locale of ["en", "da", "de", "es", "fr", "nb", "sv"]) {
     const { note } = loadAppModule(`src/Localization/locales/${locale}/workout.js`).default;
 
