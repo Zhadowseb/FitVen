@@ -15,10 +15,11 @@ export const START_LAYOUTS = {
     snap: true,
     items: [
       { id: "friends-start", kind: "friends", size: "W", col: "full", y: 16 },
-      { id: "start-start", kind: "start", size: "W", col: "full", y: 172 },
-      { id: "center-start", kind: "center", size: "L", col: "full", y: 276 },
-      { id: "tip-start", kind: "tip", size: "W", col: "full", y: 416 },
-      { id: "days-start", kind: "days", size: "W", col: "full", y: 504 },
+      { id: "now-start", kind: "now", size: "W", col: "full", y: 172 },
+      { id: "start-start", kind: "start", size: "W", col: "full", y: 260 },
+      { id: "center-start", kind: "center", size: "L", col: "full", y: 364 },
+      { id: "tip-start", kind: "tip", size: "W", col: "full", y: 504 },
+      { id: "days-start", kind: "days", size: "W", col: "full", y: 592 },
     ],
   },
   // "Build your own".

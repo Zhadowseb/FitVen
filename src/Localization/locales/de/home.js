@@ -257,6 +257,12 @@ export default {
         body: "Deine nächsten Trainings als Fächer",
       },
     },
+    now: {
+      // While Home is edited and nobody is training.
+      when: "Erscheint, wenn jemand trainiert",
+      // On the button, after a cheer that could not be sent.
+      again: "Nochmal",
+    },
     noCentre: {
       title: "Wo trainierst du?",
       body: "Sieh, wie viele in deinem Gym FitVen nutzen.",

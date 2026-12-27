@@ -5,6 +5,14 @@ import PassThroughSvg from "@resources/Components/PassThroughSvg";
 import { Colors } from "@resources/GlobalStyling/colors";
 
 const DRAWINGS = {
+  friend: (grey, _accent, card) => (
+    <>
+      <Circle cx={24} cy={24} r={20} stroke={grey} />
+      <Circle cx={24} cy={19} r={6} stroke={grey} />
+      <Path d="M12 38c1-7 6-10 12-10s11 3 12 10" stroke={grey} />
+      <Circle cx={38} cy={38} r={5} fill={grey} stroke={card} strokeWidth={2.5} />
+    </>
+  ),
   edit: (grey, accent, card) => (
     <>
       <Rect x={4} y={5} width={40} height={9} rx={3} stroke={grey} />
@@ -37,8 +45,8 @@ const DRAWINGS = {
   ),
 };
 
-/** The small drawing beside a tip. */
-export default function TipDrawing({ tip }) {
+/** The small drawing on a tip, by the tip's name, and on a card that hides itself. */
+export default function CardDrawing({ name }) {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
 
@@ -52,7 +60,7 @@ export default function TipDrawing({ tip }) {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      {DRAWINGS[tip](theme.chevron, theme.primary, theme.cardBackground)}
+      {DRAWINGS[name](theme.chevron, theme.primary, theme.cardBackground)}
     </PassThroughSvg>
   );
 }

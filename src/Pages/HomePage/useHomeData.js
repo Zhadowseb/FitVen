@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppState, Platform } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { useSQLiteContext } from "expo-sqlite";
@@ -6,6 +6,7 @@ import { useTranslation } from "@localization";
 
 import {
   askService,
+  cheerService,
   notificationService,
   programService,
   socialService,
@@ -15,10 +16,36 @@ import {
   workoutService,
 } from "@services";
 import { getTodaysDate } from "@utils/dateUtils";
+import { pickTrainingNow } from "@utils/homeSections";
+import { createCheerer } from "@utils/homeTraining";
 import { useAuth } from "../../Contexts/AuthContext";
 
 // How many of the friends Home asks about.
 const CIRCLE_SIZE = 12;
+// The friends are not kept waiting longer than this for who can be cheered.
+const CHEERS_WAIT_MS = 1500;
+
+const NOBODY_TRAINING = { people: [], cheers: {} };
+
+/** Who is training now, and which of them can be cheered. Never throws. */
+async function readTraining({ people, user }) {
+  const now = pickTrainingNow(people);
+
+  if (now.length === 0) {
+    return NOBODY_TRAINING;
+  }
+
+  let timer = null;
+  const cheers = await Promise.race([
+    cheerService.getCheerableWorkouts({ user }).catch(() => ({})),
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve({}), CHEERS_WAIT_MS);
+    }),
+  ]);
+
+  clearTimeout(timer);
+  return { people: now, cheers: cheers ?? {} };
+}
 
 /**
  * Everything the cards on Home are drawn from, asked for once however many cards
@@ -37,6 +64,11 @@ export default function useHomeData() {
   const [circle, setCircle] = useState({ currentUser: null, people: null });
   // { days, name } of the last workout, `days` null before the first; null until read.
   const [lastTrained, setLastTrained] = useState(null);
+  // Worked out when the friends are read and not while somebody looks at Home, so the
+  // card that shows it comes and goes with them and never by itself.
+  const [training, setTraining] = useState(NOBODY_TRAINING);
+  // What has happened to the cheers sent from here, by event.
+  const [cheering, setCheering] = useState({});
   const [circleFailed, setCircleFailed] = useState(false);
   const [splitGroups, setSplitGroups] = useState([]);
   // What each split session trains, by its last workout's id.
@@ -99,15 +131,30 @@ export default function useHomeData() {
     }
 
     try {
-      setCircle(
-        await socialService.getCirclePreview({ user, limit: CIRCLE_SIZE, date: getTodaysDate() })
-      );
+      const read = await socialService.getCirclePreview({
+        user,
+        limit: CIRCLE_SIZE,
+        date: getTodaysDate(),
+      });
+
+      // Both at once: the page moves one time.
+      setTraining(await readTraining({ people: read.people, user }));
+      setCircle(read);
       setCircleFailed(false);
     } catch (circleError) {
       console.error("Failed to load your friends for Home:", circleError);
       setCircleFailed(true);
     }
   }, [user]);
+
+  const cheer = useMemo(
+    () =>
+      createCheerer({
+        send: cheerService.sendCheer,
+        onChange: (eventId, state) => setCheering((all) => ({ ...all, [eventId]: state })),
+      }),
+    []
+  );
 
   // An iPhone without a step count has nothing to show or to ask for: its card
   // draws nothing, and its place is not to stand empty.
@@ -185,6 +232,9 @@ export default function useHomeData() {
     currentUser: circle.currentUser,
     people: circle.people,
     peopleFailed: circleFailed && !circle.people?.length,
+    training,
+    cheering,
+    onCheer: cheer,
     // No answer about the centre, rather than no centre.
     centreFailed: (circleFailed && !circle.currentUser) || Boolean(circle.homeGymFailed),
     reloadCircle: loadCircle,

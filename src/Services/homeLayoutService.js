@@ -14,8 +14,10 @@ const ownKey = (userId) => `${layoutKey(userId)}.v${LAYOUT_VERSION}`;
 
 // One write at a time for each account, in the order they were made.
 const writes = new Map();
-// The start layout somebody picked that the phone would not keep, by account. Home
-// shows it for as long as the app is open, and every read of Home tries again.
+// What the phone would not keep, by account: the start layout somebody picked, or the
+// layout they have changed since. Home shows it for as long as the app is open, and
+// every read of Home tries again. The newest one only, so a choice is never written
+// over a change.
 const unkept = new Map();
 
 function inTurn(userId, task) {
@@ -76,6 +78,11 @@ export async function loadHomeLayout({ userId = null, width }) {
   const waiting = unkept.get(layoutKey(userId));
 
   if (waiting) {
+    if (waiting.layout) {
+      await saveHomeLayout(waiting.layout, { userId });
+      return waiting.layout;
+    }
+
     const answer = await chooseStartLayout(waiting.name, { userId, replace: waiting.replace });
 
     if (answer === "memory") {
@@ -110,6 +117,7 @@ export async function saveHomeLayout(layout, { userId = null } = {}) {
     return true;
   } catch (error) {
     console.warn("Could not keep Home's layout:", error);
+    unkept.set(layoutKey(userId), { layout: own });
     return false;
   }
 }

@@ -50,6 +50,13 @@ export function daysCard({ lastTrained }) {
     : { state: "ready", data: lastTrained };
 }
 
+/** The friends training now. `training` is useHomeData's; without anybody it hides. */
+export function nowCard({ training, layout }) {
+  return training.people.length > 0
+    ? { state: "ready", data: { people: training.people, cheers: training.cheers, layout } }
+    : { state: "hidden", data: null };
+}
+
 /** The tip's card. `tip` is the name of the one to show; without one it hides. */
 export function tipCard({ tip }) {
   return tip ? { state: "ready", data: { tip } } : { state: "hidden", data: null };

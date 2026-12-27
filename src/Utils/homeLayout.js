@@ -13,7 +13,7 @@ import {
   tidy,
 } from "./homeBoard";
 import { DEFAULT_START_LAYOUT, START_LAYOUTS } from "./homeStartLayouts";
-import { boxOf, cardTextScale, isKnownKind } from "./homeWidgets";
+import { HOME_WIDGETS, boxOf, cardTextScale, isKnownKind } from "./homeWidgets";
 
 export const LAYOUT_VERSION = 1;
 
@@ -144,12 +144,12 @@ function placeAt(rect, width) {
   return { col: "free", x: (rect.x - EDGE) / (width - 2 * EDGE - rect.w) };
 }
 
-function rectsAt(items, width, text) {
+function rectsAt(items, width, text, heights) {
   const rects = [];
   const lost = [];
 
   for (const item of items) {
-    const { w, h } = boxOf(item, width, text);
+    const { w, h } = boxOf(item, width, text, heights);
     const rect = { id: item.id, x: leftOf(item, w, width), y: item.y, w, h };
 
     if (Number.isFinite(item.y)) {
@@ -199,15 +199,28 @@ function followHeights(before, after) {
   return after;
 }
 
-/** Where the shown cards stand on a page this wide, with text this large. */
-export function toRects(layout, width, away = [], text = 1) {
+// How high the cards that change were when the layout was kept.
+function keptHeights(items) {
+  return Object.fromEntries(
+    items
+      .filter((item) => HOME_WIDGETS[item.kind].changes && Number.isFinite(item.h))
+      .map((item) => [item.kind, item.h])
+  );
+}
+
+/**
+ * Where the shown cards stand on a page this wide, with text this large. `heights` is
+ * how high the cards that change are now, by kind.
+ */
+export function toRects(layout, width, away = [], text = 1, heights = {}) {
   const items = shownItems(layout, away);
   const keptWidth = Number.isFinite(layout.width) && layout.width > 0 ? layout.width : width;
   const keptText = cardTextScale(layout.text);
-  let rects = rectsAt(items, width, text);
+  let rects = rectsAt(items, width, text, heights);
+  const before = rectsAt(items, keptWidth, keptText, keptHeights(items));
 
-  if (keptWidth !== width || keptText !== text) {
-    rects = followHeights(rectsAt(items, keptWidth, keptText), rects);
+  if (keptWidth !== width || before.some((rect, at) => rect.h !== rects[at].h)) {
+    rects = followHeights(before, rects);
   }
 
   return layout.snap ? tidy(rects, width) : clearOverlaps(rects, null);
@@ -256,8 +269,9 @@ export function withPlaces(layout, rects, width, text = 1) {
     }
 
     const { x: _x, col: _col, ...rest } = item;
+    const height = HOME_WIDGETS[item.kind].changes ? { h: rect.h } : null;
 
-    return { ...rest, ...placeAt(rect, width), y: rect.y };
+    return { ...rest, ...placeAt(rect, width), y: rect.y, ...height };
   });
   // By the points on the page: two free cards on one line are read left to right.
   const at = (item) => places.get(item.id);

@@ -42,6 +42,7 @@ export default function HomePreview({ name, width, gymName = null, showHeader = 
       hasLoadedSplit: true,
       refreshKey: 0,
       tip: "edit",
+      training: { people: [], cheers: {} },
     }),
     [gymName]
   );

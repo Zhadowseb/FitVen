@@ -56,10 +56,10 @@ for (const name of Object.keys(START_LAYOUTS)) {
   assert.equal(outer.style.width, 318);
   assert.equal(Math.round(outer.style.height), 530);
 
-  // Every card has its place, so none was left out or failed.
+  // Every card but the one that hides has its place, so none was left out or failed.
   const holders = nodes.filter((node) => node.style?.position === "absolute" && "left" in node.style && node.style.width === 328);
 
-  assert.equal(holders.length, START_LAYOUTS[name].items.length, name);
+  assert.equal(holders.length, START_LAYOUTS[name].items.filter(({ kind }) => kind !== "now").length, name);
   assert.ok(!drawn.text().includes(t("home.widgets.cardFailed")));
 }
 
@@ -70,6 +70,8 @@ for (const key of ["start.first", "noCentre.title", "tips.edit.title", "days.nev
 }
 assert.ok(standard.includes(t("home.sections.nobodyYet")));
 assert.ok(standard.includes(t("ask.placeholder")));
+
+assert.ok(!standard.includes(t("home.widgets.names.now")), "nobody trains on a first day");
 
 const chosen = draw({ name: "standard", gymName: "Sample Gym North", showHeader: false }).text();
 

@@ -270,6 +270,12 @@ export default {
         body: "Dina nästa pass som en solfjäder",
       },
     },
+    now: {
+      // While Home is edited and nobody is training.
+      when: "Visas när en vän tränar",
+      // On the button, after a cheer that could not be sent.
+      again: "Försök igen",
+    },
     noCentre: {
       title: "Var tränar du?",
       body: "Se hur många som använder FitVen på ditt gym.",

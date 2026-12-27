@@ -495,6 +495,41 @@ test("a card that hides itself keeps its place, and is not removed", () => {
     }
   }
 
+  // "Training now" is as high as its friends need. Whoever comes and goes, the kept
+  // places are the same, with snapping and without.
+  for (const width of WIDTHS) {
+    for (const snap of [true, false]) {
+      const layout = reopen({ ...K.startLayout(width, "standard"), snap });
+      const at = (h, from = layout) => K.toRects(from, width, [], 1, { now: h });
+      const nobody = at(72);
+
+      for (const h of [104, 126]) {
+        const some = at(h);
+
+        noOverlap(some);
+        assert.equal(get(some, "now-start").h, h);
+        assert.equal(get(some, "start-start").y - get(nobody, "start-start").y, h - 72);
+        assert.equal(get(some, "days-start").y - get(nobody, "days-start").y, h - 72);
+        // Edited while two are training, and opened when nobody is.
+        const board = { layout, rects: some, width, heights: { now: h } };
+        const edited = E.removeCard(board, "center-start").board;
+        const quiet = at(72, reopen(edited.layout));
+        const direct = E.removeCard({ layout, rects: nobody, width, heights: { now: 72 } }, "center-start").board;
+
+        assert.equal(edited.heights.now, h, "the next edit knows how high it is");
+        assert.ok(samePlaces(quiet, direct.rects), `${width} ${snap} ${h}`);
+        // Removed is removed, also when a friend starts training.
+        const gone = E.removeCard(board, "now-start").board.layout;
+
+        assert.ok(!at(h, reopen(gone)).some((rect) => rect.id === "now-start"));
+        if (snap) assert.equal(get(at(h, reopen(gone)), "start-start").y, get(nobody, "now-start").y);
+      }
+
+      assert.ok(samePlaces(at(72, reopen(K.withPlaces(layout, at(104), width))), nobody));
+      assert.equal(get(K.closeUp(nobody, ["now-start", "tip-start"]), "start-start").y, get(nobody, "now-start").y);
+    }
+  }
+
   // Beside another card there is no place to close, and the last one leaves none.
   const beside = [{ id: "a", x: 16, y: 16, w: 159, h: 104 }, { id: "b", x: 185, y: 16, w: 159, h: 104 }, { id: "c", x: 16, y: 136, w: 328, h: 72 }];
 

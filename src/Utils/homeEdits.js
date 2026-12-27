@@ -2,9 +2,9 @@
 // snapping on and off, and move a card a step without dragging it. Pure: each
 // takes a board and gives a new one back, or null when there is nothing to do.
 //
-// A board is { layout, rects, width, text }: the layout as it is kept, where the
-// shown cards stand right now, and the page's width and text size (1 when left
-// out). After every edit the layout has the new places.
+// A board is { layout, rects, width, text, heights }: the layout as it is kept, where
+// the shown cards stand right now, the page's width and text size (1 when left out),
+// and how high the cards that change are (homeWidgets.js). After every edit the layout has the new places.
 import {
   MARGIN,
   MAX_LINES,
@@ -20,11 +20,12 @@ import { HOME_WIDGETS, boxOf, isOnHome, newItem } from "./homeWidgets";
 
 const find = (list, id) => list.find((one) => one.id === id) ?? null;
 const neat = (rects, { layout, width }) => (layout.snap ? tidy(rects, width) : rects);
-const place = (layout, rects, { width, text = 1 }) => ({
+const place = (layout, rects, { width, text = 1, heights }) => ({
   layout: withPlaces(layout, rects, width, text),
   rects,
   width,
   text,
+  heights,
 });
 const samePlace = (a, b) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 
@@ -120,7 +121,7 @@ export function addCard(board, { kind, exercise = null, id }) {
   }
 
   const item = newItem(kind, { id, exercise });
-  const box = boxOf(item, board.width, board.text);
+  const box = boxOf(item, board.width, board.text, board.heights);
   const spot = firstFree(board.rects, box.w, box.h, board.width);
   const rects = neat([...board.rects, { id, ...spot, ...box }], board);
   const layout = { ...board.layout, items: [...board.layout.items, item] };
@@ -153,7 +154,7 @@ export function resizeCard(board, id, step, { lift = null, narrowX = null } = {}
   const next = size
     ? { ...item, size: size.key }
     : { ...item, lines: Math.min(MAX_LINES, Math.max(MIN_LINES, step)) };
-  const box = boxOf(next, width, board.text);
+  const box = boxOf(next, width, board.text, board.heights);
   const wasWide = was.w > width * 0.7;
   const isWide = box.w > width * 0.7;
   let x = was.x;
