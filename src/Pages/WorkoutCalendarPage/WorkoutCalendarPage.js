@@ -5,7 +5,6 @@ import {
   TouchableOpacity,
   View,
   useColorScheme,
-  useWindowDimensions,
 } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -16,58 +15,48 @@ import styles from "./WorkoutCalendarPageStyle";
 import { programService } from "../../Services";
 import { Colors } from "../../Resources/GlobalStyling/colors";
 import WorkoutCopyTargetModal from "../../Resources/Components/WorkoutCopyTargetModal";
-import ArrowLeft from "../../Resources/Icons/UI-icons/ArrowLeft";
-import Checkmark from "../../Resources/Icons/UI-icons/Checkmark";
 import ChevronRight from "../../Resources/Icons/UI-icons/ChevronRight";
 import Copy from "../../Resources/Icons/UI-icons/Copy";
 import Delete from "../../Resources/Icons/UI-icons/Delete";
 import PlusCircled from "../../Resources/Icons/UI-icons/PlusCircled";
 import { getWorkoutIconConfig, getWorkoutIconShortLabel } from "../../Resources/Icons/WorkoutLabels";
-import WeekdayIndicator from "../../Resources/Figures/WeekdayIndicator";
-import { useGridPalette } from "../MicrocyclePage/Components/BlockWeekGrid/BlockWeekGrid";
-import CalendarWeekView from "./Components/CalendarWeekView/CalendarWeekView";
-import CalendarWeekRows, {
-  buildCalendarWeekRows,
-  getWorkoutTypeIcon,
-} from "./Components/CalendarWeekRows/CalendarWeekRows";
+import { useReduceMotion } from "../../Resources/Components/animationHooks";
+import CalendarMonthList, {
+  useCalendarRowHeights,
+} from "./Components/CalendarMonthList/CalendarMonthList";
+import CalendarTopBar from "./Components/CalendarTopBar/CalendarTopBar";
 import {
   ThemedBottomSheet,
-  ThemedHeader,
   ThemedStateBlock,
   ThemedText,
-  ThemedTitle,
   ThemedModal,
   ThemedView,
 } from "../../Resources/ThemedComponents";
-import { addDays, parseCustomDate } from "../../Utils/dateUtils";
+import { parseCustomDate } from "../../Utils/dateUtils";
 import { isWorkoutComingSoon } from "../../Utils/workoutTypeAvailability";
 import { requestOpenQuickWorkoutMenu } from "../../Utils/quickWorkoutMenuEvents";
 import { STARTED_FROM } from "@utils/startedFrom";
 import { workoutDisplayName } from "@utils/workoutTypeLabel";
 import {
-  MONTH_KEYS,
   WEEKDAY_LABELS,
   buildCalendarLookups,
-  enrichCalendarDay,
   formatIsoDate,
   formatLocalDate,
-  getMondayWeekdayIndex,
-  getMonthPage,
-  getMonthTitle,
-  getWeekPage,
   getWorkoutIconLabel,
   getWorkoutType,
   isProgramDaySick,
   startOfDay,
 } from "@utils/calendarDays";
+import {
+  buildCalendarScroll,
+  getDateRowPosition,
+  getMonthAtOffset,
+  getTodayDirection,
+  getWorkoutDayStatus,
+} from "@utils/calendarScroll";
 
-const ADJACENT_MONTH_COUNT = 1;
-const INITIAL_VISIBLE_MONTH_OFFSET = 0;
-const INITIAL_VISIBLE_MONTH_INDEX = ADJACENT_MONTH_COUNT;
-const CALENDAR_VIEWS = [
-  { value: "block", labelKey: "calendar.views.block" },
-  { value: "week", labelKey: "calendar.views.week" },
-];
+// Farther than this from today, "Today" jumps instead of scrolling there.
+const MAX_ANIMATED_SCREENS = 4;
 
 // "MON" or the stored "Monday" -> "mon", the key of its translation.
 function getWeekdayKey(weekday) {
@@ -78,43 +67,6 @@ function getWeekdayKey(weekday) {
 function getWeekdayName(weekday, t) {
   const key = getWeekdayKey(weekday);
   return key ? t(`calendar.weekdays.${key}`) : weekday ?? "";
-}
-
-function getShortMonthName(monthIndex, t) {
-  return t(`calendar.monthsShort.${MONTH_KEYS[monthIndex]}`);
-}
-
-/**
- * Which month a week belongs to, counted from today's month. A week that
- * straddles two months belongs to the one holding its Thursday, the way an ISO
- * week number does - so switching back to Block lands on the month the week
- * reads as.
- */
-function getMonthOffsetForWeek(baseDate, weekOffset) {
-  const thursday = addDays(
-    startOfDay(baseDate),
-    -getMondayWeekdayIndex(baseDate) + weekOffset * 7 + 3
-  );
-
-  return (
-    (thursday.getFullYear() - baseDate.getFullYear()) * 12 +
-    (thursday.getMonth() - baseDate.getMonth())
-  );
-}
-
-function getWeekOffsetRange(weekOffset) {
-  return { start: weekOffset - 1, end: weekOffset + 1 };
-}
-
-function getMonthOffsetRange(monthOffset) {
-  return {
-    start: monthOffset - ADJACENT_MONTH_COUNT,
-    end: monthOffset + ADJACENT_MONTH_COUNT,
-  };
-}
-
-function hasCalendarRange(range) {
-  return Boolean(range?.startIsoDate && range?.endIsoDate);
 }
 
 function getProgramDayLocation(programDay, t) {
@@ -148,50 +100,24 @@ function getProgramCopyLocation(programDay, t) {
   });
 }
 
-function getWorkoutDayStatus(workout, { isSick = false, isPast = false } = {}) {
-  const isDone = Number(workout?.done) === 1;
-
-  if (isDone) {
-    return Number(workout?.has_personal_record) === 1
-      ? { labelKey: "calendar.status.completedRecord", tone: "record" }
-      : { labelKey: "calendar.status.completed", tone: "done" };
-  }
-
-  if (isSick) {
-    return {
-      labelKey: isPast ? "calendar.status.missedSick" : "calendar.status.sickDay",
-      tone: "sick",
-    };
-  }
-
-  return isPast
-    ? { labelKey: "calendar.status.overdue", tone: "overdue" }
-    : { labelKey: "calendar.status.planned", tone: "planned" };
-}
-
 const WorkoutCalendarPage = () => {
   const { t } = useTranslation();
   const db = useSQLiteContext();
   const navigation = useNavigation();
-  const monthPagerRef = useRef(null);
-  const weekPagerRef = useRef(null);
-  const weekPagerRecenteringRef = useRef(false);
-  const pendingWeekScrollRef = useRef(null);
-  const visibleMonthOffsetRef = useRef(INITIAL_VISIBLE_MONTH_OFFSET);
-  const pendingScrollModeRef = useRef("instant");
-  const previousPageWidthRef = useRef(null);
+  const listRef = useRef(null);
+  const viewportHeightRef = useRef(0);
+  const scrollOffsetRef = useRef(0);
   const hasSyncedCalendarRef = useRef(false);
   const calendarMountedRef = useRef(false);
   const calendarLoadRequestRef = useRef(0);
   const loadCalendarWorkoutsRef = useRef(null);
-  const hasFocusedCalendarRef = useRef(false);
-  const monthPagerRecenteringRef = useRef(false);
-  const monthPagerRecenteringTimeoutRef = useRef(null);
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
-  const { width } = useWindowDimensions();
-  const pageWidth = Math.max(width, 1);
-  const today = useMemo(() => startOfDay(new Date()), []);
+  const reduceMotion = useReduceMotion();
+  const [today, setToday] = useState(() => startOfDay(new Date()));
+  // The month the list is built around. It stays put when the date turns over
+  // while the page is open, so the rows do not move.
+  const [anchorDate] = useState(today);
   const todayLabel = useMemo(() => formatLocalDate(today), [today]);
   const todayIsoDate = useMemo(() => formatIsoDate(today), [today]);
   const [workouts, setWorkouts] = useState([]);
@@ -204,20 +130,20 @@ const WorkoutCalendarPage = () => {
   const [copyDatePickerVisible, setCopyDatePickerVisible] = useState(false);
   const [copySourceWorkout, setCopySourceWorkout] = useState(null);
   const [pendingCopyTarget, setPendingCopyTarget] = useState(null);
-  const [monthOffsetRange, setMonthOffsetRange] = useState(
-    () => getMonthOffsetRange(INITIAL_VISIBLE_MONTH_OFFSET)
+  const rowHeights = useCalendarRowHeights();
+  const calendarScroll = useMemo(
+    () => buildCalendarScroll({ anchorDate, heights: rowHeights }),
+    [anchorDate, rowHeights]
   );
-  const [visibleMonthOffset, setVisibleMonthOffset] = useState(
-    INITIAL_VISIBLE_MONTH_OFFSET
+  const todayRow = useMemo(
+    () => getDateRowPosition(calendarScroll, today),
+    [calendarScroll, today]
   );
+  const [visibleMonthDate, setVisibleMonthDate] = useState(
+    () => new Date(anchorDate.getFullYear(), anchorDate.getMonth(), 1)
+  );
+  const [todayDirection, setTodayDirection] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [calendarView, setCalendarView] = useState("block");
-  const [viewMenuVisible, setViewMenuVisible] = useState(false);
-  // Weeks from the week holding today. In Week view this is what a swipe moves.
-  const [visibleWeekOffset, setVisibleWeekOffset] = useState(0);
-  const [weekOffsetRange, setWeekOffsetRange] = useState(() =>
-    getWeekOffsetRange(0)
-  );
   const [isCopyingWorkout, setIsCopyingWorkout] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const titleColor = theme.title ?? theme.text;
@@ -225,7 +151,6 @@ const WorkoutCalendarPage = () => {
   const cardSurface = theme.cardBackground ?? theme.background;
   const cardBorder = theme.cardBorder ?? theme.border ?? theme.iconColor ?? theme.text;
   const primaryColor = theme.primary;
-  const gridPalette = useGridPalette();
   const primaryTextColor = theme.primaryText ?? theme.primary;
   const secondaryColor = theme.secondary;
   const modalCardSurface = theme.fields ?? theme.cardBackground ?? theme.background;
@@ -233,125 +158,24 @@ const WorkoutCalendarPage = () => {
   const dangerColor = theme.danger;
   const recordColor = theme.record ?? secondaryColor;
   const sickColor = theme.planned;
-  const rawVisibleMonthIndex = visibleMonthOffset - monthOffsetRange.start;
-  const monthPages = useMemo(
-    () =>
-      Array.from(
-        { length: monthOffsetRange.end - monthOffsetRange.start + 1 },
-        (_, index) => getMonthPage(today, monthOffsetRange.start + index)
-      ),
-    [monthOffsetRange.end, monthOffsetRange.start, today]
-  );
-  const visibleMonthIndex = Math.min(
-    Math.max(rawVisibleMonthIndex, 0),
-    Math.max(monthPages.length - 1, 0)
-  );
-  const calendarRange = useMemo(
-    () => ({
-      startIsoDate: monthPages[0]?.startIsoDate,
-      endIsoDate: monthPages[monthPages.length - 1]?.endIsoDate,
-    }),
-    [monthPages]
-  );
   const calendarLookups = useMemo(
     () =>
       buildCalendarLookups({
         workouts,
         programDays,
         sicknessPeriods,
-        startIsoDate: calendarRange.startIsoDate,
-        endIsoDate: calendarRange.endIsoDate,
+        startIsoDate: calendarScroll.startIsoDate,
+        endIsoDate: calendarScroll.endIsoDate,
       }),
     [
-      calendarRange.endIsoDate,
-      calendarRange.startIsoDate,
+      calendarScroll.endIsoDate,
+      calendarScroll.startIsoDate,
       programDays,
       sicknessPeriods,
       workouts,
     ]
   );
-  const { workoutsByDate, programsByDate, programDates, sickDates } =
-    calendarLookups;
-  const visibleMonth = monthPages[visibleMonthIndex] ?? monthPages[0];
-  const visibleMonthRange = useMemo(
-    () => ({
-      startIsoDate: visibleMonth?.startIsoDate,
-      endIsoDate: visibleMonth?.endIsoDate,
-    }),
-    [visibleMonth?.endIsoDate, visibleMonth?.startIsoDate]
-  );
-  const weekPages = useMemo(
-    () =>
-      Array.from(
-        { length: weekOffsetRange.end - weekOffsetRange.start + 1 },
-        (_, index) => getWeekPage(today, weekOffsetRange.start + index)
-      ),
-    [today, weekOffsetRange.end, weekOffsetRange.start]
-  );
-  const visibleWeekIndex = Math.min(
-    Math.max(visibleWeekOffset - weekOffsetRange.start, 0),
-    Math.max(weekPages.length - 1, 0)
-  );
-
-  // One routine for both views: the calendar's lookups turned into the day
-  // shape the grid and the week rows both read.
-  const enrichDay = (day, pageKey) =>
-    enrichCalendarDay(day, calendarLookups, {
-      pageKey,
-      todayLabel,
-      iconFor: getWorkoutTypeIcon,
-      t,
-    });
-
-  const getWeekDateRange = (weekPage) => {
-    const firstDate = weekPage.days[0].date;
-    const lastDate = weekPage.days[6].date;
-
-    return firstDate.getMonth() === lastDate.getMonth()
-      ? t("calendar.weekRange.sameMonth", {
-          month: getShortMonthName(firstDate.getMonth(), t),
-          start: firstDate.getDate(),
-          end: lastDate.getDate(),
-        })
-      : t("calendar.weekRange.twoMonths", {
-          startMonth: getShortMonthName(firstDate.getMonth(), t),
-          start: firstDate.getDate(),
-          endMonth: getShortMonthName(lastDate.getMonth(), t),
-          end: lastDate.getDate(),
-        });
-  };
-
-  const buildWeek = (weekPage) => ({
-    key: weekPage.key,
-    days: weekPage.days.map((day) => enrichDay(day, weekPage.key)),
-    dateRange: getWeekDateRange(weekPage),
-  });
-
-  const getWeekPageTitle = (weekPage) => getMonthTitle(weekPage.days[3].date, t);
-
-  const getWeekPageLabel = (weekPage) => {
-    if (weekPage.weekOffset === 0) {
-      return t("calendar.weekLabel.thisWeek");
-    }
-
-    if (weekPage.weekOffset === -1) {
-      return t("calendar.weekLabel.lastWeek");
-    }
-
-    if (weekPage.weekOffset === 1) {
-      return t("calendar.weekLabel.nextWeek");
-    }
-
-    const monday = weekPage.days[0].date;
-
-    return t("calendar.weekLabel.weekOf", {
-      month: getShortMonthName(monday.getMonth(), t),
-      day: monday.getDate(),
-    });
-  };
-
-  // Only the loading state: the workout counts live on each week's own line.
-  const monthSummaryText = isLoading ? t("calendar.loading") : "";
+  const { workoutsByDate, programsByDate, sickDates } = calendarLookups;
 
   // Derived, not stored: the sheet keeps showing the truth after a workout is
   // deleted or copied, without having to be reopened.
@@ -387,121 +211,37 @@ const WorkoutCalendarPage = () => {
 
     return () => {
       calendarMountedRef.current = false;
-      clearTimeout(monthPagerRecenteringTimeoutRef.current);
     };
   }, []);
 
-  useEffect(() => {
-    visibleMonthOffsetRef.current = visibleMonthOffset;
-  }, [visibleMonthOffset]);
-
-  // The month follows the week on show, so the data loader keeps covering it
-  // and switching back to Block lands on the month that week belongs to.
-  useEffect(() => {
-    if (calendarView !== "week") {
-      return;
-    }
-
-    const targetMonthOffset = getMonthOffsetForWeek(today, visibleWeekOffset);
-
-    if (targetMonthOffset !== visibleMonthOffsetRef.current) {
-      showMonthOffset(targetMonthOffset);
-    }
-  }, [calendarView, showMonthOffset, today, visibleWeekOffset]);
-
-  useEffect(() => {
-    const scrollMode = pendingWeekScrollRef.current;
-
-    if (!scrollMode) {
-      return;
-    }
-
-    pendingWeekScrollRef.current = null;
-    weekPagerRef.current?.scrollTo({
-      x: visibleWeekIndex * pageWidth,
-      y: 0,
-      animated: false,
-    });
-  }, [pageWidth, visibleWeekIndex, weekOffsetRange.end, weekOffsetRange.start]);
-
-  useEffect(() => {
-    const scrollMode = pendingScrollModeRef.current;
-    const pageWidthChanged = previousPageWidthRef.current !== pageWidth;
-    previousPageWidthRef.current = pageWidth;
-
-    if (!scrollMode && !pageWidthChanged) {
-      return;
-    }
-
-    pendingScrollModeRef.current = null;
-    monthPagerRef.current?.scrollTo({
-      x: visibleMonthIndex * pageWidth,
-      y: 0,
-      animated: scrollMode === "animated" && !pageWidthChanged,
-    });
-  }, [
-    monthOffsetRange.end,
-    monthOffsetRange.start,
-    pageWidth,
-    visibleMonthIndex,
-  ]);
-
-  const loadCalendarRows = useCallback(
-    async (range) => {
-      if (!hasCalendarRange(range)) {
-        return {
-          workoutRows: [],
-          programDayRows: [],
-        };
-      }
-
-      const [workoutRows, programDayRows] = await Promise.all([
-        programService.getWorkoutCalendarWorkouts(db, {
-          startIsoDate: range.startIsoDate,
-          endIsoDate: range.endIsoDate,
-        }),
-        programService.getWorkoutCalendarProgramDays(db, {
-          startIsoDate: range.startIsoDate,
-          endIsoDate: range.endIsoDate,
-        }),
-      ]);
-
-      return { workoutRows, programDayRows };
-    },
-    [db]
-  );
-
-  // One fetch, for the widest range the calendar can show. It used to load
-  // the visible month, set state, then immediately load all three months and
-  // overwrite the same state - six queries per swipe, three of them thrown
-  // away the moment the second pair landed. Rows are indexed by date and
-  // looked up per day, so holding the wider range costs nothing to display.
+  // One fetch for everything the list can reach, so scrolling never waits for
+  // the database. Rows are indexed by date and looked up per day, so holding
+  // the whole history costs nothing to draw.
   const loadCalendarWorkouts = useCallback(async () => {
-    const range = hasCalendarRange(calendarRange)
-      ? calendarRange
-      : visibleMonthRange;
-
-    if (!hasCalendarRange(range)) {
-      return;
-    }
-
     const requestId = calendarLoadRequestRef.current + 1;
     calendarLoadRequestRef.current = requestId;
     const isCurrentRequest = () =>
       calendarMountedRef.current && calendarLoadRequestRef.current === requestId;
+    const range = {
+      startIsoDate: calendarScroll.startIsoDate,
+      endIsoDate: calendarScroll.endIsoDate,
+    };
 
     setIsLoading(true);
     setErrorMessage("");
 
     try {
-      const rows = await loadCalendarRows(range);
+      const [workoutRows, programDayRows] = await Promise.all([
+        programService.getWorkoutCalendarWorkouts(db, range),
+        programService.getWorkoutCalendarProgramDays(db, range),
+      ]);
 
       if (!isCurrentRequest()) {
         return;
       }
 
-      setWorkouts(rows.workoutRows);
-      setProgramDays(rows.programDayRows);
+      setWorkouts(workoutRows);
+      setProgramDays(programDayRows);
       setIsLoading(false);
     } catch (error) {
       if (!isCurrentRequest()) {
@@ -517,14 +257,10 @@ const WorkoutCalendarPage = () => {
       );
       setIsLoading(false);
     }
-  }, [
-    calendarRange,
-    loadCalendarRows,
-    visibleMonthRange,
-  ]);
+  }, [calendarScroll.endIsoDate, calendarScroll.startIsoDate, db, t]);
 
-  // Sickness periods are not a property of the month on screen, so they are
-  // not part of the range fetch and are not re-read on every swipe.
+  // Sickness periods are read on focus only: the read also tidies them up, so
+  // it is not part of the fetch above.
   const loadSicknessPeriods = useCallback(async () => {
     try {
       setSicknessPeriods(await programService.getSicknessPeriods(db));
@@ -537,28 +273,15 @@ const WorkoutCalendarPage = () => {
     loadCalendarWorkoutsRef.current = loadCalendarWorkouts;
   }, [loadCalendarWorkouts]);
 
-  // Swiping to another month widens the range, and the range is what decides
-  // what to fetch. This used to be a side effect of the focus callback
-  // changing identity, which fired for other reasons too.
-  useEffect(() => {
-    loadCalendarWorkoutsRef.current?.();
-  }, [
-    calendarRange.endIsoDate,
-    calendarRange.startIsoDate,
-    visibleMonthRange.endIsoDate,
-    visibleMonthRange.startIsoDate,
-  ]);
-
   useFocusEffect(
     useCallback(() => {
       loadSicknessPeriods();
 
-      // The first focus happens on mount, where the range effect above has
-      // just run. Loading again here would put the double fetch back.
-      if (!hasFocusedCalendarRef.current) {
-        hasFocusedCalendarRef.current = true;
-        return;
-      }
+      // The page may have been left open past midnight.
+      setToday((previous) => {
+        const now = startOfDay(new Date());
+        return now.getTime() === previous.getTime() ? previous : now;
+      });
 
       loadCalendarWorkoutsRef.current?.();
     }, [loadSicknessPeriods])
@@ -589,91 +312,35 @@ const WorkoutCalendarPage = () => {
     return () => clearTimeout(syncTimer);
   }, [db]);
 
-  const showMonthOffset = useCallback(
-    (nextMonthOffset) => {
-      pendingScrollModeRef.current = "instant";
-      monthPagerRecenteringRef.current = false;
-      clearTimeout(monthPagerRecenteringTimeoutRef.current);
-      visibleMonthOffsetRef.current = nextMonthOffset;
-      setVisibleMonthOffset(nextMonthOffset);
-      setMonthOffsetRange(getMonthOffsetRange(nextMonthOffset));
+  // Runs on every scroll event; React skips the render while neither the month
+  // nor the direction has changed.
+  const handleListScroll = useCallback(
+    (offset, viewportHeight) => {
+      scrollOffsetRef.current = offset;
+      viewportHeightRef.current = viewportHeight;
+      setVisibleMonthDate(
+        // A month takes over the header once its own heading reaches the top.
+        getMonthAtOffset(calendarScroll, offset + calendarScroll.heights.gap)
+          .monthDate
+      );
+      setTodayDirection(getTodayDirection(todayRow, offset, viewportHeight));
     },
-    []
+    [calendarScroll, todayRow]
   );
 
-  const showWeekOffset = (nextWeekOffset) => {
-    pendingWeekScrollRef.current = "instant";
-    weekPagerRecenteringRef.current = false;
-    setVisibleWeekOffset(nextWeekOffset);
-    setWeekOffsetRange(getWeekOffsetRange(nextWeekOffset));
-  };
-
-  const handleWeekScrollEnd = (event) => {
-    const nextIndex = Math.round(event.nativeEvent.contentOffset.x / pageWidth);
-    const weekDelta = nextIndex - visibleWeekIndex;
-
-    if (weekPagerRecenteringRef.current) {
-      if (weekDelta === 0) {
-        weekPagerRecenteringRef.current = false;
-      }
-
+  const showToday = () => {
+    if (!todayRow) {
       return;
     }
 
-    if (weekDelta === 0) {
-      return;
-    }
+    const distance = Math.abs(todayRow.openingOffset - scrollOffsetRef.current);
 
-    const nextWeekOffset = visibleWeekOffset + weekDelta;
-    weekPagerRecenteringRef.current = true;
-    pendingWeekScrollRef.current = null;
-    weekPagerRef.current?.scrollTo({
-      x: INITIAL_VISIBLE_MONTH_INDEX * pageWidth,
-      y: 0,
-      animated: false,
+    listRef.current?.scrollToOffset({
+      offset: todayRow.openingOffset,
+      animated:
+        !reduceMotion &&
+        distance <= MAX_ANIMATED_SCREENS * viewportHeightRef.current,
     });
-    setVisibleWeekOffset(nextWeekOffset);
-    setWeekOffsetRange(getWeekOffsetRange(nextWeekOffset));
-  };
-
-  const handleScrollEnd = (event) => {
-    const nextIndex = Math.round(
-      event.nativeEvent.contentOffset.x / pageWidth
-    );
-    const clampedIndex = Math.min(
-      Math.max(nextIndex, 0),
-      monthPages.length - 1
-    );
-    const monthDelta = clampedIndex - visibleMonthIndex;
-
-    if (monthPagerRecenteringRef.current) {
-      if (monthDelta === 0) {
-        monthPagerRecenteringRef.current = false;
-        clearTimeout(monthPagerRecenteringTimeoutRef.current);
-      }
-
-      return;
-    }
-
-    if (monthDelta === 0) {
-      return;
-    }
-
-    const nextMonthOffset = visibleMonthOffsetRef.current + monthDelta;
-    monthPagerRecenteringRef.current = true;
-    pendingScrollModeRef.current = null;
-    visibleMonthOffsetRef.current = nextMonthOffset;
-    monthPagerRef.current?.scrollTo({
-      x: INITIAL_VISIBLE_MONTH_INDEX * pageWidth,
-      y: 0,
-      animated: false,
-    });
-    setVisibleMonthOffset(nextMonthOffset);
-    setMonthOffsetRange(getMonthOffsetRange(nextMonthOffset));
-    clearTimeout(monthPagerRecenteringTimeoutRef.current);
-    monthPagerRecenteringTimeoutRef.current = setTimeout(() => {
-      monthPagerRecenteringRef.current = false;
-    }, 160);
   };
 
   const openWorkout = (workout) => {
@@ -692,10 +359,9 @@ const WorkoutCalendarPage = () => {
     });
   };
 
-  // Every gesture on a day opens this one sheet - the date badge, a workout
-  // card and a long press alike - and every action for the day lives inside it,
-  // so there is a single rule to learn.
-  const openDaySheet = (day) => {
+  // A tap and a long press on a day both open this one sheet, and every action
+  // for the day lives inside it, so there is a single rule to learn.
+  const openDaySheet = useCallback((day) => {
     if (!day?.dateLabel) {
       return;
     }
@@ -706,7 +372,7 @@ const WorkoutCalendarPage = () => {
       label: day.label,
     });
     setDaySheetVisible(true);
-  };
+  }, []);
 
   const closeDaySheet = () => {
     setDaySheetVisible(false);
@@ -934,58 +600,13 @@ const WorkoutCalendarPage = () => {
   };
 
   return (
-    <ThemedView safe={["top", "left", "right"]} style={styles.container}>
-      <ThemedHeader
-        rightWidth={92}
-        right={
-          <View style={styles.monthControls}>
-            <TouchableOpacity
-              accessibilityLabel={t("calendar.previousMonth")}
-              accessibilityRole="button"
-              activeOpacity={0.78}
-              onPress={() => showMonthOffset(visibleMonthOffset - 1)}
-              style={[
-                styles.monthControl,
-                {
-                  backgroundColor: cardSurface,
-                  borderColor: cardBorder,
-                },
-              ]}
-            >
-              <ArrowLeft width={20} height={20} />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              accessibilityLabel={t("calendar.nextMonth")}
-              accessibilityRole="button"
-              activeOpacity={0.78}
-              onPress={() => showMonthOffset(visibleMonthOffset + 1)}
-              style={[
-                styles.monthControl,
-                {
-                  backgroundColor: cardSurface,
-                  borderColor: cardBorder,
-                },
-              ]}
-            >
-              <View style={styles.nextMonthIcon}>
-                <ArrowLeft width={20} height={20} />
-              </View>
-            </TouchableOpacity>
-          </View>
-        }
-      >
-        <View style={styles.headerTitleGroup}>
-          <ThemedTitle type="pageTitle" numberOfLines={1}>
-            {t("calendar.title")}
-          </ThemedTitle>
-          {monthSummaryText ? (
-            <ThemedText style={styles.monthMeta} setColor={quietText}>
-              {monthSummaryText}
-            </ThemedText>
-          ) : null}
-        </View>
-      </ThemedHeader>
+    <ThemedView safe={["left", "right"]} style={styles.container}>
+      <CalendarTopBar
+        monthDate={visibleMonthDate}
+        todayDirection={errorMessage ? null : todayDirection}
+        onBack={() => navigation.goBack()}
+        onPressToday={showToday}
+      />
 
       {errorMessage ? (
         <ThemedStateBlock
@@ -999,291 +620,17 @@ const WorkoutCalendarPage = () => {
             void loadCalendarWorkouts();
           }}
         />
-      ) : calendarView === "week" ? (
-        <ScrollView
-          ref={weekPagerRef}
-          style={styles.monthPager}
-          horizontal
-          pagingEnabled
-          contentOffset={{ x: INITIAL_VISIBLE_MONTH_INDEX * pageWidth, y: 0 }}
-          showsHorizontalScrollIndicator={false}
-          onMomentumScrollEnd={handleWeekScrollEnd}
-          scrollEventThrottle={16}
-        >
-          {weekPages.map((weekPage) => (
-            <ScrollView
-              key={weekPage.key}
-              style={[styles.monthPage, { width: pageWidth }]}
-              contentContainerStyle={styles.monthPageContent}
-              showsVerticalScrollIndicator={false}
-            >
-              <View style={styles.monthSectionHeader}>
-                <ThemedText
-                  style={styles.sectionEyebrow}
-                  setColor={primaryTextColor}
-                >
-                  {getWeekPageTitle(weekPage)}
-                </ThemedText>
-
-                <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel={t("calendar.changeLayout")}
-                    activeOpacity={0.8}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    onPress={() => setViewMenuVisible(true)}
-                    style={[
-                      styles.viewPill,
-                      {
-                        backgroundColor: cardSurface,
-                        borderColor: cardBorder,
-                      },
-                    ]}
-                  >
-                    <ThemedText
-                      style={styles.viewPillText}
-                      setColor={titleColor}
-                    >
-                      {t(
-                        CALENDAR_VIEWS.find(
-                          (view) => view.value === calendarView
-                        )?.labelKey ?? "calendar.views.block"
-                      )}
-                    </ThemedText>
-                    <View style={styles.viewPillChevron}>
-                      <ChevronRight
-                        width={13}
-                        height={13}
-                        color={quietText}
-                        thickness={2.4}
-                      />
-                    </View>
-                  </TouchableOpacity>
-                </View>
-
-              <CalendarWeekView
-                week={buildWeek(weekPage)}
-                weekLabel={getWeekPageLabel(weekPage)}
-                canGoBack
-                canGoForward
-                onPrevious={() => showWeekOffset(weekPage.weekOffset - 1)}
-                onNext={() => showWeekOffset(weekPage.weekOffset + 1)}
-                onOpenWorkout={(workout, day) =>
-                  workout ? openWorkout(workout) : openDaySheet(day)
-                }
-                onOpenDay={openDaySheet}
-                palette={gridPalette}
-              />
-            </ScrollView>
-          ))}
-        </ScrollView>
       ) : (
-        <ScrollView
-          ref={monthPagerRef}
-          style={styles.monthPager}
-          horizontal
-          pagingEnabled
-          contentOffset={{ x: INITIAL_VISIBLE_MONTH_INDEX * pageWidth, y: 0 }}
-          showsHorizontalScrollIndicator={false}
-          onMomentumScrollEnd={handleScrollEnd}
-          scrollEventThrottle={16}
-        >
-          {monthPages.map((monthPage) => (
-            <ScrollView
-              key={monthPage.key}
-              style={[styles.monthPage, { width: pageWidth }]}
-              contentContainerStyle={styles.monthPageContent}
-              showsVerticalScrollIndicator={false}
-            >
-              <View style={styles.monthSectionHeader}>
-                <ThemedText
-                  style={styles.sectionEyebrow}
-                  setColor={primaryTextColor}
-                >
-                  {getMonthTitle(monthPage.monthDate, t)}
-                </ThemedText>
-
-                <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel={t("calendar.changeLayout")}
-                    activeOpacity={0.8}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    onPress={() => setViewMenuVisible(true)}
-                    style={[
-                      styles.viewPill,
-                      {
-                        backgroundColor: cardSurface,
-                        borderColor: cardBorder,
-                      },
-                    ]}
-                  >
-                    <ThemedText
-                      style={styles.viewPillText}
-                      setColor={titleColor}
-                    >
-                      {t(
-                        CALENDAR_VIEWS.find(
-                          (view) => view.value === calendarView
-                        )?.labelKey ?? "calendar.views.block"
-                      )}
-                    </ThemedText>
-                    <View style={styles.viewPillChevron}>
-                      <ChevronRight
-                        width={13}
-                        height={13}
-                        color={quietText}
-                        thickness={2.4}
-                      />
-                    </View>
-                  </TouchableOpacity>
-                </View>
-
-                <View style={styles.weekdayHeaderRow} pointerEvents="none">
-                  {WEEKDAY_LABELS.map((weekdayLabel) => (
-                    <View
-                      key={`${monthPage.key}-${weekdayLabel}`}
-                      style={styles.weekdayHeaderCell}
-                    >
-                      <ThemedText
-                        style={styles.weekdayHeaderText}
-                        setColor={quietText}
-                      >
-                        {t(`home.weekdays.${weekdayLabel.toLowerCase()}`)}
-                      </ThemedText>
-                    </View>
-                  ))}
-                </View>
-
-                <View style={styles.calendarGrid}>
-                  {monthPage.weeks.map((week, weekIndex) => (
-                    <View key={`${monthPage.key}-${weekIndex}`} style={styles.weekRow}>
-                      {week.map((day) => {
-                        const dayWorkouts = workoutsByDate.get(day.dateLabel) ?? [];
-                        const dayProgramRows = programsByDate.get(day.dateLabel) ?? [];
-                        const dayHasProgram = programDates.has(day.dateLabel);
-                        const dayIsSick =
-                          sickDates.has(day.dateLabel) ||
-                          dayProgramRows.some(isProgramDaySick);
-                        const dayHasWorkouts = dayWorkouts.length > 0;
-                        const dayCompleted =
-                          dayHasWorkouts &&
-                          dayWorkouts.every((workout) => Number(workout.done) === 1);
-                        const dayOverdue =
-                          !dayIsSick &&
-                          day.isoDate < todayIsoDate &&
-                          dayWorkouts.some((workout) => Number(workout.done) !== 1);
-                        const workoutCards = dayWorkouts.map((workout) => {
-                          const iconConfig = getWorkoutIconConfig(getWorkoutType(workout));
-                          const isCompleted = Number(workout.done) === 1;
-                          const isPastWorkout = day.isoDate < todayIsoDate;
-
-                          return {
-                            key: workout.workout_id,
-                            workout,
-                            icon: iconConfig?.Icon,
-                            iconLabel: getWorkoutIconShortLabel(iconConfig) ?? getWorkoutIconLabel(workout, t),
-                            completed: isCompleted,
-                            hasPersonalRecord: Number(workout.has_personal_record) === 1,
-                            sickCompleted: dayIsSick && isCompleted,
-                            overdue: !dayIsSick && isPastWorkout && !isCompleted,
-                            sickOverdue: dayIsSick && isPastWorkout && !isCompleted,
-                          };
-                        });
-
-                        return (
-                          <View
-                            key={`${monthPage.key}-${day.dateLabel}`}
-                            style={[
-                              styles.daySlot,
-                              !day.inMonth && styles.daySlotOutsideMonth,
-                            ]}
-                          >
-                            <WeekdayIndicator
-                              label={day.label}
-                              dateLabel={day.dateLabel}
-                              active={day.dateLabel === todayLabel}
-                              completed={dayCompleted}
-                              isSick={dayIsSick}
-                              overdue={dayOverdue}
-                              programActive={dayHasProgram}
-                              compact
-                              showWeekdayLabel={false}
-                              showMonthLabel={false}
-                              workoutCards={workoutCards}
-                              onWorkoutPress={() => openDaySheet(day)}
-                              onDayLongPress={() => openDaySheet(day)}
-                              onDayPress={() => openDaySheet(day)}
-                            />
-                          </View>
-                        );
-                      })}
-                    </View>
-                  ))}
-                </View>
-
-                <View style={styles.weekListSection}>
-                  <View
-                    style={[
-                      styles.weekListHeader,
-                      { borderTopColor: cardBorder },
-                    ]}
-                  >
-                    <ThemedText
-                      style={styles.sectionEyebrow}
-                      setColor={primaryTextColor}
-                    >
-                      {t("calendar.workoutsHeading")}
-                    </ThemedText>
-                  </View>
-
-                  <CalendarWeekRows
-                    weeks={buildCalendarWeekRows(monthPage, calendarLookups, {
-                      todayLabel,
-                      t,
-                    })}
-                    palette={gridPalette}
-                    onPressDay={openDaySheet}
-                  />
-                </View>
-            </ScrollView>
-          ))}
-        </ScrollView>
+        <CalendarMonthList
+          listRef={listRef}
+          scroll={calendarScroll}
+          lookups={calendarLookups}
+          todayLabel={todayLabel}
+          todayIsoDate={todayIsoDate}
+          onPressDay={openDaySheet}
+          onScrollTo={handleListScroll}
+        />
       )}
-
-      <ThemedBottomSheet
-        visible={viewMenuVisible}
-        onClose={() => setViewMenuVisible(false)}
-      >
-        <ThemedText style={styles.viewMenuTitle} setColor={quietText}>
-          {t("calendar.layout")}
-        </ThemedText>
-
-        {CALENDAR_VIEWS.map((view) => (
-          <TouchableOpacity
-            key={view.value}
-            accessibilityRole="button"
-            accessibilityState={{ selected: calendarView === view.value }}
-            activeOpacity={0.82}
-            onPress={() => {
-              setCalendarView(view.value);
-              setViewMenuVisible(false);
-            }}
-            style={styles.viewMenuOption}
-          >
-            <ThemedText
-              style={styles.viewMenuOptionText}
-              setColor={
-                calendarView === view.value ? primaryTextColor : titleColor
-              }
-            >
-              {t(view.labelKey)}
-            </ThemedText>
-
-            {calendarView === view.value ? (
-              <Checkmark width={16} height={16} color={primaryColor} />
-            ) : null}
-          </TouchableOpacity>
-        ))}
-      </ThemedBottomSheet>
 
       <ThemedBottomSheet
         visible={daySheetVisible}

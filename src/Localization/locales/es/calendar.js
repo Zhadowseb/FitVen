@@ -40,28 +40,11 @@ export default {
   monthTitle: "{month} {year}",
 
   title: "Calendario",
-  loading: "Cargando...",
   previousMonth: "Mes anterior",
   nextMonth: "Mes siguiente",
-  changeLayout: "Cambiar la vista del calendario",
   unavailable: "Calendario no disponible",
   couldNotLoadWorkouts: "No se pudieron cargar los entrenamientos.",
-  layout: "Vista",
-  views: {
-    block: "Bloque",
-    week: "Semana",
-  },
   workoutsHeading: "Entrenamientos",
-  weekLabel: {
-    thisWeek: "Esta semana",
-    lastWeek: "Semana pasada",
-    nextWeek: "Próxima semana",
-    weekOf: "Semana del {day} {month}",
-  },
-  weekRange: {
-    sameMonth: "{start} - {end} {month}",
-    twoMonths: "{start} {startMonth} - {end} {endMonth}",
-  },
   status: {
     completedRecord: "Completado - récord personal",
     completed: "Completado",
@@ -75,6 +58,12 @@ export default {
     week: "Semana {number}",
     programDay: "Día del programa",
     addTo: "Añadir a {location}",
+  },
+  // What a screen reader says for a day in the calendar; `today` is also the way-back button.
+  day: {
+    date: "{weekday}, {day} de {month} de {year}",
+    today: "Hoy",
+    noWorkout: "Sin entrenamiento",
   },
   daySheet: {
     addWorkout: "Añadir entrenamiento",
@@ -95,19 +84,6 @@ export default {
   },
   copyFailed: "No se pudo copiar el entrenamiento",
   pleaseTryAgain: "Inténtalo de nuevo.",
-
-  weekView: {
-    restDay: "Día de descanso / nada planificado",
-    workout: "Entrenamiento",
-    completed: "Completado",
-    today: "Hoy",
-    planned: "Planificado",
-    showAllWorkouts: "Mostrar los {count} entrenamientos",
-    previousWeek: "Semana anterior",
-    nextWeek: "Semana siguiente",
-    doneOfTotal: "{done} de {total} hechos",
-    leftThisWeek: "· {count} pendientes esta semana",
-  },
 
   library: {
     title: "Tus entrenamientos",

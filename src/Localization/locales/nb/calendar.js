@@ -40,28 +40,11 @@ export default {
   monthTitle: "{month} {year}",
 
   title: "Kalender",
-  loading: "Laster...",
   previousMonth: "Forrige måned",
   nextMonth: "Neste måned",
-  changeLayout: "Bytt kalendervisning",
   unavailable: "Kalenderen er utilgjengelig",
   couldNotLoadWorkouts: "Kunne ikke laste øktene.",
-  layout: "Visning",
-  views: {
-    block: "Blokk",
-    week: "Uke",
-  },
   workoutsHeading: "Økter",
-  weekLabel: {
-    thisWeek: "Denne uken",
-    lastWeek: "Forrige uke",
-    nextWeek: "Neste uke",
-    weekOf: "Uken fra {day}. {month}",
-  },
-  weekRange: {
-    sameMonth: "{start}.–{end}. {month}",
-    twoMonths: "{start}. {startMonth} – {end}. {endMonth}",
-  },
   status: {
     completedRecord: "Fullført - personlig rekord",
     completed: "Fullført",
@@ -75,6 +58,12 @@ export default {
     week: "Uke {number}",
     programDay: "Programdag",
     addTo: "Legg til i {location}",
+  },
+  // What a screen reader says for a day in the calendar; `today` is also the way-back button.
+  day: {
+    date: "{weekday} {day}. {month} {year}",
+    today: "I dag",
+    noWorkout: "Ingen økt",
   },
   daySheet: {
     addWorkout: "Legg til økt",
@@ -95,19 +84,6 @@ export default {
   },
   copyFailed: "Kunne ikke kopiere økten",
   pleaseTryAgain: "Prøv igjen.",
-
-  weekView: {
-    restDay: "Hviledag / ingenting planlagt",
-    workout: "Økt",
-    completed: "Fullført",
-    today: "I dag",
-    planned: "Planlagt",
-    showAllWorkouts: "Vis alle {count} øktene",
-    previousWeek: "Forrige uke",
-    nextWeek: "Neste uke",
-    doneOfTotal: "{done} av {total} fullført",
-    leftThisWeek: "· {count} igjen denne uken",
-  },
 
   library: {
     title: "Øktene dine",

@@ -40,28 +40,11 @@ export default {
   monthTitle: "{month} {year}",
 
   title: "Calendrier",
-  loading: "Chargement…",
   previousMonth: "Mois précédent",
   nextMonth: "Mois suivant",
-  changeLayout: "Changer l'affichage du calendrier",
   unavailable: "Calendrier indisponible",
   couldNotLoadWorkouts: "Impossible de charger les séances.",
-  layout: "Affichage",
-  views: {
-    block: "Bloc",
-    week: "Semaine",
-  },
   workoutsHeading: "Séances",
-  weekLabel: {
-    thisWeek: "Cette semaine",
-    lastWeek: "Semaine dernière",
-    nextWeek: "Semaine prochaine",
-    weekOf: "Semaine du {day} {month}",
-  },
-  weekRange: {
-    sameMonth: "{start} - {end} {month}",
-    twoMonths: "{start} {startMonth} - {end} {endMonth}",
-  },
   status: {
     completedRecord: "Terminée - record perso",
     completed: "Terminée",
@@ -75,6 +58,12 @@ export default {
     week: "Semaine {number}",
     programDay: "Jour du programme",
     addTo: "Ajouter à {location}",
+  },
+  // What a screen reader says for a day in the calendar; `today` is also the way-back button.
+  day: {
+    date: "{weekday} {day} {month} {year}",
+    today: "Aujourd'hui",
+    noWorkout: "Aucune séance",
   },
   daySheet: {
     addWorkout: "Ajouter une séance",
@@ -95,19 +84,6 @@ export default {
   },
   copyFailed: "Impossible de copier la séance",
   pleaseTryAgain: "Réessaie.",
-
-  weekView: {
-    restDay: "Jour de repos / rien de prévu",
-    workout: "Séance",
-    completed: "Terminée",
-    today: "Aujourd'hui",
-    planned: "Prévue",
-    showAllWorkouts: "Voir les {count} séances",
-    previousWeek: "Semaine précédente",
-    nextWeek: "Semaine suivante",
-    doneOfTotal: "Faites : {done} sur {total}",
-    leftThisWeek: "· encore {count} cette semaine",
-  },
 
   library: {
     title: "Tes séances",
