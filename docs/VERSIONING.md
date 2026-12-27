@@ -217,7 +217,7 @@ A release is its own small PR; it is not part of a feature PR.
 4. `npm run pr:check` (it knows the release commit), `npm test`, open the PR, merge it when the user says.
 
    A version that is **already in a store** because it was built from a fix branch (its tag `android/x.y.z` or `ios/x.y.z` exists) is put right on master the other way round: set the versions with `npm run version:sync -- <version> skip-changelog`, write the dated entry from **only** the fragments of what that build held, and delete only those fragments. The fragments of everything merged since stay for the next release, and `pr:check` allows it (with a warning) because the tag exists.
-5. Build from the merge commit: `EAS_SKIP_AUTO_FINGERPRINT=1 npx eas build -p android|ios --profile production --non-interactive --no-wait`.
+5. Build from the merge commit: `EAS_SKIP_AUTO_FINGERPRINT=1 npx eas build -p android|ios --profile production --non-interactive --no-wait`. An internal test uses `--profile internal-test`: the same kind of build, so it updates the installed app in place, with the test-only parts on (`EXPO_PUBLIC_TEST_BUILD`). Such a build must never be promoted to the store.
 6. When a build has been submitted to a store, tag the commit it was built from: `git tag -a ios/<version> <sha> -m "iOS <version>, build <n>, in the App Store."` (`android/<version>` for Play), and push the tag. `eas build:list --json` carries `gitCommitHash`.
 
 ## Starting The Next Version Line

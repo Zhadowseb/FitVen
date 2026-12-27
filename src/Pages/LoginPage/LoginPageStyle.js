@@ -127,4 +127,7 @@ export default StyleSheet.create({
     borderRadius: 18,
     height: 52,
   },
+  databaseExport: {
+    marginTop: 24,
+  },
 });
