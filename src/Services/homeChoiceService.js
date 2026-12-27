@@ -22,6 +22,8 @@ const READ_TIMEOUT_MS = 2000;
 // What was decided since the app started, by account.
 const decided = new Map();
 const deciding = new Map();
+// What was written when this start began, for noteHomeFailed.
+const startMarks = new Map();
 
 const keyOf = (userId) => userId ?? "anonymous";
 
@@ -48,7 +50,10 @@ async function decide(userId, release) {
 
   if (home === NEW_HOME) {
     // Before the new Home is drawn, or a crash while drawing it leaves no trace.
-    await AsyncStorage.setItem(startsKey(userId), writeStarts(unfinishedStarts + 1, version));
+    const mark = writeStarts(unfinishedStarts + 1, version);
+
+    startMarks.set(keyOf(userId), mark);
+    await AsyncStorage.setItem(startsKey(userId), mark);
   }
 
   return home;
@@ -114,10 +119,21 @@ export async function noteHomeFinished({ userId = null } = {}) {
 
 /**
  * The new Home failed while it was drawn: the old one until the app starts
- * again. The start stays unfinished, so a second one in a row counts.
+ * again. The start counts as unfinished, also when it had been noted as finished
+ * a while ago, so a second one in a row counts.
  */
-export function noteHomeFailed({ userId = null } = {}) {
+export async function noteHomeFailed({ userId = null } = {}) {
+  const mark = startMarks.get(keyOf(userId));
+
   decided.set(keyOf(userId), OLD_HOME);
+
+  try {
+    if (mark) {
+      await AsyncStorage.setItem(startsKey(userId), mark);
+    }
+  } catch (error) {
+    console.warn("Could not note that Home failed:", error);
+  }
 }
 
 /** "new", "old" or null for no choice. */
