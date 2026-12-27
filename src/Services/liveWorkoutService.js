@@ -16,7 +16,7 @@
 //
 // Mounted once, by Sync/LiveWorkoutSync. Nothing in it may throw at a caller:
 // the lock screen is a nicety, and a workout must never fail because of it.
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { formatNumber, subscribeToLanguage, t } from "@localization";
 import { weightliftingRepository, workoutRepository } from "@repository";
@@ -104,6 +104,18 @@ export function isLockScreenCardSupported() {
   return LiveWorkout.isSupported();
 }
 
+/**
+ * Whether the card would be seen on this phone: `isLockScreenCardSupported`, and on
+ * Android, where it is a notification, that FitVen may show those.
+ */
+export async function canShowLockScreenCard() {
+  if (!isLockScreenCardSupported()) {
+    return false;
+  }
+
+  return Platform.OS !== "android" || notificationService.hasNotificationPermission();
+}
+
 /** The setting, on by default. */
 export async function getLockScreenCardEnabled() {
   return readEnabled();
@@ -171,6 +183,8 @@ function createController(db) {
   // Its own chain, so a quick +15, +15 cannot schedule two.
   let restNotification = null;
   let restChain = Promise.resolve();
+  // The workout the phone's question about notifications was put for.
+  let askedForWorkoutId = null;
 
   // One thing at a time: a drain and a rebuild must not interleave.
   const serial = (task) => {
@@ -180,6 +194,32 @@ function createController(db) {
 
     return chain;
   };
+
+  // The rest-is-over sound, and on Android the card itself, need the phone's
+  // permission. Here and not in the screens, so it is the same wherever the
+  // workout was started. Nothing waits for the answer: the workout is running,
+  // and what the answer allows comes on in the middle of it.
+  //
+  // Only with the app in front. The first start may ask for the location too;
+  // this one then waits until that is answered and the app is active again.
+  function askForNotifications(workout) {
+    if (
+      !workout ||
+      askedForWorkoutId === workout.workout_id ||
+      normalizeStoredTimestampSeconds(workout.timer_start) === null ||
+      AppState.currentState !== "active"
+    ) {
+      return;
+    }
+
+    askedForWorkoutId = workout.workout_id;
+    notificationService.askForNotificationsOnce().then((granted) => {
+      if (granted && !stopped) {
+        syncRestNotification(getActiveRestTimer());
+        rebuildSoon();
+      }
+    });
+  }
 
   async function endCard() {
     if (shownWorkoutId !== null || !endedOnce) {
@@ -204,7 +244,11 @@ function createController(db) {
 
     const now = getCurrentStoredTimestampSeconds();
     const enabled = await readEnabled();
-    const workout = enabled && LiveWorkout.isSupported() ? await findLiveWorkout(db, now) : null;
+    const running = enabled ? await findLiveWorkout(db, now) : null;
+    // A phone without the card still has the sound.
+    const workout = LiveWorkout.isSupported() ? running : null;
+
+    askForNotifications(running);
 
     if (!workout) {
       await endCard();
@@ -562,6 +606,8 @@ function createController(db) {
       // with them in it.
       drainNow();
       rebuildNow();
+      // Notifications may have been allowed while the app was away.
+      syncRestNotification(getActiveRestTimer());
     } else if (next === "background" && debounce) {
       // Leaving with an update still waiting: send it before JavaScript is
       // paused.

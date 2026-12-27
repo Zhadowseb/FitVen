@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
+  Linking,
   Pressable,
   TextInput,
   View,
@@ -107,6 +109,8 @@ export default function NotificationSettingsPage() {
   // in, and never waits for the push settings.
   const [lockScreenEnabled, setLockScreenEnabled] = useState(null);
   const [lockScreenSupported, setLockScreenSupported] = useState(true);
+  // Whether the card would be seen: on Android it needs the phone's permission.
+  const [lockScreenVisible, setLockScreenVisible] = useState(true);
   // { enabled, available } once read. Read apart from the push settings, so a
   // database without the column only greys this switch out.
   const [postLikes, setPostLikes] = useState(null);
@@ -200,28 +204,64 @@ export default function NotificationSettingsPage() {
     }, [loadSettings])
   );
 
-  // Read on every visit: Live Activities can be switched off in the iPhone's
-  // own settings while this screen is away.
+  const readLockScreen = useCallback(async () => {
+    setLockScreenSupported(liveWorkoutService.isLockScreenCardSupported());
+
+    const [enabled, visible] = await Promise.all([
+      liveWorkoutService.getLockScreenCardEnabled(),
+      liveWorkoutService.canShowLockScreenCard().catch(() => false),
+    ]);
+
+    setLockScreenEnabled(enabled);
+    setLockScreenVisible(visible);
+  }, []);
+
+  // Read on every visit, and when the app comes back from the phone's own
+  // settings: notifications and Live Activities can be switched there.
   useFocusEffect(
     useCallback(() => {
-      let isActive = true;
+      readLockScreen();
 
-      setLockScreenSupported(liveWorkoutService.isLockScreenCardSupported());
-      liveWorkoutService.getLockScreenCardEnabled().then((enabled) => {
-        if (isActive) {
-          setLockScreenEnabled(enabled);
+      const subscription = AppState.addEventListener("change", (state) => {
+        if (state === "active") {
+          readLockScreen();
         }
       });
 
-      return () => {
-        isActive = false;
-      };
-    }, [])
+      return () => subscription.remove();
+    }, [readLockScreen])
   );
 
+  // What was switched on is saved, but this phone may not be allowed to show it.
+  // When the phone will not ask any more, its settings are the only way on.
+  const followUpOnPhone = ({ skipped, reason, mustOpenSettings }) => {
+    if (!skipped || reason === "unsupported_platform") {
+      return;
+    }
+
+    showFeedback(
+      t(REGISTRATION_WARNING_KEYS[reason] ?? "notifications.settings.savedRegistrationFailed"),
+      "warning"
+    );
+
+    if (mustOpenSettings) {
+      Linking.openSettings().catch((error) => {
+        console.warn("Could not open the phone's settings:", error);
+      });
+    }
+  };
+
   const toggleLockScreen = async (enabled) => {
+    showFeedback("");
     setLockScreenEnabled(enabled);
     setLockScreenEnabled(await liveWorkoutService.setLockScreenCardEnabled(enabled));
+
+    if (enabled) {
+      const { granted, ...answer } = await notificationService.askForNotificationsAgain();
+
+      followUpOnPhone({ skipped: !granted, reason: "permission_denied", ...answer });
+      await readLockScreen();
+    }
   };
 
   const togglePostLikes = async (enabled) => {
@@ -238,6 +278,10 @@ export default function NotificationSettingsPage() {
       setPostLikes(
         await notificationService.setPostLikeNotificationsEnabled({ user, enabled })
       );
+
+      if (enabled) {
+        followUpOnPhone(await notificationService.turnOnNotificationsHere({ user }));
+      }
     } catch (error) {
       console.warn("Could not save the setting for likes:", error);
       setPostLikes(previous);
@@ -261,6 +305,10 @@ export default function NotificationSettingsPage() {
       setCheers(
         await notificationService.setCheerNotificationsEnabled({ user, enabled })
       );
+
+      if (enabled) {
+        followUpOnPhone(await notificationService.turnOnNotificationsHere({ user }));
+      }
     } catch (error) {
       console.warn("Could not save the setting for cheers:", error);
       setCheers(previous);
@@ -271,7 +319,19 @@ export default function NotificationSettingsPage() {
   };
 
   const selectMode = async (mode) => {
-    if (!user?.id || savingMode || mode === selectedMode) {
+    if (!user?.id || savingMode) {
+      return;
+    }
+
+    if (mode === selectedMode) {
+      // Already the choice, and still nothing arrives here until the phone allows it.
+      if (mode !== notificationService.WORKOUT_START_NOTIFICATION_MODES.NONE) {
+        setSavingMode(mode);
+        showFeedback("");
+        followUpOnPhone(await notificationService.turnOnNotificationsHere({ user }));
+        setSavingMode(null);
+      }
+
       return;
     }
 
@@ -290,15 +350,7 @@ export default function NotificationSettingsPage() {
       setSelectedMode(nextSettings.workoutStartMode);
       setSelectedSourceIds(nextSettings.selectedSourceIds ?? selectedSourceIds);
 
-      if (nextSettings?.skipped) {
-        showFeedback(
-          t(
-            REGISTRATION_WARNING_KEYS[nextSettings.reason] ??
-              "notifications.settings.savedRegistrationFailed"
-          ),
-          "warning"
-        );
-      }
+      followUpOnPhone(nextSettings);
     } catch (error) {
       setSelectedMode(previousMode);
       showFeedback(
@@ -730,7 +782,7 @@ export default function NotificationSettingsPage() {
 
             <ThemedSwitch
               accessibilityLabel={t("notifications.settings.lockScreenTitle")}
-              value={lockScreenEnabled === true}
+              value={lockScreenEnabled === true && lockScreenVisible}
               disabled={lockScreenEnabled === null}
               onValueChange={toggleLockScreen}
             />

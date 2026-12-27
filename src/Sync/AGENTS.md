@@ -33,6 +33,12 @@ writes nothing to the cloud, and the set it ticks off from the lock screen goes
 through `weightliftingService.updateStrengthSetDone` like a tap on the workout
 screen, which queues its own upload.
 
+Logging in does not ask about notifications. The phone's question is
+`askForNotificationsOnce` in `notificationService`: at the first follow, when a
+strength workout is running (`liveWorkoutService`), and from
+`PushNotificationRegistrationSync` only for somebody who already follows people.
+Never await it in something a person is doing.
+
 ## Rules
 
 - Before changing sync behaviour, check the table above. If the component you

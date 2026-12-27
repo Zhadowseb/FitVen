@@ -335,8 +335,9 @@ export async function cancelScheduledNotification(notificationId) {
 }
 
 // Whether the phone's question about notifications may be put now. By itself
-// the app asks once per installation; somebody switching notifications on is
-// asked again, for as long as the phone will still show it.
+// the app asks once per installation (askForNotificationsOnce); somebody
+// switching notifications on is asked again, for as long as the phone will
+// still show it.
 //
 // iPhone knows by itself: undetermined until it has been answered. Android
 // does not. On 13 and up the status is "denied" both before the first question
@@ -356,33 +357,123 @@ async function mayAskForNotifications(permission, askedByUser) {
   return !channel || (askedByUser && permission?.canAskAgain !== false);
 }
 
-async function askForNotificationPermission({ askedByUser }) {
-  const existingPermission = await Notifications.getPermissionsAsync();
-
-  if (
-    !isPermissionGranted(existingPermission) &&
-    !(await mayAskForNotifications(existingPermission, askedByUser))
-  ) {
-    return existingPermission;
-  }
-
+async function putNotificationQuestion(before) {
   await ensureAndroidNotificationChannel();
 
-  return isPermissionGranted(existingPermission)
-    ? existingPermission
-    : Notifications.requestPermissionsAsync();
+  const granted = isPermissionGranted(await Notifications.requestPermissionsAsync());
+
+  return {
+    granted,
+    // Android answers no by itself when it has stopped asking, or when only the
+    // app's own switch in the phone's settings is off.
+    mustOpenSettings:
+      !granted && (before?.canAskAgain === false || before?.granted === true),
+  };
 }
 
-let permissionInFlight = null;
+let questionInFlight = null;
 
-// One at a time: a second caller while the question is up gets its answer
-// rather than a question of its own.
-function requestNotificationPermission(options) {
-  permissionInFlight ??= askForNotificationPermission(options).finally(() => {
-    permissionInFlight = null;
+// -> { granted, mustOpenSettings }: `mustOpenSettings` is that nothing was asked and
+// only the phone's own settings can change it. One question at a time: a second
+// caller while it is up gets its answer rather than a question of its own.
+async function askForNotificationPermission({ askedByUser }) {
+  if (questionInFlight) {
+    return questionInFlight;
+  }
+
+  const permission = await Notifications.getPermissionsAsync();
+
+  if (isPermissionGranted(permission)) {
+    await ensureAndroidNotificationChannel();
+    return { granted: true, mustOpenSettings: false };
+  }
+
+  const mayAsk = await mayAskForNotifications(permission, askedByUser);
+
+  // Put by somebody else while this one was looking.
+  if (questionInFlight) {
+    return questionInFlight;
+  }
+
+  if (!mayAsk) {
+    return { granted: false, mustOpenSettings: true };
+  }
+
+  questionInFlight = putNotificationQuestion(permission).finally(() => {
+    questionInFlight = null;
   });
 
-  return permissionInFlight;
+  return questionInFlight;
+}
+
+/** Whether this phone may show FitVen's notifications. Never asks. */
+export async function hasNotificationPermission() {
+  return isPermissionGranted(await getNotificationPermission());
+}
+
+/** Whether the app may still ask by itself: this phone has never been asked. */
+export async function canAskForNotificationsOnce() {
+  if (Platform.OS === "web") {
+    return false;
+  }
+
+  const permission = await Notifications.getPermissionsAsync();
+
+  return !isPermissionGranted(permission) && mayAskForNotifications(permission, false);
+}
+
+/**
+ * The phone's question, by itself: at the first follow, at the start of the first
+ * strength workout, or at login for somebody who already follows people - whichever
+ * comes first, and only once per installation. After a yes the phone is registered.
+ *
+ * It answers when the person has, which may be never: do not await it in anything
+ * they are doing. -> whether notifications are allowed. Never throws.
+ */
+export async function askForNotificationsOnce() {
+  if (Platform.OS === "web") {
+    return false;
+  }
+
+  try {
+    if (await hasNotificationPermission()) {
+      return true;
+    }
+
+    const { granted } = await askForNotificationPermission({ askedByUser: false });
+
+    if (granted) {
+      const { data } = await supabase.auth.getSession();
+
+      registerPushTokenForUser({ user: data?.session?.user }).catch((error) => {
+        // Tried again the next time the app comes to the front.
+        console.warn("Push token registration failed after a yes:", error);
+      });
+    }
+
+    return granted;
+  } catch (error) {
+    console.warn("Could not ask about notifications:", error);
+    return false;
+  }
+}
+
+/**
+ * The phone's question for somebody who has just switched on something that needs it.
+ * -> { granted, mustOpenSettings }. With `mustOpenSettings` the phone will not ask, and
+ * the way on is its own settings. Never throws.
+ */
+export async function askForNotificationsAgain() {
+  if (Platform.OS === "web") {
+    return { granted: false, mustOpenSettings: false, reason: "unsupported_platform" };
+  }
+
+  try {
+    return await askForNotificationPermission({ askedByUser: true });
+  } catch (error) {
+    console.warn("Could not ask about notifications:", error);
+    return { granted: false, mustOpenSettings: false };
+  }
 }
 
 async function getNotificationPermission() {
@@ -562,9 +653,9 @@ export function clearLastNotificationResponse() {
 }
 
 /**
- * Registers this phone for the user's pushes, if it may show them.
- * `askedByUser`: they have just switched notifications on, so the phone's
- * question may be put again after a no.
+ * Registers this phone for the user's pushes, if it may show them. Asks nothing,
+ * except with `askedByUser`: they have just switched notifications on, so the
+ * phone's question may be put, also after a no.
  */
 export async function registerPushTokenForUser({
   user,
@@ -579,11 +670,15 @@ export async function registerPushTokenForUser({
     return { skipped: true, reason: "unsupported_platform" };
   }
 
-  const permission = await requestNotificationPermission({ askedByUser });
+  const { granted, mustOpenSettings } = askedByUser
+    ? await askForNotificationPermission({ askedByUser })
+    : { granted: await hasNotificationPermission(), mustOpenSettings: false };
 
-  if (!isPermissionGranted(permission)) {
-    return { skipped: true, reason: "permission_denied" };
+  if (!granted) {
+    return { skipped: true, reason: "permission_denied", mustOpenSettings };
   }
+
+  await ensureAndroidNotificationChannel();
 
   const expoPushToken = await getExpoPushToken(devicePushToken);
   const { data, error } = await supabase.functions.invoke(
@@ -790,6 +885,24 @@ export async function setPushNotificationsEnabled({
   });
 }
 
+/**
+ * This phone, for somebody who has switched something on that arrives as a push: asks
+ * if it may show them, and registers it. -> { skipped, reason, mustOpenSettings }; the
+ * choice itself is saved apart from this, so nothing here undoes it. Never throws.
+ */
+export async function turnOnNotificationsHere({ user } = {}) {
+  try {
+    const result = await registerPushTokenForUser({ user, askedByUser: true });
+
+    return result.blockedByActiveOwner
+      ? { skipped: true, reason: "blocked_by_active_owner" }
+      : result;
+  } catch (error) {
+    console.warn("Push token registration failed while saving a setting:", error);
+    return { skipped: true, reason: "registration_failed" };
+  }
+}
+
 export async function setWorkoutStartNotificationMode({
   user,
   mode,
@@ -818,31 +931,14 @@ export async function setWorkoutStartNotificationMode({
     // separate step, and letting its failure escape rolled the choice back in
     // the UI while the database kept the new mode - so the screen jumped back
     // to the old option on every visit.
-    let registrationResult = null;
+    const { skipped, reason, mustOpenSettings } = await turnOnNotificationsHere({ user });
 
-    try {
-      registrationResult = await registerPushTokenForUser({ user, askedByUser: true });
-    } catch (registrationError) {
-      console.warn(
-        "Push token registration failed while saving the notification mode:",
-        registrationError
-      );
-      registrationResult = { skipped: true, reason: "registration_failed" };
-    }
-
-    if (registrationResult?.skipped) {
+    if (skipped) {
       return {
         ...(await getPushNotificationSettings({ user })),
-        skipped: true,
-        reason: registrationResult.reason,
-      };
-    }
-
-    if (registrationResult?.blockedByActiveOwner) {
-      return {
-        ...(await getPushNotificationSettings({ user })),
-        skipped: true,
-        reason: "blocked_by_active_owner",
+        skipped,
+        reason,
+        mustOpenSettings,
       };
     }
   }
