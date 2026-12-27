@@ -1415,9 +1415,9 @@ async function lookUpCloudRecord({
 
   // The local id is the last resort, and it is only this phone's number: a
   // phone whose database started over hands out numbers the cloud already
-  // holds from the old one. A row found by it is taken only when the sync ids
-  // agree, or one of them is unknown (syncIdsAllowSameRecord). Otherwise the
-  // upload would overwrite that old row, and a queued delete would delete it.
+  // holds from the old one. A row found by it is taken only when the phone's own
+  // has no sync id. One the cloud holds without a sync id is somebody's old row:
+  // an upload on the strength of the number alone would write a new one over it.
   if (legacyLocalIdColumn && legacyLocalId !== null) {
     const { data, error } = await supabase
       .from(tableName)
@@ -1431,9 +1431,9 @@ async function lookUpCloudRecord({
       throw error;
     }
 
-    const sameRecord = (data ?? []).find((row) =>
-      syncIdsAllowSameRecord(syncId, row?.sync_id)
-    );
+    const sameRecord = syncId
+      ? null
+      : (data ?? []).find((row) => syncIdsAllowSameRecord(syncId, row?.sync_id));
 
     if (sameRecord) {
       return { record: sameRecord, localNumberTaken: false, syncId, isLinkStale };

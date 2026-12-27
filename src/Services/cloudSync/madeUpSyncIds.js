@@ -13,9 +13,6 @@ import { normalizeSyncVersion } from "@utils/syncUtils";
 import { buildSnapshot } from "./cloudSyncFields";
 
 const STORAGE_KEY = "fitapp.made-up-sync-ids";
-// Enough of an id to know it by.
-const shorten = (syncId) => String(syncId).slice(0, 13);
-
 // Columns the cloud may not have yet, or an older app left empty: not known,
 // rather than different.
 export const MAYBE_NOT_KNOWN = new Set(["weight_mode", "rest_counted", "started_from"]);
@@ -29,6 +26,10 @@ const ENTITIES = {
   exercise_instance: "ExerciseInstance",
   set: "Set",
 };
+
+// The table, and enough of the id to know it by.
+const keyOf = (tableName, syncId) =>
+  `${Object.keys(ENTITIES).indexOf(tableName)}${String(syncId).slice(0, 13)}`;
 
 /** A short print of what a row says, on the phone or in the cloud, wherever it lies. */
 function printOf(tableName, row) {
@@ -49,7 +50,7 @@ function printOf(tableName, row) {
   return hash.toString(36).padStart(7, "0");
 }
 
-// Shortened sync id -> print.
+// The key of a row -> its print.
 const madeUp = new Map();
 
 /** At start-up, before anything can be edited (initializeDatabase in Database/db.js). */
@@ -66,7 +67,7 @@ export async function rememberMadeUpSyncIds(db) {
 
     for (const tableName of Object.keys(ENTITIES)) {
       for (const row of await cloudRowRepository.getRowsWithMadeUpSyncId(db, tableName)) {
-        known.set(shorten(row.sync_id), printOf(tableName, row));
+        known.set(keyOf(tableName, row.sync_id), printOf(tableName, row));
       }
     }
 
@@ -87,12 +88,12 @@ export const isMadeUpAndUntouched = (localRow) =>
   normalizeSyncVersion(localRow?.sync_version, 0) < cloudRowRepository.FIRST_REAL_VERSION;
 
 /** Whether a row's sync id was made up here, also when it is edited since. */
-export const hasMadeUpSyncId = (localRow) =>
-  isMadeUpAndUntouched(localRow) || madeUp.has(shorten(localRow?.sync_id));
+export const hasMadeUpSyncId = (tableName, localRow) =>
+  isMadeUpAndUntouched(localRow) || madeUp.has(keyOf(tableName, localRow?.sync_id));
 
 /** Whether the cloud's row says what an edited one said when its id was made up. */
 export const saysWhatItSaid = (tableName, localRow, cloudRow) =>
-  madeUp.get(shorten(localRow?.sync_id)) === printOf(tableName, cloudRow);
+  madeUp.get(keyOf(tableName, localRow?.sync_id)) === printOf(tableName, cloudRow);
 
 /** For the tests: as when the app has been closed. */
 export const forgetMadeUpSyncIds = () => madeUp.clear();

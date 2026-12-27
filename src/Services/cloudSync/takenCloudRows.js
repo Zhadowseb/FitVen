@@ -16,7 +16,6 @@
 // purpose - one delete too many to do again, rather than a workout lost.
 import { cloudRowRepository } from "@repository";
 import {
-  acceptLocalIdMatch,
   isInheritedCloudDelete,
   normalizeDeletedAt,
   normalizeSyncId,
@@ -64,7 +63,7 @@ export function isSameCloudRecord({ tableName, localRow, cloudRow, parentCloudId
     return true;
   }
 
-  if (!hasMadeUpSyncId(localRow)) {
+  if (!hasMadeUpSyncId(tableName, localRow)) {
     return false;
   }
 
@@ -96,17 +95,21 @@ export function acceptCloudIdMatch(localRow, cloudRow, { tableName, parentCloudI
 
 /**
  * The row a pull found by its number on a phone, or null. The number is only how
- * a phone once counted, and every phone counts from one. So it may find a row
- * that has no cloud row yet, and never one that came from another: with an old
- * cloud row without a sync id nothing else would tell the two apart.
+ * a phone once counted, and every phone counts from one. So it may only find a
+ * row that nothing else is known about: no cloud row and no sync id, or the
+ * same one. An old cloud row can lack the sync id that would tell it from a new
+ * row here with the same number.
  */
 export function acceptNumberMatch(localRow, cloudRow, tableName) {
   const { cloudId } = cloudRowRepository.readCloudLink(tableName, localRow);
   const linkedId = normalizeOptionalInteger(cloudId, null) || null;
+  const syncId = normalizeSyncId(localRow?.sync_id);
 
-  return linkedId === null || linkedId === normalizeOptionalInteger(cloudRow?.id, null)
-    ? acceptLocalIdMatch(localRow, cloudRow?.sync_id)
-    : null;
+  if (!localRow || (linkedId !== null && linkedId !== normalizeOptionalInteger(cloudRow?.id, null))) {
+    return null;
+  }
+
+  return !syncId || syncId === normalizeSyncId(cloudRow?.sync_id) ? localRow : null;
 }
 
 /**
@@ -216,7 +219,7 @@ export async function keepsCloudRow(db, { tableName, localRow, cloudRow, sharing
     return { keeps: false, syncId: newSyncId };
   }
 
-  const parentCloudId = hasMadeUpSyncId(localRow)
+  const parentCloudId = hasMadeUpSyncId(tableName, localRow)
     ? await cloudRowRepository.getParentCloudId(db, tableName, localId)
     : null;
 
