@@ -250,9 +250,8 @@ loadAppModule.stubModule("expo-secure-store", {});
 loadAppModule.stubModule("expo-notifications", { setNotificationHandler() {}, getPermissionsAsync: async () => ({ status: "denied" }) });
 loadAppModule.stubModule("expo-location", { getForegroundPermissionsAsync: async () => ({ granted: false }) });
 
-const { syncIdsAllowSameRecord, acceptLocalIdMatch } = loadAppModule(
-  "src/Utils/syncUtils.js"
-);
+const { syncIdsAllowSameRecord } = loadAppModule("src/Utils/syncUtils.js");
+const { acceptNumberMatch } = loadAppModule("src/Services/cloudSync/takenCloudRows.js");
 const { syncDirtyLocalRowToCloud, applyQueuedCloudDelete, SET_CLOUD_SYNC_SELECT } =
   loadAppModule("src/Services/cloudSync/cloudSyncShared.js");
 const WORKOUT_SELECT =
@@ -267,11 +266,15 @@ assert.strictEqual(syncIdsAllowSameRecord(null, "b"), true, "an unknown sync id 
 assert.strictEqual(syncIdsAllowSameRecord(" a ", "a"), true, "sync ids are compared trimmed");
 assert.strictEqual(syncIdsAllowSameRecord("", "b"), true, "an empty sync id is an unknown one");
 
-const row = { sync_id: "a" };
-assert.strictEqual(acceptLocalIdMatch(row, "a"), row);
-assert.strictEqual(acceptLocalIdMatch(row, "b"), null);
-assert.strictEqual(acceptLocalIdMatch(row, null), row);
-assert.strictEqual(acceptLocalIdMatch(undefined, "a"), null);
+// By its number a pull finds only a row nothing else is known about.
+const matches = (localRow, cloudRow) => acceptNumberMatch(localRow, cloudRow, "set") === localRow;
+assert.ok(matches({ sync_id: "a" }, { id: 1, sync_id: "a" }));
+assert.ok(!matches({ sync_id: "a" }, { id: 1, sync_id: "b" }));
+assert.ok(!matches({ sync_id: "a" }, { id: 1, sync_id: null }), "an old row without a sync id is not known to be this one");
+assert.ok(matches({ sync_id: null }, { id: 1, sync_id: "a" }));
+assert.ok(matches({ sync_id: null, cloud_set_id: 1 }, { id: 1, sync_id: null }));
+assert.ok(!matches({ sync_id: null, cloud_set_id: 2 }, { id: 1, sync_id: null }), "it came from another cloud row");
+assert.strictEqual(acceptNumberMatch(undefined, { id: 1, sync_id: "a" }, "set"), null);
 
 /* ------------------------------------------------------------ uploads -- */
 
@@ -609,7 +612,7 @@ async function run() {
   /* ------------------------------------------------------- the pull side -- */
 
   // Every match on a local id where a cloud row is paired with a phone row
-  // goes through acceptLocalIdMatch. Checked against the source, since a new
+  // goes through acceptNumberMatch. Checked against the source, since a new
   // `?? localXByLocalId.get(...)` line would bring the bug back silently.
   const pullFiles = [
     ["src", "Services", "cloudSync", "daySync.js"],
@@ -633,7 +636,7 @@ async function run() {
       const context = [lines[index - 1] ?? "", line].join("\n");
 
       assert.ok(
-        /acceptLocalIdMatch\(/.test(context),
+        /acceptNumberMatch\(/.test(context),
         `${parts.join("/")}:${index + 1} matches a cloud row to a phone row by local id without checking the sync ids`
       );
       guardedMatches += 1;
