@@ -100,6 +100,62 @@ export function detectSystemLanguage() {
   return DEFAULT_LANGUAGE;
 }
 
+// The country in a locale: "da_DK", "zh-Hant-TW", "es-419" (none), and the
+// region chosen apart from the language, which iOS writes "en_US@rg=dkzzzz"
+// and Android "en-US-u-rg-dkzzzz" - that one wins.
+function regionOfLocale(locale) {
+  const raw = String(locale ?? "");
+  const override = /[@;-]rg[=-]([a-z]{2})zzzz/i.exec(raw);
+
+  if (override) {
+    return override[1].toUpperCase();
+  }
+
+  // Up to the first extension ("-u-", "@", "#"): what follows is not a region.
+  const tags = raw.split(/[@#.]|[-_][a-z0-9](?=[-_])/i)[0].split(/[-_]/).slice(1);
+  const region = tags.find((tag) => /^[a-z]{2}$/i.test(tag));
+
+  return region ? region.toUpperCase() : null;
+}
+
+/**
+ * The country the phone is set to, as "DK", or null. It is a setting, not a
+ * place: nothing is asked for, and it is not where the phone is. The language
+ * the app is in has no say. The native constants come first, since Intl may
+ * answer with the language's own country.
+ */
+export function detectSystemRegion() {
+  const candidates = [];
+
+  try {
+    candidates.push(NativeModules?.SettingsManager?.settings?.AppleLocale);
+  } catch {
+    // Not on this platform.
+  }
+
+  try {
+    candidates.push(I18nManager.getConstants?.().localeIdentifier);
+  } catch {
+    // Not on this platform either.
+  }
+
+  try {
+    candidates.push(Intl.DateTimeFormat().resolvedOptions().locale);
+  } catch {
+    // Older Hermes builds without Intl.
+  }
+
+  for (const candidate of candidates) {
+    const region = regionOfLocale(candidate);
+
+    if (region) {
+      return region;
+    }
+  }
+
+  return null;
+}
+
 /** "system" follows the device; a language code is that language. */
 export function resolveLanguage(mode) {
   if (mode === "system" || mode === null || mode === undefined) {

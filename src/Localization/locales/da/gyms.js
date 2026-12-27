@@ -20,7 +20,6 @@ export default {
     other: "{count} træner her · du følger {following} af dem",
   },
   allCountries: "Alle lande",
-  fromLocation: "valgt ud fra din lokation",
   countriesWithLifts: "Lande med løft",
   onlyWithLifts: "Kun lande, hvor der er registreret løft, er med.",
   regionsIn: "Områder {where}",
@@ -43,10 +42,7 @@ export default {
     lifters: { one: "{value} løfter", other: "{value} løftere" },
   },
 
-  location: {
-    title: "Din lokation",
-    noLifts: "Ingen løft registreret her endnu",
-  },
+  yourCountry: "Dit land",
 
   levels: {
     loadFailed: "Centrene kunne ikke hentes.",

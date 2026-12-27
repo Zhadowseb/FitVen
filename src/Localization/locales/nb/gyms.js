@@ -23,7 +23,6 @@ export default {
     other: "{count} personer trener her · du følger {following} av dem",
   },
   allCountries: "Alle land",
-  fromLocation: "fra posisjonen din",
   countriesWithLifts: "Land med løft",
   onlyWithLifts: "Bare land med loggførte løft vises.",
   regionsIn: "Regioner {where}",
@@ -48,11 +47,8 @@ export default {
     lifters: { one: "{value} løfter", other: "{value} løftere" },
   },
 
-  // Alle land: landet du er i, over listen.
-  location: {
-    title: "Posisjonen din",
-    noLifts: "Ingen løft loggført her ennå",
-  },
+  // Alle land: landet senteret ditt er i, over listen.
+  yourCountry: "Landet ditt",
 
   // Det et nivå sier når det ikke kan vise seg.
   levels: {

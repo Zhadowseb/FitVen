@@ -23,7 +23,6 @@ export default {
     other: "{count} personas entrenan aquí · sigues a {following} de ellas",
   },
   allCountries: "Todos los países",
-  fromLocation: "desde tu ubicación",
   countriesWithLifts: "Países con levantamientos",
   onlyWithLifts: "Solo se muestran los países con levantamientos registrados.",
   regionsIn: "Regiones {where}",
@@ -48,11 +47,8 @@ export default {
     lifters: { one: "{value} levantador", other: "{value} levantadores" },
   },
 
-  // Todos los países: el país en el que estás, sobre la lista.
-  location: {
-    title: "Tu ubicación",
-    noLifts: "Aún no hay levantamientos registrados aquí",
-  },
+  // Todos los países: el país de tu gimnasio, sobre la lista.
+  yourCountry: "Tu país",
 
   // Lo que dice un nivel cuando no puede mostrarse.
   levels: {

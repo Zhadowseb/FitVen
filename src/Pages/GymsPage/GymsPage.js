@@ -48,7 +48,7 @@ function errorText(error, fallback) {
  * pushed on top so back goes one level up.
  *
  * Without a scope, which is how Explore and Home open it, it first finds the
- * country to show: the one the phone is in, else the one your centre is in,
+ * country to show: the one your centre is in, else the phone's region setting,
  * else Denmark - or all countries, when that country has no lifts on the list.
  * The level it lands on goes into its own params, so from there it is a level
  * like any other.
@@ -72,8 +72,6 @@ export default function GymsPage() {
   const level = scope?.level ?? null;
   const isWorld = level === "world";
   const hasCategories = level === "country" || level === "region";
-  const fromLocation = Boolean(params.fromLocation);
-  const locationCountry = typeof params.locationCountry === "string" ? params.locationCountry : null;
 
   const [gender, setGender] = useState(getSessionGender);
   const [summary, setSummary] = useState(IDLE);
@@ -105,34 +103,27 @@ export default function GymsPage() {
     let isCancelled = false;
 
     (async () => {
-      const [start, world] = await Promise.all([
-        categoryLeaderboardService.resolveStartCountry().catch(() => null),
-        categoryLeaderboardService.getScopeSummary({ scope: WORLD }).catch(() => null),
+      const worldRequest = categoryLeaderboardService.getScopeSummary({ scope: WORLD }).catch(() => null);
+      const [world, country] = await Promise.all([
+        worldRequest,
+        categoryLeaderboardService
+          .resolveStartCountry({ countries: worldRequest.then((data) => data?.countries ?? null) })
+          .catch(() => DEFAULT_COUNTRY),
       ]);
 
       if (isCancelled) {
         return;
       }
 
-      const country = start?.country ?? DEFAULT_COUNTRY;
-      const fromPhone = Boolean(start?.fromLocation);
       const isListed = (world?.countries ?? []).some((entry) => entry.code === country);
 
       // Without the list - not set up yet, or it failed - the country is the
       // better guess: it says so itself, and search still works there.
       if (!world || world.unavailable || isListed) {
-        navigation.setParams({
-          scope: { level: "country", country },
-          fromLocation: fromPhone,
-          locationCountry: fromPhone ? country : null,
-        });
+        navigation.setParams({ scope: { level: "country", country } });
       } else {
         primedSummaryRef.current = { key: scopeKey(WORLD), data: world };
-        navigation.setParams({
-          scope: WORLD,
-          fromLocation: false,
-          locationCountry: fromPhone ? country : null,
-        });
+        navigation.setParams({ scope: WORLD });
       }
     })();
 
@@ -281,11 +272,7 @@ export default function GymsPage() {
       .filter(Boolean)
       .join(" · ");
   const subtitle =
-    level === "country" && fromLocation
-      ? t("gyms.fromLocation")
-      : levelGymCount === null || levelGymCount === undefined
-        ? null
-        : centreCount(levelGymCount);
+    levelGymCount === null || levelGymCount === undefined ? null : centreCount(levelGymCount);
   const isUnavailable = Boolean(data?.unavailable) || Boolean(cards.data?.unavailable);
   const searchPlaceholder =
     level === "region" && where ? t("gyms.searchIn", { where }) : t("gyms.search");
@@ -295,13 +282,12 @@ export default function GymsPage() {
   const openGym = (gym) => navigation.navigate("GymLeaderboardPage", { gym_id: gym.id });
 
   const openCountry = (code) =>
-    navigation.push("GymsPage", { scope: { level: "country", country: code }, locationCountry });
+    navigation.push("GymsPage", { scope: { level: "country", country: code } });
 
   const openRegion = (entry) =>
     navigation.push("GymsPage", {
       scope: { level: "region", country: countryCode, region: entry.key },
       regionName: entry.name ?? null,
-      locationCountry,
     });
 
   // The level's name goes along, so the category page can say where it is
@@ -314,14 +300,14 @@ export default function GymsPage() {
         {
           key: "world",
           label: t("gyms.allCountries"),
-          onPress: () => openScopeLevel(navigation, WORLD, { locationCountry }),
+          onPress: () => openScopeLevel(navigation, WORLD),
         },
         {
           key: "country",
           label: countryLabel,
           onPress:
             level === "region"
-              ? () => openScopeLevel(navigation, { level: "country", country: countryCode }, { locationCountry })
+              ? () => openScopeLevel(navigation, { level: "country", country: countryCode })
               : undefined,
         },
         ...(level === "region" ? [{ key: "region", label: region.name }] : []),
@@ -535,24 +521,20 @@ export default function GymsPage() {
     }
 
     const countries = data?.countries ?? [];
-    // Where the phone is, else the country the server calls yours. A country
-    // with no lifts is not on the list, and says so rather than opening empty.
-    const located = locationCountry
-      ? countries.find((entry) => entry.code === locationCountry) ?? { code: locationCountry, isUnlisted: true }
-      : null;
-    const yours = located ?? countries.find((entry) => entry.isYours) ?? null;
+    // The country the server calls yours: the one your centre is in.
+    const yours = countries.find((entry) => entry.isYours) ?? null;
 
     return (
       <>
         {yours ? (
           <View style={styles.section}>
-            {sectionHead(t("gyms.location.title"))}
+            {sectionHead(t("gyms.yourCountry"))}
             <View style={[styles.listCard, surface]}>
               <LevelRow
                 tile={<CountryTile code={yours.code} isYours />}
                 title={countryName(t, yours.code)}
-                meta={yours.isUnlisted ? t("gyms.location.noLifts") : countsLine(yours.gymCount, yours.lifterCount)}
-                onPress={yours.isUnlisted ? undefined : () => openCountry(yours.code)}
+                meta={countsLine(yours.gymCount, yours.lifterCount)}
+                onPress={() => openCountry(yours.code)}
               />
             </View>
           </View>
@@ -566,7 +548,7 @@ export default function GymsPage() {
               : countries.map((entry, index) => (
                   <LevelRow
                     key={entry.code}
-                    tile={<CountryTile code={entry.code} isYours={Boolean(entry.isYours) || entry.code === yours?.code} />}
+                    tile={<CountryTile code={entry.code} isYours={Boolean(entry.isYours)} />}
                     title={countryName(t, entry.code)}
                     meta={countsLine(entry.gymCount, entry.lifterCount)}
                     onPress={() => openCountry(entry.code)}
