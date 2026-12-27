@@ -12,7 +12,8 @@ export default {
     createWorkout: "Workout erstellen",
   },
   player: {
-    set: "{exercise} · Satz {number} von {count}",
+    setPlace: "Satz {number} von {count}",
+    setPlaceShort: "Satz {number}",
     allDone: "Alle Sätze erledigt",
     rest: "Pause",
     paused: "Pausiert",

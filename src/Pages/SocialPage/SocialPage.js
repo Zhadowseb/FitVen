@@ -17,6 +17,7 @@ import TailArrowUpRight from "../../Resources/Icons/UI-icons/TailArrowUpRight";
 import { useAuth } from "../../Contexts/AuthContext";
 import { socialService } from "../../Services";
 import {
+  PageScrollView,
   ThemedButton,
   ThemedConfirmModal,
   ThemedHeader,
@@ -330,7 +331,7 @@ const SocialPage = () => {
         </ThemedTitle>
       </ThemedHeader>
 
-      <ScrollView
+      <PageScrollView
         style={styles.content}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -392,7 +393,7 @@ const SocialPage = () => {
             </View>
           </ImageBackground>
         </TouchableOpacity>
-      </ScrollView>
+      </PageScrollView>
 
       <ThemedModal
         visible={Boolean(activeRelationshipType)}

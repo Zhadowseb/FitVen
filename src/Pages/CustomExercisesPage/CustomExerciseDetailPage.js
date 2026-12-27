@@ -1,6 +1,6 @@
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, TouchableOpacity, View, useColorScheme } from "react-native";
+import { ActivityIndicator, TouchableOpacity, View, useColorScheme } from "react-native";
 import { useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSQLiteContext } from "expo-sqlite";
@@ -25,6 +25,7 @@ import Library from "@resources/Icons/UI-icons/Library";
 import Pencil from "@resources/Icons/UI-icons/Pencil";
 import Plus from "@resources/Icons/UI-icons/Plus";
 import {
+  PageScrollView,
   ThemedBottomSheet,
   ThemedStateBlock,
   ThemedText,
@@ -498,7 +499,7 @@ export default function CustomExerciseDetailPage() {
       : t("customExerciseDetail.actions.save");
 
     return (
-      <ScrollView
+      <PageScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -636,7 +637,7 @@ export default function CustomExerciseDetailPage() {
         <ThemedText style={styles.footnote} setColor={theme.quietText}>
           {isMine ? t("customExerciseDetail.footnoteMine") : t("customExerciseDetail.footnote")}
         </ThemedText>
-      </ScrollView>
+      </PageScrollView>
     );
   };
 

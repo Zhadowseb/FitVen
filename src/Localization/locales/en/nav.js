@@ -15,7 +15,8 @@ export default {
   // The bar above the tabs while a workout is in progress: where in it you
   // are, and its buttons. Like the bar under a song that is playing.
   player: {
-    set: "{exercise} · set {number} of {count}",
+    setPlace: "set {number} of {count}",
+    setPlaceShort: "set {number}",
     allDone: "All sets done",
     rest: "Rest",
     paused: "Paused",

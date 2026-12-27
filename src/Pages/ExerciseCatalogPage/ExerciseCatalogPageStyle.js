@@ -10,7 +10,6 @@ export default StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 18,
     paddingTop: 14,
-    paddingBottom: 16,
   },
   headerAction: {
     position: "absolute",

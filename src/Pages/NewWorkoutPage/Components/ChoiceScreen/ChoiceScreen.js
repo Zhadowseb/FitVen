@@ -1,8 +1,8 @@
-import { Pressable, ScrollView, View, useColorScheme } from "react-native";
+import { Pressable, View, useColorScheme } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 
 import { Colors } from "../../../../Resources/GlobalStyling/colors";
-import { ThemedText, ThemedView } from "../../../../Resources/ThemedComponents";
+import { PageScrollView, ThemedText, ThemedView } from "../../../../Resources/ThemedComponents";
 import ChevronLeft from "../../../../Resources/Icons/UI-icons/ChevronLeft";
 import styles from "./ChoiceScreenStyle";
 
@@ -15,7 +15,7 @@ export default function ChoiceScreen({ backLabel, title, intro, children }) {
 
   return (
     <ThemedView safe={["top", "left", "right"]}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <PageScrollView contentContainerStyle={styles.content}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={backLabel}
@@ -39,7 +39,7 @@ export default function ChoiceScreen({ backLabel, title, intro, children }) {
         )}
 
         <View style={styles.choices}>{children}</View>
-      </ScrollView>
+      </PageScrollView>
     </ThemedView>
   );
 }

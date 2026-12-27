@@ -1,5 +1,5 @@
 import { StatusBar } from "expo-status-bar";
-import { ScrollView, View, useColorScheme } from "react-native";
+import { View, useColorScheme } from "react-native";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useSQLiteContext } from "expo-sqlite";
@@ -8,6 +8,7 @@ import { useTranslation } from "@localization";
 import styles from "./StatisticsPageStyle";
 import { Colors } from "@resources/GlobalStyling/colors";
 import {
+  PageScrollView,
   ThemedHeader,
   ThemedStateBlock,
   ThemedText,
@@ -122,7 +123,7 @@ export default function StatisticsPage() {
         </View>
       </ThemedHeader>
 
-      <ScrollView
+      <PageScrollView
         style={styles.content}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -146,7 +147,7 @@ export default function StatisticsPage() {
             <GoDeeper teasers={teasers} onOpen={openMetric} />
           </View>
         )}
-      </ScrollView>
+      </PageScrollView>
 
       <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
     </ThemedView>

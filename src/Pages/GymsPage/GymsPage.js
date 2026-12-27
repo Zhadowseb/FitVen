@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  ScrollView,
   TextInput,
   TouchableOpacity,
   View,
@@ -30,7 +29,7 @@ import { Colors } from "@resources/GlobalStyling/colors";
 import ArrowLeft from "@resources/Icons/UI-icons/ArrowLeft";
 import Globe from "@resources/Icons/UI-icons/Globe";
 import Search from "@resources/Icons/UI-icons/Search";
-import { ThemedStateBlock, ThemedText, ThemedView } from "@resources/ThemedComponents";
+import { PageScrollView, ThemedStateBlock, ThemedText, ThemedView } from "@resources/ThemedComponents";
 import { DEFAULT_COUNTRY, normalizeScope, scopeKey } from "@utils/gymCategories";
 
 const WORLD = { level: "world" };
@@ -664,7 +663,7 @@ export default function GymsPage() {
         </View>
       </View>
 
-      <ScrollView
+      <PageScrollView
         style={styles.content}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -689,7 +688,7 @@ export default function GymsPage() {
         </View>
 
         {searchResults ? renderResults() : renderLevel()}
-      </ScrollView>
+      </PageScrollView>
     </ThemedView>
   );
 }

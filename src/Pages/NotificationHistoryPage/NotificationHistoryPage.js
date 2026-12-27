@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from "react";
 import {
-  FlatList,
   TouchableOpacity,
   View,
   useColorScheme,
@@ -24,6 +23,7 @@ import Bell from "../../Resources/Icons/UI-icons/Bell";
 import Cogwheel from "../../Resources/Icons/UI-icons/Cogwheel";
 import CheerReplies from "./CheerReplies";
 import {
+  PageFlatList,
   ThemedHeader,
   ThemedStateBlock,
   ThemedText,
@@ -345,7 +345,7 @@ export default function NotificationHistoryPage() {
           onAction={() => loadNotifications({ showLoader: true })}
         />
       ) : (
-        <FlatList
+        <PageFlatList
           data={notifications}
           keyExtractor={(item) => item.id}
           renderItem={renderNotification}

@@ -1,5 +1,5 @@
 import { StatusBar } from "expo-status-bar";
-import { ActivityIndicator, FlatList, TouchableOpacity, View, useColorScheme } from "react-native";
+import { ActivityIndicator, TouchableOpacity, View, useColorScheme } from "react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { useTranslation } from "@localization";
@@ -10,7 +10,7 @@ import { publicProfileService, socialPostService } from "@services";
 import { Colors } from "@resources/GlobalStyling/colors";
 import ArrowLeft from "@resources/Icons/UI-icons/ArrowLeft";
 import ReportPostModal from "@resources/Components/ReportPostModal/ReportPostModal";
-import { ThemedStateBlock, ThemedText, ThemedView } from "@resources/ThemedComponents";
+import { PageFlatList, ThemedStateBlock, ThemedText, ThemedView } from "@resources/ThemedComponents";
 import { putPostFirst, withProfileAuthor } from "@utils/publicProfileUtils";
 import WorkoutSummaryCard from "../FeedPage/Components/WorkoutSummaryCard/WorkoutSummaryCard";
 
@@ -220,7 +220,7 @@ export default function UserPostsPage() {
   return (
     <ThemedView safe={["top", "left", "right"]} style={styles.container}>
       {status === "ready" ? (
-        <FlatList
+        <PageFlatList
           data={cards}
           keyExtractor={(post) => String(post.id)}
           ListHeaderComponent={header}
