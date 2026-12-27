@@ -415,6 +415,35 @@ for (const idless of ["the first", "the second", "every row"]) {
   };
 }
 
+cases["a new workout gets the numbers of an old one the cloud holds without sync ids: it is not written over it"] = async () => {
+  const { A, B } = await twoPhones();
+  seedWorkout({ id: 31, number: 7, date: "2030-02-01", exercises: [[41, "Exercise G", 11], [42, "Exercise H", 12]] });
+  const old = [["Day", [31]], ["workout_type_instance", [31]], ["exercise_instance", [41, 42]], ["set", rows("set").filter((row) => [41, 42].includes(row.cloud_exercise_instance_id)).map((row) => row.id)]];
+  for (const [table, ids] of old) {
+    const level = LEVELS.find((each) => each.cloud === table);
+    const next = local(B, `SELECT MAX(${level.id}) AS id FROM "${level.local}"`)[0].id + 1;
+    ids.forEach((id, index) => {
+      const row = cloudRow(table, id);
+      const number = Object.keys(row).find((key) => key.startsWith("local_") && key !== "local_watchers");
+      Object.assign(row, { sync_id: null, sync_version: 1, [number]: next + index });
+    });
+  }
+  const id = await looseWorkout("B", B, "New", new Date(2030, 5, 6));
+  const names = localNames(B, id);
+  await enqueueSync(() => programService.pushDirtyStrengthHierarchyWithCloud(B));
+  await settle();
+  await sync("B", B, 2);
+  await sync("A", A, 2);
+  const C = await startPhone();
+  await sync("C", C, 2);
+  for (const db of [A, B, C]) {
+    const find = (date) => local(db, "SELECT workout_id AS id FROM Workout_Type_Instance WHERE date = ?", date).map((row) => localNames(db, row.id));
+    assert.deepStrictEqual(find("01.02.2030"), [["Exercise G 11", "Exercise H 12"]], "the old one");
+    assert.deepStrictEqual(find("06.06.2030"), [names], "the new one");
+  }
+  await assertAtRest({ A, B, C }, "a new workout with old numbers");
+};
+
 const OLD_WORKOUT = "w11";
 const OLD_NAMES = ["Exercise B 10", "Exercise C 5"];
 const workoutBy = (db, syncId) => local(db, "SELECT workout_id AS id FROM Workout_Type_Instance WHERE sync_id = ?", syncId)[0]?.id;
