@@ -21,12 +21,16 @@ import {
   weightliftingRepository,
 } from "@repository";
 import {
-  createNextSyncVersion,
+  confirmedDeleteVersion,
+  isConfirmedCloudDelete,
+  isInheritedCloudDelete,
   normalizeDeletedAt,
   normalizeSyncId,
   normalizeSyncVersion,
+  syncIdsAllowSameRecord,
 } from "@utils/syncUtils";
 import { getStableSyncDeviceId } from "@utils/deviceIdentity";
+import { queueCloudDeletesUnder } from "./ownDeletes";
 import { createSetDecimalsCloudColumns } from "@utils/setDecimals";
 import { createRestCountedCloudColumn } from "@utils/restCountUp";
 import {
@@ -254,15 +258,6 @@ function getEntitySyncState(entity) {
 export function isCloudSnapshotDeleted(entity) {
   const syncState = getEntitySyncState(entity);
   return syncState.is_deleting || syncState.deleted_at !== null;
-}
-
-export function resolveCloudDeleteRequestedAt(entity) {
-  return (
-    normalizeOptionalText(entity?.delete_requested_at) ??
-    normalizeDeletedAt(entity?.deleted_at) ??
-    normalizeOptionalText(entity?.last_updated) ??
-    new Date().toISOString()
-  );
 }
 
 export function compareEntitySyncVersions(localEntity, cloudEntity) {
@@ -906,8 +901,14 @@ async function getWatchedEntityIds({ userId, tableName, deviceId }) {
  *
  * So it reads what this device already watches and claims only the rest. The
  * set of rows afterwards is identical; in the steady state nothing is written.
+ *
+ * -> the ids this device watched before, deleted rows among them.
  */
 export async function claimCloudWatchers({ userId, tableName, cloudRecords }) {
+  if (!cloudRecords?.some((record) => normalizeOptionalInteger(record?.id, null) !== null)) {
+    return new Set();
+  }
+
   const claimableEntityIds = [
     ...new Set(
       (cloudRecords ?? [])
@@ -916,10 +917,6 @@ export async function claimCloudWatchers({ userId, tableName, cloudRecords }) {
         .filter((entityId) => entityId !== null)
     ),
   ];
-
-  if (!claimableEntityIds.length) {
-    return;
-  }
 
   const deviceId = await getStableSyncDeviceId();
   const watchedEntityIds = await getWatchedEntityIds({
@@ -932,7 +929,7 @@ export async function claimCloudWatchers({ userId, tableName, cloudRecords }) {
   );
 
   if (!unwatchedEntityIds.length) {
-    return;
+    return watchedEntityIds;
   }
 
   const now = new Date().toISOString();
@@ -963,6 +960,8 @@ export async function claimCloudWatchers({ userId, tableName, cloudRecords }) {
       throw error;
     }
   }
+
+  return watchedEntityIds;
 }
 
 async function hasCloudChildren({ tableName, userId, cloudId }) {
@@ -1027,11 +1026,24 @@ async function hardDeleteCloudRecordIfReady({ tableName, userId, cloudId }) {
   return true;
 }
 
-async function markCloudDescendantsDeleting({
+// For a program, a block or a week, whose children are not queued: whatever
+// lies under it in the cloud is marked, as inherited (isConfirmedCloudDelete).
+export const MARK_BY_POSITION = { find: () => ({ isInherited: true }) };
+
+// The rows under a deleted cloud row, lowest first. `own` says which of them
+// are this phone's to delete or to let go of (ownDeletes.js); the parent's
+// cloud id alone does not, since another record's rows can lie under it.
+// With `mark` a row of its own is deleted here; without it - a pull - rows
+// are only let go of, and one nobody has deleted is left as it is. Any other
+// row is left to its own pull: letting go of it here could drop it from the
+// cloud while this phone still has it, and the delete would never arrive.
+async function releaseCloudDescendants({
   tableName,
   userId,
   cloudId,
-  deleteRequestedAt,
+  own,
+  mark,
+  deleteRequestedAt = null,
 }) {
   const resolvedCloudId = normalizeOptionalInteger(cloudId, null);
   const childRelationship = CLOUD_CHILD_RELATIONSHIPS[tableName];
@@ -1042,7 +1054,7 @@ async function markCloudDescendantsDeleting({
 
   const { data: childRows, error } = await supabase
     .from(childRelationship.tableName)
-    .select("id")
+    .select("id, sync_id, sync_version, deleted_at, is_deleting, delete_requested_at")
     .eq("user_id", userId)
     .eq(childRelationship.foreignKey, resolvedCloudId);
 
@@ -1052,56 +1064,145 @@ async function markCloudDescendantsDeleting({
 
   for (const childRow of childRows ?? []) {
     const childCloudId = normalizeOptionalInteger(childRow?.id, null);
+    const ownRow = own?.find(childRelationship.tableName, childRow) ?? null;
+    const isConfirmed = isConfirmedCloudDelete(childRow);
 
-    if (childCloudId === null) {
+    if (
+      childCloudId === null ||
+      !ownRow ||
+      !(mark || isCloudSnapshotDeleted(childRow))
+    ) {
       continue;
     }
 
-    const { error: updateError } = await supabase
-      .from(childRelationship.tableName)
-      .update({
-        deleted_at: deleteRequestedAt,
-        last_updated: deleteRequestedAt,
-        is_deleting: true,
-        delete_requested_at: deleteRequestedAt,
-      })
-      .eq("id", childCloudId)
-      .eq("user_id", userId);
-
-    if (updateError) {
-      throw updateError;
-    }
-
-    await markCloudDescendantsDeleting({
+    await releaseCloudDescendants({
       tableName: childRelationship.tableName,
       userId,
       cloudId: childCloudId,
+      own,
+      mark,
       deleteRequestedAt,
     });
+
+    if (mark && !isConfirmed) {
+      const deletedAt = normalizeDeletedAt(ownRow.deletedAt) ?? deleteRequestedAt;
+      const { error: updateError } = await supabase
+        .from(childRelationship.tableName)
+        .update({
+          ...(ownRow.isInherited
+            ? null
+            : {
+                sync_version: confirmedDeleteVersion(
+                  deletedAt,
+                  ownRow.syncVersion,
+                  childRow.sync_version
+                ),
+              }),
+          deleted_at: deletedAt,
+          last_updated: deletedAt,
+          is_deleting: true,
+          delete_requested_at: deletedAt,
+        })
+        .eq("id", childCloudId)
+        .eq("user_id", userId);
+
+      if (updateError) {
+        throw updateError;
+      }
+    }
+
     await ackCloudWatcher({
       userId,
       tableName: childRelationship.tableName,
       cloudId: childCloudId,
     });
+
+    if (mark) {
+      // Done here, so its own turn in the queue is not spent on it again.
+      await ownRow.done?.();
+    }
   }
 }
 
+const PARENT_LOOKUP_SIZE = 200;
+
+/**
+ * The cloud parents of `childRows` that are another record than the row this
+ * phone has under that cloud id. A row new to this phone is not put in there:
+ * it is the other record's, and this phone's row only used to be in its place.
+ *
+ * `localParents` maps a cloud id to the phone's row. Asks the cloud only when
+ * there are rows new to this phone.
+ */
+export async function findForeignParentIds({ tableName, userId, childRows, localParents }) {
+  const { tableName: childTableName, foreignKey } = CLOUD_CHILD_RELATIONSHIPS[tableName];
+  const parentIds = [
+    ...new Set(
+      (childRows ?? [])
+        .filter((row) => !isCloudSnapshotDeleted(row))
+        .map((row) => normalizeOptionalInteger(row?.[foreignKey], null))
+        .filter((parentId) => localParents.has(parentId))
+    ),
+  ];
+  const foreignIds = new Set();
+
+  for (let start = 0; start < parentIds.length; start += PARENT_LOOKUP_SIZE) {
+    const { data, error } = await supabase
+      .from(tableName)
+      .select("id, sync_id")
+      .eq("user_id", userId)
+      .in("id", parentIds.slice(start, start + PARENT_LOOKUP_SIZE));
+
+    if (error) {
+      throw new Error(`Could not look up the parents of ${childTableName}: ${error.message}`);
+    }
+
+    for (const row of data ?? []) {
+      const parentId = normalizeOptionalInteger(row?.id, null);
+
+      if (!syncIdsAllowSameRecord(localParents.get(parentId)?.sync_id, row?.sync_id)) {
+        foreignIds.add(parentId);
+      }
+    }
+  }
+
+  return foreignIds;
+}
+
+/**
+ * Lets go of a row someone deleted, and of what this phone had under it, so
+ * the cloud can drop them once every device has. Marks nothing.
+ * `removedRows` is what the pull removed with it (loadRowsUnder).
+ */
 export async function ackCloudDeletionCascade({
   userId,
   tableName,
   cloudId,
-  deleteRequestedAt,
+  removedRows = null,
 }) {
-  const resolvedDeleteRequestedAt =
-    normalizeOptionalText(deleteRequestedAt) ?? new Date().toISOString();
-
-  await markCloudDescendantsDeleting({
+  await releaseCloudDescendants({
     tableName,
     userId,
     cloudId,
-    deleteRequestedAt: resolvedDeleteRequestedAt,
+    own: removedRows,
+    mark: false,
   });
   await ackCloudWatcher({ userId, tableName, cloudId });
+}
+
+/**
+ * Whether a pull lets go of a deleted row whose parent is not on this phone.
+ * The row was removed with its parent, before its own delete was seen here.
+ */
+export function isLeftoverCloudDelete({ cloudRow, watchedIds, localRow }) {
+  const hasItHere =
+    localRow && syncIdsAllowSameRecord(localRow.sync_id, cloudRow?.sync_id);
+
+  return (
+    !hasItHere &&
+    isConfirmedCloudDelete(cloudRow) &&
+    Boolean(watchedIds?.has(normalizeOptionalInteger(cloudRow?.id, null)))
+  );
 }
 
 async function ackCloudWatcher({ userId, tableName, cloudId }) {
@@ -1161,7 +1262,50 @@ export async function ensureDefaultDaysForMicrocycle(
   }
 }
 
-async function findCloudRecordByIdentity({
+// How many cloud rows sharing one local id are looked through. A local id is
+// reused once per database that started over, so a handful is plenty.
+const LEGACY_LOCAL_ID_CANDIDATES = 20;
+
+// For a row something is about to be uploaded under. One that is only marked
+// because of what it lay under counts as not there: this phone still has it,
+// so it goes up again and clears the mark (syncDirtyLocalRowToCloud).
+async function findCloudRecordByIdentity(identity) {
+  const { record } = await lookUpCloudRecord(identity);
+
+  return isInheritedCloudDelete(record) ? null : record;
+}
+
+/** Whether the row an upload goes under was itself deleted. */
+async function isCloudParentDeleted({ tableName, payload, userId }) {
+  const [parentTableName, relationship] =
+    Object.entries(CLOUD_CHILD_RELATIONSHIPS).find(
+      ([, child]) => child.tableName === tableName
+    ) ?? [];
+  const parentCloudId = normalizeOptionalInteger(payload?.[relationship?.foreignKey], null);
+
+  if (!parentTableName || parentCloudId === null) {
+    return false;
+  }
+
+  const { data, error } = await supabase
+    .from(parentTableName)
+    .select("id, sync_version, deleted_at, is_deleting, delete_requested_at")
+    .eq("id", parentCloudId)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+
+  return isConfirmedCloudDelete(data);
+}
+
+/**
+ * The cloud row this phone's row is, and whether its local number is taken
+ * by another row there. -> { record, localNumberTaken }
+ */
+async function lookUpCloudRecord({
   tableName,
   selectColumns,
   userId,
@@ -1182,8 +1326,11 @@ async function findCloudRecordByIdentity({
       throw error;
     }
 
-    if (data) {
-      return data;
+    // Not when another record lives in that row now: a build from before the
+    // local-id guard let a new row take an old one's over, and the old one on
+    // the phone still points there. It goes on to its own row, or gets one.
+    if (data && syncIdsAllowSameRecord(syncId, data.sync_id)) {
+      return { record: data, localNumberTaken: false };
     }
   }
 
@@ -1201,10 +1348,15 @@ async function findCloudRecordByIdentity({
     }
 
     if (data?.[0]) {
-      return data[0];
+      return { record: data[0], localNumberTaken: false };
     }
   }
 
+  // The local id is the last resort, and it is only this phone's number: a
+  // phone whose database started over hands out numbers the cloud already
+  // holds from the old one. A row found by it is taken only when the sync ids
+  // agree, or one of them is unknown (syncIdsAllowSameRecord). Otherwise the
+  // upload would overwrite that old row, and a queued delete would delete it.
   if (legacyLocalIdColumn && legacyLocalId !== null) {
     const { data, error } = await supabase
       .from(tableName)
@@ -1212,18 +1364,53 @@ async function findCloudRecordByIdentity({
       .eq("user_id", userId)
       .eq(legacyLocalIdColumn, legacyLocalId)
       .order("id", { ascending: true })
-      .limit(1);
+      .limit(LEGACY_LOCAL_ID_CANDIDATES);
 
     if (error) {
       throw error;
     }
 
-    if (data?.[0]) {
-      return data[0];
+    const sameRecord = (data ?? []).find((row) =>
+      syncIdsAllowSameRecord(syncId, row?.sync_id)
+    );
+
+    if (sameRecord) {
+      return { record: sameRecord, localNumberTaken: false };
     }
+
+    return { record: null, localNumberTaken: (data ?? []).length > 0 };
   }
 
-  return null;
+  return { record: null, localNumberTaken: false };
+}
+
+// The cloud keeps each row's local number unique per person: a unique index
+// on user_id and local_*_id on every table but "set" (sets are held to the
+// same rule here, so no two of a person's rows share a number, which an older
+// app's pull would pair up wrongly). A phone whose database started over
+// hands out numbers the cloud already holds, so a new row whose number is
+// taken gets a spare one. Phones number their rows from 1 up, so a negative
+// number is never one a phone hands out; it only has to be unique among this
+// person's rows, and a clash is tried again.
+const SPARE_LOCAL_NUMBER_TRIES = 3;
+
+function spareLocalNumber() {
+  return -(1 + Math.floor(Math.random() * 2_000_000_000));
+}
+
+function isLocalNumberClash(error, column) {
+  if (!column || String(error?.code ?? "") !== "23505") {
+    return false;
+  }
+
+  const text = `${error?.message ?? ""} ${error?.details ?? ""}`;
+
+  return text.includes(column) || text.includes("_local_unique");
+}
+
+function withoutColumn(payload, column) {
+  const { [column]: _dropped, ...rest } = payload;
+  return rest;
 }
 
 function getCloudMutationPayload(payload) {
@@ -1242,7 +1429,7 @@ export async function syncDirtyLocalRowToCloud({
   legacyLocalId = null,
   legacyLocalIdColumn = null,
 }) {
-  const existingCloudRecord = await findCloudRecordByIdentity({
+  const { record: existingCloudRecord, localNumberTaken } = await lookUpCloudRecord({
     tableName,
     selectColumns,
     userId,
@@ -1252,10 +1439,17 @@ export async function syncDirtyLocalRowToCloud({
     legacyLocalIdColumn,
   });
 
-  if (
+  // An inherited delete mark bumped last_updated and says nothing about the
+  // row, so the versions decide - unless what the row goes under was deleted.
+  const cloudWins =
     existingCloudRecord &&
-    compareEntitySyncVersions(localEntity, existingCloudRecord) < 0
-  ) {
+    (isInheritedCloudDelete(existingCloudRecord)
+      ? normalizeSyncVersion(localEntity?.sync_version, 0) <
+          normalizeSyncVersion(existingCloudRecord.sync_version, 0) ||
+        (await isCloudParentDeleted({ tableName, payload, userId }))
+      : compareEntitySyncVersions(localEntity, existingCloudRecord) < 0);
+
+  if (cloudWins) {
     await claimCloudWatcher({
       userId,
       tableName,
@@ -1273,13 +1467,26 @@ export async function syncDirtyLocalRowToCloud({
   const mutationPayload = getCloudMutationPayload(payload);
 
   if (existingCloudRecord?.id) {
-    const { data, error } = await supabase
-      .from(tableName)
-      .update(mutationPayload)
-      .eq("id", existingCloudRecord.id)
-      .eq("user_id", userId)
-      .select(selectColumns)
-      .maybeSingle();
+    // A row's local number does not change once it is in the cloud: this
+    // phone's own number may be another row's there.
+    const cloudNumber = legacyLocalIdColumn ? existingCloudRecord[legacyLocalIdColumn] : null;
+    const updateRow = (changes) =>
+      supabase
+        .from(tableName)
+        .update(changes)
+        .eq("id", existingCloudRecord.id)
+        .eq("user_id", userId)
+        .select(selectColumns)
+        .maybeSingle();
+    let { data, error } = await updateRow(
+      cloudNumber !== null && cloudNumber !== undefined
+        ? withoutColumn(mutationPayload, legacyLocalIdColumn)
+        : mutationPayload
+    );
+
+    if (error && isLocalNumberClash(error, legacyLocalIdColumn)) {
+      ({ data, error } = await updateRow(withoutColumn(mutationPayload, legacyLocalIdColumn)));
+    }
 
     if (error) {
       throw error;
@@ -1301,11 +1508,18 @@ export async function syncDirtyLocalRowToCloud({
     }
   }
 
-  const { data, error } = await supabase
-    .from(tableName)
-    .insert(payload)
-    .select(selectColumns)
-    .single();
+  const insertRow = (row) => supabase.from(tableName).insert(row).select(selectColumns).single();
+  let { data, error } = await insertRow(
+    localNumberTaken ? { ...payload, [legacyLocalIdColumn]: spareLocalNumber() } : payload
+  );
+
+  for (
+    let tries = 0;
+    error && isLocalNumberClash(error, legacyLocalIdColumn) && tries < SPARE_LOCAL_NUMBER_TRIES;
+    tries += 1
+  ) {
+    ({ data, error } = await insertRow({ ...payload, [legacyLocalIdColumn]: spareLocalNumber() }));
+  }
 
   if (error) {
     throw error;
@@ -1325,75 +1539,82 @@ export async function syncDirtyLocalRowToCloud({
   };
 }
 
+/**
+ * Deletes one queued row in the cloud, and what this phone had under it.
+ * `ownDeletes` is the whole queue (loadQueuedDeletes).
+ *
+ * The row is found by its cloud id or sync id. Not by this phone's number for
+ * it: another record can have that number in the cloud, and a delete that
+ * cannot tell leaves the row.
+ */
 export async function applyQueuedCloudDelete({
   tableName,
   selectColumns,
   userId,
   cloudId = null,
   syncId = null,
-  legacyLocalId = null,
-  legacyLocalIdColumn = null,
+  ownDeletes = null,
   deletedAt,
   syncVersion,
 }) {
-  const existingCloudRecord = await findCloudRecordByIdentity({
+  const { record: existingCloudRecord } = await lookUpCloudRecord({
     tableName,
     selectColumns,
     userId,
     cloudId,
     syncId,
-    legacyLocalId,
-    legacyLocalIdColumn,
   });
 
   if (!existingCloudRecord?.id) {
     return false;
   }
 
-  const existingSyncState = getEntitySyncState(existingCloudRecord);
   const queuedSyncVersion = normalizeSyncVersion(syncVersion, 0);
   const deleteRequestedAt =
     normalizeDeletedAt(deletedAt) ?? new Date().toISOString();
+  // An inherited mark is not enough: this row is now deleted for its own sake.
+  const isDeletedAlready = isConfirmedCloudDelete(existingCloudRecord);
 
-  if (existingSyncState.is_deleting || existingSyncState.deleted_at) {
-    await ackCloudDeletionCascade({
-      userId,
-      tableName,
-      cloudId: existingCloudRecord.id,
-      deleteRequestedAt: resolveCloudDeleteRequestedAt(existingCloudRecord),
-    });
+  if (
+    !isDeletedAlready &&
+    queuedSyncVersion <= normalizeSyncVersion(existingCloudRecord.sync_version, 0)
+  ) {
     return false;
   }
 
-  if (queuedSyncVersion <= existingSyncState.sync_version) {
-    return false;
-  }
-
-  const { error } = await supabase
-    .from(tableName)
-    .update({
-      sync_id: syncId ?? existingSyncState.sync_id,
-      sync_version: queuedSyncVersion,
-      deleted_at: deleteRequestedAt,
-      last_updated: deleteRequestedAt,
-      is_deleting: true,
-      delete_requested_at: deleteRequestedAt,
-    })
-    .eq("id", existingCloudRecord.id)
-    .eq("user_id", userId);
-
-  if (error) {
-    throw error;
-  }
-
-  await ackCloudDeletionCascade({
-    userId,
+  // What lies under it first: another phone that sees this row deleted then
+  // finds the rest deleted too.
+  await releaseCloudDescendants({
     tableName,
+    userId,
     cloudId: existingCloudRecord.id,
+    own: ownDeletes,
+    mark: true,
     deleteRequestedAt,
   });
 
-  return true;
+  if (!isDeletedAlready) {
+    const { error } = await supabase
+      .from(tableName)
+      .update({
+        sync_id: syncId ?? normalizeSyncId(existingCloudRecord.sync_id),
+        sync_version: confirmedDeleteVersion(deleteRequestedAt, queuedSyncVersion),
+        deleted_at: deleteRequestedAt,
+        last_updated: deleteRequestedAt,
+        is_deleting: true,
+        delete_requested_at: deleteRequestedAt,
+      })
+      .eq("id", existingCloudRecord.id)
+      .eq("user_id", userId);
+
+    if (error) {
+      throw error;
+    }
+  }
+
+  await ackCloudWatcher({ userId, tableName, cloudId: existingCloudRecord.id });
+
+  return !isDeletedAlready;
 }
 
 /**
@@ -1420,75 +1641,14 @@ export async function applyQueuedCloudDelete({
  * about the exercise alone. The set rows stayed live up there, pointing at an
  * exercise that no longer exists, so anything that brought the exercise back
  * brought them with it - including sets it never had.
- *
- * Must run before the sets are removed, while their identities can still be
- * read.
  */
 export async function queueCloudDeletesForExerciseSets(db, exerciseId) {
-  const sets = await weightliftingRepository.getSetsByExercise(db, exerciseId);
-
-  for (const set of sets) {
-    const remoteLocalSetId =
-      normalizeOptionalInteger(set?.remote_local_set_id, null) ??
-      normalizeOptionalInteger(set?.sets_id, null);
-    const cloudSetId = resolveSideBySideCloudId(set, "cloud_set_id");
-
-    if (cloudSetId === null && remoteLocalSetId === null) {
-      continue;
-    }
-
-    await weightliftingRepository.queueSetDeleteSync(db, {
-      cloudSetId,
-      remoteLocalSetId,
-      syncId: normalizeSyncId(set?.sync_id),
-      syncVersion: createNextSyncVersion(set?.sync_version),
-      deletedAt: new Date().toISOString(),
-    });
-  }
+  await queueCloudDeletesUnder(db, "exercise", exerciseId);
 }
 
-/**
- * The same, one level up: everything under a workout that is about to go.
- *
- * Deleting a workout told the cloud about the workout alone and left its
- * exercises and sets live up there. Queueing each row is also what lets a
- * reconcile holding an older snapshot know not to put them back.
- */
+/** The same, one level up: everything under a workout that is about to go. */
 export async function queueCloudDeletesForWorkoutChildren(db, workoutId) {
-  const exercises =
-    await weightliftingRepository.getExerciseSyncMetadataByWorkout(
-      db,
-      workoutId
-    );
-
-  for (const exercise of exercises) {
-    await queueCloudDeletesForExerciseSets(db, exercise.exercise_instance_id);
-
-    const remoteLocalExerciseInstanceId =
-      normalizeOptionalInteger(
-        exercise?.remote_local_exercise_instance_id,
-        null
-      ) ?? normalizeOptionalInteger(exercise?.exercise_instance_id, null);
-    const cloudExerciseInstanceId = resolveSideBySideCloudId(
-      exercise,
-      "cloud_exercise_instance_id"
-    );
-
-    if (
-      cloudExerciseInstanceId === null &&
-      remoteLocalExerciseInstanceId === null
-    ) {
-      continue;
-    }
-
-    await weightliftingRepository.queueExerciseInstanceDeleteSync(db, {
-      cloudExerciseInstanceId,
-      remoteLocalExerciseInstanceId,
-      syncId: normalizeSyncId(exercise?.sync_id),
-      syncVersion: createNextSyncVersion(exercise?.sync_version),
-      deletedAt: new Date().toISOString(),
-    });
-  }
+  await queueCloudDeletesUnder(db, "workout", workoutId);
 }
 
 export function createPendingDeleteIndex(
@@ -1535,6 +1695,21 @@ export function createPendingDeleteIndex(
 }
 
 export function shouldKeepLocalEntityForCloudTombstone(localEntity, cloudEntity) {
+  // Another record's tombstone: a newer row took this one's cloud row over
+  // (see lookUpCloudRecord), and it is the newer one that was deleted.
+  if (
+    localEntity &&
+    !syncIdsAllowSameRecord(localEntity.sync_id, cloudEntity?.sync_id)
+  ) {
+    return true;
+  }
+
+  // Marked because of what it lies under. If that was this row's own parent,
+  // the parent's delete takes the row with it.
+  if (localEntity && isInheritedCloudDelete(cloudEntity)) {
+    return true;
+  }
+
   return (
     localEntity &&
     Number(localEntity.needs_sync) === 1 &&

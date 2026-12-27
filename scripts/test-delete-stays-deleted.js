@@ -253,9 +253,20 @@ for (const helper of [
     `${helper} deletes rows itself; it must only record what is about to go`
   );
   assert.ok(
-    /queue\w*DeleteSync\(/.test(body),
+    /queueCloudDeletesUnder\(/.test(body),
     `${helper} no longer queues anything`
   );
+}
+
+{
+  const source = fs.readFileSync(
+    path.join(__dirname, "..", "src/Services/cloudSync/ownDeletes.js"),
+    "utf8"
+  );
+  const { body } = positionInside(source, "queueCloudDeletesUnder", "");
+
+  assert.ok(!/delete[A-Z]\w*\(/.test(body), "queueCloudDeletesUnder deletes rows itself");
+  assert.ok(/\.queue\(/.test(body), "queueCloudDeletesUnder no longer queues anything");
 }
 
 console.log(

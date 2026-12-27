@@ -378,6 +378,35 @@ export async function getMesocyclesForCloudSync(db, { dirtyOnly = false } = {}) 
   );
 }
 
+/**
+ * A mesocycle or microcycle from the cloud keeps the cloud's local number as
+ * its own id, as it always has - but only a number that is a phone's (1 up)
+ * and that no row here already has. Otherwise the insert would fail the whole
+ * pull: a phone whose database started over already uses the old phone's
+ * numbers, and a spare number (cloudSyncShared, spareLocalNumber) is negative.
+ */
+export async function isMesocycleIdFree(db, mesocycleId) {
+  if (!Number.isInteger(mesocycleId) || mesocycleId < 1) {
+    return false;
+  }
+
+  return !(await db.getFirstAsync(
+    `SELECT 1 AS taken FROM Mesocycle WHERE mesocycle_id = ?;`,
+    [mesocycleId]
+  ));
+}
+
+export async function isMicrocycleIdFree(db, microcycleId) {
+  if (!Number.isInteger(microcycleId) || microcycleId < 1) {
+    return false;
+  }
+
+  return !(await db.getFirstAsync(
+    `SELECT 1 AS taken FROM Microcycle WHERE microcycle_id = ?;`,
+    [microcycleId]
+  ));
+}
+
 export async function createMesocycleFromCloud(
   db,
   {
@@ -837,6 +866,60 @@ export async function deleteQueuedMicrocycleDelete(db, queueId) {
      WHERE microcycle_sync_delete_id = ?;`,
     [queueId]
   );
+}
+
+// The levels under a program, lowest first, each with how the one below joins it.
+const HIERARCHY_LEVELS = [
+  { level: "set", table: '"Set" s', id: "s.sets_id", cloudId: "s.cloud_set_id", localId: "s.remote_local_set_id" },
+  { level: "exercise", table: "Exercise_Instance e", join: "e.exercise_instance_id = s.exercise_instance_id", id: "e.exercise_instance_id", cloudId: "e.cloud_exercise_instance_id", localId: "e.remote_local_exercise_instance_id" },
+  { level: "workout", table: "Workout_Type_Instance w", join: "w.workout_id = e.workout_type_instance_id", id: "w.workout_id", cloudId: "w.cloud_workout_type_instance_id", localId: "w.remote_local_workout_type_instance_id" },
+  { level: "day", table: "Day d", join: "d.day_id = w.day_id", id: "d.day_id", cloudId: "d.cloud_day_id", localId: "d.remote_local_day_id" },
+  { level: "microcycle", table: "Microcycle mc", join: "mc.microcycle_id = d.microcycle_id", id: "mc.microcycle_id", cloudId: "mc.cloud_microcycle_id", localId: "NULL" },
+  { level: "mesocycle", table: "Mesocycle m", join: "m.mesocycle_id = mc.mesocycle_id", id: "m.mesocycle_id", cloudId: "m.cloud_mesocycle_id", localId: "m.remote_local_mesocycle_id" },
+  { level: "program", table: "Program p", join: "p.program_id = m.program_id", id: "p.program_id" },
+];
+const WORKOUT_LEVEL = 2;
+
+/**
+ * Everything on this phone under one row, as the cloud sync knows it. `level`
+ * is the row's own ("program" down to "exercise"); it is not in the answer.
+ * Exercises and sets come with the workout they lie in.
+ */
+export async function getSyncIdentitiesUnder(db, level, id) {
+  const top = HIERARCHY_LEVELS.findIndex((entry) => entry.level === level);
+  const identities = [];
+
+  for (let index = 0; index < top; index += 1) {
+    const row = HIERARCHY_LEVELS[index];
+    const alias = row.id.split(".")[0];
+    const isInWorkout = index < WORKOUT_LEVEL;
+    const last = isInWorkout ? Math.max(top, WORKOUT_LEVEL) : top;
+    const joins = HIERARCHY_LEVELS.slice(index + 1, last + 1)
+      .map((entry) => `LEFT JOIN ${entry.table} ON ${entry.join}`)
+      .join(" ");
+    const rows = await db.getAllAsync(
+      `SELECT
+          ${row.id} AS id,
+          COALESCE(${alias}.cloud_id, ${row.cloudId}) AS cloud_id,
+          ${row.localId} AS remote_local_id,
+          ${alias}.sync_id,
+          ${alias}.sync_version
+          ${isInWorkout
+            ? `, w.workout_id,
+               w.remote_local_workout_type_instance_id AS workout_remote_local_id,
+               w.date AS workout_date,
+               w.started_from AS workout_started_from`
+            : ""}
+       FROM ${row.table} ${joins}
+       WHERE ${HIERARCHY_LEVELS[top].id} = ?
+       ORDER BY ${row.id} ASC;`,
+      [id]
+    );
+
+    identities.push(...rows.map((found) => ({ level: row.level, ...found })));
+  }
+
+  return identities;
 }
 
 export async function getQueuedMesocycleDeletes(db) {
@@ -3328,7 +3411,7 @@ export async function queueWorkoutTypeInstanceDeleteSync(
     deletedAt,
   }
 ) {
-  await db.runAsync(
+  const queued = await db.runAsync(
     `INSERT OR IGNORE INTO Workout_Type_Instance_Sync_Delete (
       cloud_workout_type_instance_id,
       remote_local_workout_type_instance_id,
@@ -3344,6 +3427,17 @@ export async function queueWorkoutTypeInstanceDeleteSync(
       deletedAt,
     ])
   );
+
+  // Another queued delete holds this cloud id or number: an older build could
+  // give two rows here the same. The sync id alone still finds this one.
+  if (queued?.changes === 0 && syncId) {
+    await db.runAsync(
+      `INSERT INTO Workout_Type_Instance_Sync_Delete (sync_id, sync_version, deleted_at)
+       SELECT ?, ?, ?
+       WHERE NOT EXISTS (SELECT 1 FROM Workout_Type_Instance_Sync_Delete WHERE sync_id = ?);`,
+      sqliteParams([syncId, syncVersion, deletedAt, syncId])
+    );
+  }
 }
 
 export async function deleteQueuedWorkoutTypeInstanceDelete(db, queueId) {

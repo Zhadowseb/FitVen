@@ -9,11 +9,14 @@ import { notifyWorkoutDataChanged } from "@utils/workoutDataEvents";
 import { hasSetDecimals, resolveCloudSetDecimals } from "@utils/setDecimals";
 import { withKnownRestCounted } from "@utils/restCountUp";
 import {
+  acceptLocalIdMatch,
+  isConfirmedCloudDelete,
   normalizeDeletedAt,
   normalizeSyncId,
   normalizeSyncVersion,
 } from "@utils/syncUtils";
 import {
+  EXERCISE_INSTANCE_CLOUD_TABLE,
   SET_CLOUD_SYNC_SELECT,
   SET_CLOUD_TABLE,
   ackCloudDeletionCascade,
@@ -25,14 +28,15 @@ import {
   compareEntitySyncVersions,
   createParentCloudIdCache,
   ensureExerciseInstanceCloudIdentity,
+  findForeignParentIds,
   getAuthenticatedUserId,
   getComparableSetSnapshot,
   isCloudSnapshotDeleted,
+  isLeftoverCloudDelete,
   normalizeOptionalInteger,
   parseCloudExerciseInstanceId,
   parseCloudSetId,
   probeSetDecimalColumns,
-  resolveCloudDeleteRequestedAt,
   resolveSetCloudLocalId,
   resolveSideBySideCloudId,
   restCountedColumn,
@@ -40,10 +44,12 @@ import {
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
+import { loadQueuedDeletes } from "./ownDeletes";
 import { syncExerciseInstancesWithCloud } from "./exerciseInstanceSync";
 
 export async function processQueuedSetDeletes(db, userId) {
   const queuedDeletes = await weightliftingRepository.getQueuedSetDeletes(db);
+  const ownDeletes = queuedDeletes.length ? await loadQueuedDeletes(db) : null;
   let deletedCount = 0;
 
   for (const queuedDelete of queuedDeletes) {
@@ -53,11 +59,7 @@ export async function processQueuedSetDeletes(db, userId) {
       userId,
       cloudId: parseCloudSetId(queuedDelete.cloud_set_id),
       syncId: normalizeSyncId(queuedDelete.sync_id),
-      legacyLocalId: normalizeOptionalInteger(
-        queuedDelete.remote_local_set_id,
-        null
-      ),
-      legacyLocalIdColumn: "local_set_id",
+      ownDeletes,
       deletedAt: normalizeDeletedAt(queuedDelete.deleted_at),
       syncVersion: normalizeSyncVersion(queuedDelete.sync_version, 0),
     });
@@ -195,7 +197,7 @@ export async function reconcileSetsFromCloud(db, userId) {
     return data;
   });
 
-  await claimCloudWatchers({
+  const watchedIds = await claimCloudWatchers({
     userId,
     tableName: SET_CLOUD_TABLE,
     cloudRecords: cloudSets,
@@ -219,6 +221,7 @@ export async function reconcileSetsFromCloud(db, userId) {
     await setDecimalColumns.resolve(() => probeSetDecimalColumns(userId));
   }
 
+  const localExercisesById = new Map();
   const localExercisesByCloudId = new Map();
   const localSetsByCloudId = new Map();
   const localSetsBySyncId = new Map();
@@ -232,6 +235,7 @@ export async function reconcileSetsFromCloud(db, userId) {
 
     if (cloudExerciseInstanceId !== null) {
       localExercisesByCloudId.set(cloudExerciseInstanceId, localExercise);
+      localExercisesById.set(Number(localExercise.exercise_instance_id), localExercise);
     }
   }
 
@@ -257,6 +261,16 @@ export async function reconcileSetsFromCloud(db, userId) {
     localSetsByLocalId.set(localSet.sets_id, localSet);
   }
 
+  const foreignExerciseIds = await findForeignParentIds({
+    tableName: EXERCISE_INSTANCE_CLOUD_TABLE,
+    userId,
+    childRows: (cloudSets ?? []).filter(
+      (row) =>
+        !localSetsBySyncId.has(normalizeSyncId(row.sync_id)) &&
+        !localSetsByCloudId.has(parseCloudSetId(row.id))
+    ),
+    localParents: localExercisesByCloudId,
+  });
   let downloadedCount = 0;
   const pendingDeletionAcks = [];
 
@@ -276,15 +290,38 @@ export async function reconcileSetsFromCloud(db, userId) {
         cloudSet.cloud_exercise_instance_id,
         null
       );
-      const parentExercise = localExercisesByCloudId.get(cloudExerciseInstanceId);
+      const exerciseForCloudId = localExercisesByCloudId.get(cloudExerciseInstanceId);
       // Reassigned below for a set the phone already has, when the cloud only
       // holds its weight or RPE cut off.
       let comparableCloudSet = getComparableSetSnapshot(cloudSet);
 
+      // This phone's own row was deleted. That holds wherever the row lies in
+      // the cloud: its parent may have moved to another cloud row since.
+      const isOwnDelete =
+        isConfirmedCloudDelete(cloudSet) && localSetsBySyncId.has(cloudSyncId);
+
+      // Deleted, and gone from here with its parent: only let go of it.
+      if (
+        !exerciseForCloudId &&
+        isLeftoverCloudDelete({
+          cloudRow: cloudSet,
+          watchedIds,
+          localRow:
+            localSetsBySyncId.get(cloudSyncId) ??
+            localSetsByCloudId.get(cloudSetId),
+        })
+      ) {
+        pendingDeletionAcks.push({
+          userId,
+          tableName: SET_CLOUD_TABLE,
+          cloudId: cloudSetId,
+        });
+      }
+
       if (
         cloudSetId === null ||
         cloudExerciseInstanceId === null ||
-        !parentExercise
+        (!exerciseForCloudId && !isOwnDelete)
       ) {
         continue;
       }
@@ -299,12 +336,26 @@ export async function reconcileSetsFromCloud(db, userId) {
         continue;
       }
 
+      // The sync id first, as the exercises are matched.
       const localSet =
-        localSetsByCloudId.get(cloudSetId) ??
         localSetsBySyncId.get(cloudSyncId) ??
-        localSetsByRemoteLocalId.get(localSetId) ??
-        localSetsByLocalId.get(localSetId) ??
+        localSetsByCloudId.get(cloudSetId) ??
+        acceptLocalIdMatch(localSetsByRemoteLocalId.get(localSetId), cloudSyncId) ??
+        acceptLocalIdMatch(localSetsByLocalId.get(localSetId), cloudSyncId) ??
         null;
+      // Two exercises here can point at the same cloud row (an older build let
+      // a new one take over an old one's). A set that already sits in one of
+      // them stays there, or the old weights land in the newer exercise.
+      const ownExercise = localSet
+        ? localExercisesById.get(Number(localSet.exercise_instance_id))
+        : null;
+      const parentExercise =
+        ownExercise &&
+        parseCloudExerciseInstanceId(
+          resolveSideBySideCloudId(ownExercise, "cloud_exercise_instance_id")
+        ) === cloudExerciseInstanceId
+          ? ownExercise
+          : exerciseForCloudId;
 
       // A cloud row that does not say whether its rest was counted keeps the
       // phone's flag (withKnownRestCounted).
@@ -313,12 +364,15 @@ export async function reconcileSetsFromCloud(db, userId) {
       );
 
       if (isCloudSnapshotDeleted(cloudSet)) {
-        pendingDeletionAcks.push({
+        const deletionAck = {
           userId,
           tableName: SET_CLOUD_TABLE,
           cloudId: cloudSetId,
-          deleteRequestedAt: resolveCloudDeleteRequestedAt(cloudSet),
-        });
+        };
+
+        if (isConfirmedCloudDelete(cloudSet)) {
+          pendingDeletionAcks.push(deletionAck);
+        }
 
         if (localSet) {
           if (shouldKeepLocalEntityForCloudTombstone(localSet, cloudSet)) {
@@ -329,6 +383,10 @@ export async function reconcileSetsFromCloud(db, userId) {
           downloadedCount += 1;
         }
 
+        continue;
+      }
+
+      if (!localSet && foreignExerciseIds.has(cloudExerciseInstanceId)) {
         continue;
       }
 

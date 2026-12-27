@@ -14,6 +14,8 @@ import {
   normalizeInstanceWeightMode,
 } from "@utils/weightMode";
 import {
+  acceptLocalIdMatch,
+  isConfirmedCloudDelete,
   normalizeDeletedAt,
   normalizeSyncId,
   normalizeSyncVersion,
@@ -21,6 +23,7 @@ import {
 import {
   EXERCISE_INSTANCE_CLOUD_SYNC_SELECT,
   EXERCISE_INSTANCE_CLOUD_TABLE,
+  WORKOUT_TYPE_INSTANCE_CLOUD_TABLE,
   ackCloudDeletionCascade,
   applyQueuedCloudDelete,
   areComparableExerciseInstancesEqual,
@@ -30,19 +33,21 @@ import {
   compareEntitySyncVersions,
   createParentCloudIdCache,
   ensureWorkoutTypeInstanceCloudIdentity,
+  findForeignParentIds,
   getAuthenticatedUserId,
   getComparableExerciseInstanceSnapshot,
   isCloudSnapshotDeleted,
+  isLeftoverCloudDelete,
   normalizeOptionalInteger,
   parseCloudExerciseInstanceId,
   parseCloudWorkoutTypeInstanceId,
-  resolveCloudDeleteRequestedAt,
   resolveExerciseInstanceCloudLocalId,
   resolveSideBySideCloudId,
   serializeExerciseVisibleColumns,
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
+import { loadQueuedDeletes, loadRowsUnder } from "./ownDeletes";
 import { syncWorkoutTypeInstancesWithCloud } from "./workoutTypeInstanceSync";
 
 // `weight_mode` (4d) is the one column here the app may reach before the cloud
@@ -77,6 +82,7 @@ function withKnownWeightMode(cloudExercise, localExercise) {
 export async function processQueuedExerciseInstanceDeletes(db, userId) {
   const queuedDeletes =
     await weightliftingRepository.getQueuedExerciseInstanceDeletes(db);
+  const ownDeletes = queuedDeletes.length ? await loadQueuedDeletes(db) : null;
   let deletedCount = 0;
 
   for (const queuedDelete of queuedDeletes) {
@@ -88,11 +94,7 @@ export async function processQueuedExerciseInstanceDeletes(db, userId) {
         queuedDelete.cloud_exercise_instance_id
       ),
       syncId: normalizeSyncId(queuedDelete.sync_id),
-      legacyLocalId: normalizeOptionalInteger(
-        queuedDelete.remote_local_exercise_instance_id,
-        null
-      ),
-      legacyLocalIdColumn: "local_exercise_instance_id",
+      ownDeletes,
       deletedAt: normalizeDeletedAt(queuedDelete.deleted_at),
       syncVersion: normalizeSyncVersion(queuedDelete.sync_version, 0),
     });
@@ -272,7 +274,7 @@ async function reconcileExerciseInstancesFromCloud(db, userId) {
     return data;
   });
 
-  await claimCloudWatchers({
+  const watchedIds = await claimCloudWatchers({
     userId,
     tableName: EXERCISE_INSTANCE_CLOUD_TABLE,
     cloudRecords: cloudExercises,
@@ -282,6 +284,7 @@ async function reconcileExerciseInstancesFromCloud(db, userId) {
     weightliftingRepository.getExercisesForCloudSync(db),
     programRepository.getWorkoutsForCloudSync(db),
   ]);
+  const localWorkoutsById = new Map();
   const localWorkoutsByCloudId = new Map();
   const localExercisesByCloudId = new Map();
   const localExercisesBySyncId = new Map();
@@ -298,6 +301,7 @@ async function reconcileExerciseInstancesFromCloud(db, userId) {
 
     if (cloudWorkoutTypeInstanceId !== null) {
       localWorkoutsByCloudId.set(cloudWorkoutTypeInstanceId, localWorkout);
+      localWorkoutsById.set(Number(localWorkout.workout_id), localWorkout);
     }
   }
 
@@ -330,6 +334,16 @@ async function reconcileExerciseInstancesFromCloud(db, userId) {
     );
   }
 
+  const foreignWorkoutIds = await findForeignParentIds({
+    tableName: WORKOUT_TYPE_INSTANCE_CLOUD_TABLE,
+    userId,
+    childRows: (cloudExercises ?? []).filter(
+      (row) =>
+        !localExercisesBySyncId.has(normalizeSyncId(row.sync_id)) &&
+        !localExercisesByCloudId.has(parseCloudExerciseInstanceId(row.id))
+    ),
+    localParents: localWorkoutsByCloudId,
+  });
   let downloadedCount = 0;
   const pendingDeletionAcks = [];
 
@@ -357,22 +371,62 @@ async function reconcileExerciseInstancesFromCloud(db, userId) {
         cloudRow.cloud_workout_type_instance_id,
         null
       );
-      const parentWorkout = localWorkoutsByCloudId.get(cloudWorkoutTypeInstanceId);
+      const workoutForCloudId = localWorkoutsByCloudId.get(
+        cloudWorkoutTypeInstanceId
+      );
+
+      // This phone's own row was deleted. That holds wherever the row lies in
+      // the cloud: its parent may have moved to another cloud row since.
+      const isOwnDelete =
+        isConfirmedCloudDelete(cloudRow) && localExercisesBySyncId.has(cloudSyncId);
+
+      // Deleted, and gone from here with its parent: only let go of it.
+      if (
+        !workoutForCloudId &&
+        isLeftoverCloudDelete({
+          cloudRow,
+          watchedIds,
+          localRow:
+            localExercisesBySyncId.get(cloudSyncId) ??
+            localExercisesByCloudId.get(cloudExerciseInstanceId),
+        })
+      ) {
+        pendingDeletionAcks.push({
+          userId,
+          tableName: EXERCISE_INSTANCE_CLOUD_TABLE,
+          cloudId: cloudExerciseInstanceId,
+        });
+      }
 
       if (
         cloudExerciseInstanceId === null ||
         cloudWorkoutTypeInstanceId === null ||
-        !parentWorkout
+        (!workoutForCloudId && !isOwnDelete)
       ) {
         continue;
       }
 
+      // The sync id first: two exercises here can point at one cloud row, and
+      // the sync id says which of them it is.
       const localExercise =
-        localExercisesByCloudId.get(cloudExerciseInstanceId) ??
         localExercisesBySyncId.get(cloudSyncId) ??
-        localExercisesByRemoteLocalId.get(localExerciseInstanceId) ??
-        localExercisesByLocalId.get(localExerciseInstanceId) ??
+        localExercisesByCloudId.get(cloudExerciseInstanceId) ??
+        acceptLocalIdMatch(localExercisesByRemoteLocalId.get(localExerciseInstanceId), cloudSyncId) ??
+        acceptLocalIdMatch(localExercisesByLocalId.get(localExerciseInstanceId), cloudSyncId) ??
         null;
+      // Two workouts here can point at the same cloud row: an older build let a
+      // new workout take over an old one's. An exercise that already sits in
+      // one of them stays there - it is not moved to the newer.
+      const ownWorkout = localExercise
+        ? localWorkoutsById.get(Number(localExercise.workout_type_instance_id))
+        : null;
+      const parentWorkout =
+        ownWorkout &&
+        parseCloudWorkoutTypeInstanceId(
+          resolveSideBySideCloudId(ownWorkout, "cloud_workout_type_instance_id")
+        ) === cloudWorkoutTypeInstanceId
+          ? ownWorkout
+          : workoutForCloudId;
       // Built once per row, and used for the name check below as well:
       // withKnownWeightMode changes only weight_mode, never the name.
       const cloudExercise = withKnownWeightMode(cloudRow, localExercise);
@@ -394,12 +448,15 @@ async function reconcileExerciseInstancesFromCloud(db, userId) {
       }
 
       if (isCloudSnapshotDeleted(cloudExercise)) {
-        pendingDeletionAcks.push({
+        const deletionAck = {
           userId,
           tableName: EXERCISE_INSTANCE_CLOUD_TABLE,
           cloudId: cloudExerciseInstanceId,
-          deleteRequestedAt: resolveCloudDeleteRequestedAt(cloudExercise),
-        });
+        };
+
+        if (isConfirmedCloudDelete(cloudExercise)) {
+          pendingDeletionAcks.push(deletionAck);
+        }
 
         if (localExercise) {
           if (
@@ -411,6 +468,11 @@ async function reconcileExerciseInstancesFromCloud(db, userId) {
             continue;
           }
 
+          deletionAck.removedRows = await loadRowsUnder(
+            db,
+            "exercise",
+            localExercise.exercise_instance_id
+          );
           await weightliftingRepository.deleteSetsByExercise(
             db,
             localExercise.exercise_instance_id
@@ -422,6 +484,10 @@ async function reconcileExerciseInstancesFromCloud(db, userId) {
           downloadedCount += 1;
         }
 
+        continue;
+      }
+
+      if (!localExercise && foreignWorkoutIds.has(cloudWorkoutTypeInstanceId)) {
         continue;
       }
 

@@ -9,11 +9,14 @@ import {
 import { withTransaction } from "@services/shared";
 import { startBackgroundSync } from "@services/syncScheduler";
 import {
+  acceptLocalIdMatch,
+  isConfirmedCloudDelete,
   normalizeDeletedAt,
   normalizeSyncId,
   normalizeSyncVersion,
 } from "@utils/syncUtils";
 import {
+  MARK_BY_POSITION,
   PROGRAM_CLOUD_SYNC_SELECT,
   PROGRAM_CLOUD_TABLE,
   ackCloudDeletionCascade,
@@ -26,12 +29,12 @@ import {
   getComparableProgramSnapshot,
   isCloudSnapshotDeleted,
   parseCloudProgramId,
-  resolveCloudDeleteRequestedAt,
   resolveProgramCloudLocalId,
   resolveSideBySideCloudId,
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
+import { loadRowsUnder } from "./ownDeletes";
 
 export async function processQueuedProgramDeletes(db, userId) {
   const queuedDeletes = await programRepository.getQueuedProgramDeletes(db);
@@ -44,6 +47,7 @@ export async function processQueuedProgramDeletes(db, userId) {
       userId,
       cloudId: parseCloudProgramId(queuedDelete.cloud_program_id),
       syncId: normalizeSyncId(queuedDelete.sync_id),
+      ownDeletes: MARK_BY_POSITION,
       deletedAt: normalizeDeletedAt(queuedDelete.deleted_at),
       syncVersion: normalizeSyncVersion(queuedDelete.sync_version, 0),
     });
@@ -180,16 +184,19 @@ async function reconcileProgramsFromCloud(db, userId) {
       const localProgram =
         localProgramsByCloudId.get(cloudProgramId) ??
         localProgramsBySyncId.get(cloudSyncId) ??
-        localProgramsByRemoteLocalId.get(comparableCloudProgram.local_program_id) ??
+        acceptLocalIdMatch(localProgramsByRemoteLocalId.get(comparableCloudProgram.local_program_id), cloudSyncId) ??
         null;
 
       if (isCloudSnapshotDeleted(cloudProgram)) {
-        pendingDeletionAcks.push({
+        const deletionAck = {
           userId,
           tableName: PROGRAM_CLOUD_TABLE,
           cloudId: cloudProgramId,
-          deleteRequestedAt: resolveCloudDeleteRequestedAt(cloudProgram),
-        });
+        };
+
+        if (isConfirmedCloudDelete(cloudProgram)) {
+          pendingDeletionAcks.push(deletionAck);
+        }
 
         if (localProgram) {
           if (
@@ -198,6 +205,11 @@ async function reconcileProgramsFromCloud(db, userId) {
             continue;
           }
 
+          deletionAck.removedRows = await loadRowsUnder(
+            db,
+            "program",
+            localProgram.program_id
+          );
           await programRepository.deleteSetsByProgram(db, localProgram.program_id);
           await programRepository.deleteExercisesByProgram(db, localProgram.program_id);
           await programRepository.deleteRunsByProgram(db, localProgram.program_id);

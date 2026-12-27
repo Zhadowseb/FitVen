@@ -6,11 +6,14 @@ import { programRepository } from "@repository";
 import { withTransaction } from "@services/shared";
 import { startBackgroundSync } from "@services/syncScheduler";
 import {
+  acceptLocalIdMatch,
+  isConfirmedCloudDelete,
   normalizeDeletedAt,
   normalizeSyncId,
   normalizeSyncVersion,
 } from "@utils/syncUtils";
 import {
+  MARK_BY_POSITION,
   MICROCYCLE_CLOUD_SYNC_SELECT,
   MICROCYCLE_CLOUD_TABLE,
   ackCloudDeletionCascade,
@@ -26,14 +29,15 @@ import {
   getAuthenticatedUserId,
   getComparableMicrocycleSnapshot,
   isCloudSnapshotDeleted,
+  isLeftoverCloudDelete,
   normalizeOptionalInteger,
   parseCloudMesocycleId,
   parseCloudMicrocycleId,
-  resolveCloudDeleteRequestedAt,
   resolveSideBySideCloudId,
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
+import { loadRowsUnder } from "./ownDeletes";
 import { syncMesocyclesWithCloud } from "./mesocycleSync";
 
 export async function processQueuedMicrocycleDeletes(db, userId) {
@@ -47,6 +51,7 @@ export async function processQueuedMicrocycleDeletes(db, userId) {
       userId,
       cloudId: parseCloudMicrocycleId(queuedDelete.cloud_microcycle_id),
       syncId: normalizeSyncId(queuedDelete.sync_id),
+      ownDeletes: MARK_BY_POSITION,
       deletedAt: normalizeDeletedAt(queuedDelete.deleted_at),
       syncVersion: normalizeSyncVersion(queuedDelete.sync_version, 0),
     });
@@ -163,7 +168,7 @@ async function reconcileMicrocyclesFromCloud(db, userId) {
     throw error;
   }
 
-  await claimCloudWatchers({
+  const watchedIds = await claimCloudWatchers({
     userId,
     tableName: MICROCYCLE_CLOUD_TABLE,
     cloudRecords: cloudMicrocycles,
@@ -233,6 +238,24 @@ async function reconcileMicrocyclesFromCloud(db, userId) {
         cloudMicrocycle
       );
 
+      // Deleted, and gone from here with its parent: only let go of it.
+      if (
+        !parentMesocycle &&
+        isLeftoverCloudDelete({
+          cloudRow: cloudMicrocycle,
+          watchedIds,
+          localRow:
+            localMicrocyclesBySyncId.get(cloudSyncId) ??
+            localMicrocyclesByCloudId.get(cloudMicrocycleId),
+        })
+      ) {
+        pendingDeletionAcks.push({
+          userId,
+          tableName: MICROCYCLE_CLOUD_TABLE,
+          cloudId: cloudMicrocycleId,
+        });
+      }
+
       if (
         cloudMicrocycleId === null ||
         localMicrocycleId === null ||
@@ -246,16 +269,19 @@ async function reconcileMicrocyclesFromCloud(db, userId) {
       const localMicrocycle =
         localMicrocyclesByCloudId.get(cloudMicrocycleId) ??
         localMicrocyclesBySyncId.get(cloudSyncId) ??
-        localMicrocyclesByLocalId.get(localMicrocycleId) ??
+        acceptLocalIdMatch(localMicrocyclesByLocalId.get(localMicrocycleId), cloudSyncId) ??
         null;
 
       if (isCloudSnapshotDeleted(cloudMicrocycle)) {
-        pendingDeletionAcks.push({
+        const deletionAck = {
           userId,
           tableName: MICROCYCLE_CLOUD_TABLE,
           cloudId: cloudMicrocycleId,
-          deleteRequestedAt: resolveCloudDeleteRequestedAt(cloudMicrocycle),
-        });
+        };
+
+        if (isConfirmedCloudDelete(cloudMicrocycle)) {
+          pendingDeletionAcks.push(deletionAck);
+        }
 
         if (localMicrocycle) {
           if (
@@ -267,6 +293,11 @@ async function reconcileMicrocyclesFromCloud(db, userId) {
             continue;
           }
 
+          deletionAck.removedRows = await loadRowsUnder(
+            db,
+            "microcycle",
+            localMicrocycle.microcycle_id
+          );
           await deleteLocalMicrocycleHierarchy(db, localMicrocycle.microcycle_id);
           downloadedCount += 1;
         }
@@ -275,8 +306,11 @@ async function reconcileMicrocyclesFromCloud(db, userId) {
       }
 
       if (!localMicrocycle) {
-        await programRepository.createMicrocycleFromCloud(db, {
-          localMicrocycleId,
+        // The cloud's number as this row's id when it is free here, else an
+        // id of its own (programRepository.isMicrocycleIdFree).
+        const keepsNumber = await programRepository.isMicrocycleIdFree(db, localMicrocycleId);
+        const inserted = await programRepository.createMicrocycleFromCloud(db, {
+          localMicrocycleId: keepsNumber ? localMicrocycleId : null,
           cloudMicrocycleId,
           syncId: cloudSyncId,
           syncVersion: normalizeSyncVersion(cloudMicrocycle.sync_version, 0),
@@ -287,8 +321,12 @@ async function reconcileMicrocyclesFromCloud(db, userId) {
           done: comparableCloudMicrocycle.done,
         });
 
+        const createdMicrocycleId = keepsNumber
+          ? localMicrocycleId
+          : Number(inserted?.lastInsertRowId);
+
         await ensureDefaultDaysForMicrocycle(db, {
-          microcycleId: localMicrocycleId,
+          microcycleId: createdMicrocycleId,
           programId: parentProgram.program_id,
           mesocycleNumber: parentMesocycle.mesocycle_number,
           microcycleNumber: comparableCloudMicrocycle.microcycle_number,
@@ -296,7 +334,7 @@ async function reconcileMicrocyclesFromCloud(db, userId) {
         });
 
         const createdMicrocycle = {
-          microcycle_id: localMicrocycleId,
+          microcycle_id: createdMicrocycleId,
           cloud_microcycle_id: cloudMicrocycleId,
           sync_id: cloudSyncId,
           sync_version: normalizeSyncVersion(cloudMicrocycle.sync_version, 0),
@@ -312,7 +350,7 @@ async function reconcileMicrocyclesFromCloud(db, userId) {
         if (cloudSyncId) {
           localMicrocyclesBySyncId.set(cloudSyncId, createdMicrocycle);
         }
-        localMicrocyclesByLocalId.set(localMicrocycleId, createdMicrocycle);
+        localMicrocyclesByLocalId.set(createdMicrocycleId, createdMicrocycle);
         downloadedCount += 1;
         continue;
       }

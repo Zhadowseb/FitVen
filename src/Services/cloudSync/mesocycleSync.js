@@ -6,11 +6,14 @@ import { programRepository } from "@repository";
 import { withTransaction } from "@services/shared";
 import { startBackgroundSync } from "@services/syncScheduler";
 import {
+  acceptLocalIdMatch,
+  isConfirmedCloudDelete,
   normalizeDeletedAt,
   normalizeSyncId,
   normalizeSyncVersion,
 } from "@utils/syncUtils";
 import {
+  MARK_BY_POSITION,
   MESOCYCLE_CLOUD_SYNC_SELECT,
   MESOCYCLE_CLOUD_TABLE,
   ackCloudDeletionCascade,
@@ -25,15 +28,16 @@ import {
   getAuthenticatedUserId,
   getComparableMesocycleSnapshot,
   isCloudSnapshotDeleted,
+  isLeftoverCloudDelete,
   normalizeOptionalInteger,
   parseCloudMesocycleId,
   parseCloudProgramId,
-  resolveCloudDeleteRequestedAt,
   resolveMesocycleCloudLocalId,
   resolveSideBySideCloudId,
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
+import { loadRowsUnder } from "./ownDeletes";
 import { syncProgramsWithCloud } from "./programSync";
 
 export async function processQueuedMesocycleDeletes(db, userId) {
@@ -47,6 +51,7 @@ export async function processQueuedMesocycleDeletes(db, userId) {
       userId,
       cloudId: parseCloudMesocycleId(queuedDelete.cloud_mesocycle_id),
       syncId: normalizeSyncId(queuedDelete.sync_id),
+      ownDeletes: MARK_BY_POSITION,
       deletedAt: normalizeDeletedAt(queuedDelete.deleted_at),
       syncVersion: normalizeSyncVersion(queuedDelete.sync_version, 0),
     });
@@ -170,7 +175,7 @@ async function reconcileMesocyclesFromCloud(db, userId) {
     throw error;
   }
 
-  await claimCloudWatchers({
+  const watchedIds = await claimCloudWatchers({
     userId,
     tableName: MESOCYCLE_CLOUD_TABLE,
     cloudRecords: cloudMesocycles,
@@ -241,6 +246,24 @@ async function reconcileMesocyclesFromCloud(db, userId) {
         cloudMesocycle
       );
 
+      // Deleted, and gone from here with its parent: only let go of it.
+      if (
+        !parentProgram &&
+        isLeftoverCloudDelete({
+          cloudRow: cloudMesocycle,
+          watchedIds,
+          localRow:
+            localMesocyclesBySyncId.get(cloudSyncId) ??
+            localMesocyclesByCloudId.get(cloudMesocycleId),
+        })
+      ) {
+        pendingDeletionAcks.push({
+          userId,
+          tableName: MESOCYCLE_CLOUD_TABLE,
+          cloudId: cloudMesocycleId,
+        });
+      }
+
       if (
         cloudMesocycleId === null ||
         localMesocycleId === null ||
@@ -253,17 +276,20 @@ async function reconcileMesocyclesFromCloud(db, userId) {
       const localMesocycle =
         localMesocyclesByCloudId.get(cloudMesocycleId) ??
         localMesocyclesBySyncId.get(cloudSyncId) ??
-        localMesocyclesByRemoteLocalId.get(localMesocycleId) ??
-        localMesocyclesByLocalId.get(localMesocycleId) ??
+        acceptLocalIdMatch(localMesocyclesByRemoteLocalId.get(localMesocycleId), cloudSyncId) ??
+        acceptLocalIdMatch(localMesocyclesByLocalId.get(localMesocycleId), cloudSyncId) ??
         null;
 
       if (isCloudSnapshotDeleted(cloudMesocycle)) {
-        pendingDeletionAcks.push({
+        const deletionAck = {
           userId,
           tableName: MESOCYCLE_CLOUD_TABLE,
           cloudId: cloudMesocycleId,
-          deleteRequestedAt: resolveCloudDeleteRequestedAt(cloudMesocycle),
-        });
+        };
+
+        if (isConfirmedCloudDelete(cloudMesocycle)) {
+          pendingDeletionAcks.push(deletionAck);
+        }
 
         if (localMesocycle) {
           if (
@@ -275,6 +301,11 @@ async function reconcileMesocyclesFromCloud(db, userId) {
             continue;
           }
 
+          deletionAck.removedRows = await loadRowsUnder(
+            db,
+            "mesocycle",
+            localMesocycle.mesocycle_id
+          );
           await deleteLocalMesocycleHierarchy(db, localMesocycle.mesocycle_id);
           downloadedCount += 1;
         }
@@ -283,8 +314,11 @@ async function reconcileMesocyclesFromCloud(db, userId) {
       }
 
       if (!localMesocycle) {
-        await programRepository.createMesocycleFromCloud(db, {
-          localMesocycleId,
+        // The cloud's number as this row's id when it is free here, else an
+        // id of its own (programRepository.isMesocycleIdFree).
+        const keepsNumber = await programRepository.isMesocycleIdFree(db, localMesocycleId);
+        const inserted = await programRepository.createMesocycleFromCloud(db, {
+          localMesocycleId: keepsNumber ? localMesocycleId : null,
           cloudMesocycleId,
           remoteLocalMesocycleId: localMesocycleId,
           syncId: cloudSyncId,
@@ -297,8 +331,11 @@ async function reconcileMesocyclesFromCloud(db, userId) {
           done: comparableCloudMesocycle.done,
         });
 
+        const createdMesocycleId = keepsNumber
+          ? localMesocycleId
+          : Number(inserted?.lastInsertRowId);
         const createdMesocycle = {
-          mesocycle_id: localMesocycleId,
+          mesocycle_id: createdMesocycleId,
           cloud_mesocycle_id: cloudMesocycleId,
           remote_local_mesocycle_id: localMesocycleId,
           sync_id: cloudSyncId,
@@ -317,7 +354,7 @@ async function reconcileMesocyclesFromCloud(db, userId) {
           localMesocyclesBySyncId.set(cloudSyncId, createdMesocycle);
         }
         localMesocyclesByRemoteLocalId.set(localMesocycleId, createdMesocycle);
-        localMesocyclesByLocalId.set(localMesocycleId, createdMesocycle);
+        localMesocyclesByLocalId.set(createdMesocycleId, createdMesocycle);
         downloadedCount += 1;
         continue;
       }
