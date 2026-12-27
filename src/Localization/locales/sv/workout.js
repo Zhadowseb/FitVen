@@ -329,10 +329,10 @@ export default {
   checkIn: {
     channelName: "Tränar du fortfarande?",
     title: "Tränar du fortfarande?",
-    notificationBody: "Ditt pass har pågått i 6 timmar. Tryck för att svara.",
-    message: "Ditt pass har pågått i 6 timmar. Svarar du inte inom en halvtimme avslutar vi det med tiden {time}, från när du senast hade appen öppen.",
+    notificationBody: "Ditt pass har pågått i {hours} timmar. Tryck för att svara.",
+    message: "Ditt pass har pågått i {hours} timmar. Svarar du nej, eller inte alls inom en halvtimme, avslutar vi det. Tiden blir {time}, som den var när du senast hade appen öppen.",
     stillTraining: "Ja, jag tränar fortfarande",
     end: "Nej, avsluta",
-    ended: "Ditt pass har avslutats. Tiden är satt till {time}, från när du senast hade appen öppen.",
+    ended: "Ditt pass har avslutats. Tiden är satt till {time}, som den var när du senast hade appen öppen.",
   },
 };

@@ -329,10 +329,10 @@ export default {
   checkIn: {
     channelName: "Træner du stadig?",
     title: "Træner du stadig?",
-    notificationBody: "Din træning har kørt i 6 timer. Tryk for at svare.",
-    message: "Din træning har kørt i 6 timer. Svarer du ikke inden for en halv time, afslutter vi den med tiden {time}, fra sidst du havde appen åben.",
+    notificationBody: "Din træning har kørt i {hours} timer. Tryk for at svare.",
+    message: "Din træning har kørt i {hours} timer. Svarer du nej, eller slet ikke inden for en halv time, afslutter vi den. Tiden bliver {time}, som den var, da du sidst havde appen åben.",
     stillTraining: "Ja, jeg træner stadig",
     end: "Nej, afslut",
-    ended: "Din træning er afsluttet. Tiden er sat til {time}, fra sidst du havde appen åben.",
+    ended: "Din træning er afsluttet. Tiden er sat til {time}, som den var, da du sidst havde appen åben.",
   },
 };

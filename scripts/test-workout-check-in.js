@@ -23,6 +23,8 @@ const {
   CHECK_IN_ANSWER_SECONDS,
   checkInDueAt,
   checkInEndClock,
+  checkInHours,
+  checkInLength,
   checkInRecordFor,
   checkInStatus,
   markCheckInAnswered,
@@ -307,6 +309,38 @@ const running = (extra = {}) => ({
       assert.ok(new RegExp(`checkIn: \\{[\\s\\S]*?${key}:`).test(locale), `${language}: workout.checkIn.${key}`);
     }
   }
+}
+
+/* -------------------------------------------- the hours and time it says -- */
+
+{
+  // Asked at six hours, answered yes, asked again at twelve: the question and
+  // the reminder say how long it has run, not always six.
+  const first = checkInRecordFor(null, running());
+  assert.strictEqual(checkInHours(first.askAtClock), 6);
+
+  const again = markCheckInAnswered(first, { workout: running(), nowSeconds: START + 6 * HOUR + 20 * MINUTE });
+  assert.strictEqual(checkInHours(again.askAtClock), 12);
+  assert.strictEqual(checkInHours(10 * HOUR + 59 * MINUTE), 10, "opened only after ten hours");
+
+  assert.deepStrictEqual(checkInLength(1 * HOUR + 12 * MINUTE + 40), { hours: 1, minutes: 12 });
+  assert.deepStrictEqual(checkInLength(45 * MINUTE), { hours: 0, minutes: 45 });
+  assert.deepStrictEqual(checkInLength(null), { hours: 0, minutes: 0 });
+
+  for (const language of ["da", "de", "en", "es", "fr", "nb", "sv"]) {
+    const { checkIn } = loadAppModule(`src/Localization/locales/${language}/workout.js`).default;
+
+    assert.ok(checkIn.message.includes("{hours}") && checkIn.message.includes("{time}"), `${language}: the question`);
+    assert.ok(checkIn.notificationBody.includes("{hours}"), `${language}: the reminder`);
+    assert.doesNotMatch(checkIn.message + checkIn.notificationBody, /\d/, `${language}: no fixed number of hours`);
+  }
+
+  const service = read("src/Services/workoutCheckInService.js");
+  assert.ok(service.includes("hours: checkInHours(getWorkoutClockSeconds(workout, now))"), "the question gets its hours");
+  assert.ok(service.includes("hours: checkInHours(record.askAtClock)"), "the reminder gets its hours");
+
+  // "No" and no answer end with the same time, which is what the words say.
+  assert.match(service, /await end\(workout, record, checkInEndClock\(/, "no: the time the app was last open");
 }
 
 console.log("Workout check-in: OK");

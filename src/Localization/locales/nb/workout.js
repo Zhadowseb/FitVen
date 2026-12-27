@@ -329,10 +329,10 @@ export default {
   checkIn: {
     channelName: "Trener du fortsatt?",
     title: "Trener du fortsatt?",
-    notificationBody: "Økten din har pågått i 6 timer. Trykk for å svare.",
-    message: "Økten din har pågått i 6 timer. Svarer du ikke innen en halvtime, avslutter vi den med tiden {time}, fra sist du hadde appen åpen.",
+    notificationBody: "Økten din har pågått i {hours} timer. Trykk for å svare.",
+    message: "Økten din har pågått i {hours} timer. Svarer du nei, eller ikke i det hele tatt innen en halvtime, avslutter vi den. Tiden blir {time}, som den var da du sist hadde appen åpen.",
     stillTraining: "Ja, jeg trener fortsatt",
     end: "Nei, avslutt",
-    ended: "Økten din er avsluttet. Tiden er satt til {time}, fra sist du hadde appen åpen.",
+    ended: "Økten din er avsluttet. Tiden er satt til {time}, som den var da du sist hadde appen åpen.",
   },
 };

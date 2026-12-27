@@ -83,6 +83,18 @@ export function checkInEndClock(record, clock) {
   return Math.min(seen ?? askAt, askAt, now);
 }
 
+/** How many hours the question says the workout has run: whole hours. */
+export function checkInHours(clock) {
+  return Math.floor((toSeconds(clock) ?? 0) / 3600);
+}
+
+/** `seconds` as a length in hours and whole minutes, for the dialog's words. */
+export function checkInLength(seconds) {
+  const minutes = Math.floor((toSeconds(seconds) ?? 0) / 60);
+
+  return { hours: Math.floor(minutes / 60), minutes: minutes % 60 };
+}
+
 /**
  * Where `workout` stands at `nowSeconds`:
  *   { status: "none", askInSeconds }            not six hours yet; `askInSeconds`

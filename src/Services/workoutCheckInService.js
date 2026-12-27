@@ -23,6 +23,7 @@ import {
   CHECK_IN_ANSWER_SECONDS,
   checkInDueAt,
   checkInEndClock,
+  checkInHours,
   checkInRecordFor,
   checkInStatus,
   markCheckInAnswered,
@@ -83,11 +84,11 @@ async function cancelReminder() {
   }
 }
 
-async function scheduleReminder({ at, workoutId }) {
+async function scheduleReminder({ at, workoutId, hours }) {
   await cancelReminder();
 
   try {
-    const id = await notificationService.scheduleWorkoutCheckInNotification({ at, workoutId });
+    const id = await notificationService.scheduleWorkoutCheckInNotification({ at, workoutId, hours });
 
     if (id) {
       await AsyncStorage.setItem(REMINDER_STORAGE_KEY, id);
@@ -223,7 +224,13 @@ function createController(db, listener) {
     if (status.status === "ask") {
       record = markCheckInPrompted(record, { nowSeconds: now });
       await writeRecord(record);
-      publish({ status: "ask", workout, endsAt: record.promptedAt + CHECK_IN_ANSWER_SECONDS, record });
+      publish({
+        status: "ask",
+        workout,
+        endsAt: record.promptedAt + CHECK_IN_ANSWER_SECONDS,
+        hours: checkInHours(getWorkoutClockSeconds(workout, now)),
+        record,
+      });
       return;
     }
 
@@ -256,7 +263,8 @@ function createController(db, listener) {
     const at = checkInDueAt({ workout, record, nowSeconds: now });
 
     if (at !== null) {
-      await scheduleReminder({ at, workoutId: workout.workout_id });
+      // The clock stands at askAtClock when the reminder goes off.
+      await scheduleReminder({ at, workoutId: workout.workout_id, hours: checkInHours(record.askAtClock) });
     }
   }
 
@@ -333,7 +341,7 @@ function createController(db, listener) {
 /**
  * Starts watching `db`'s workout in progress. `listener` hears what the
  * dialog should show:
- *   { status: "none" } | { status: "ask", workout, endsAt }
+ *   { status: "none" } | { status: "ask", workout, endsAt, hours, record }
  *   { status: "ended", workout, elapsedTime }
  * Returns the function that stops it.
  */

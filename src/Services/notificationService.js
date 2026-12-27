@@ -346,11 +346,12 @@ async function ensureCheckInNotificationChannel() {
 }
 
 /**
- * The reminder at `at` (Unix seconds). Tapped, it opens the app, which asks.
+ * The reminder at `at` (Unix seconds), saying the workout has run `hours`
+ * hours by then. Tapped, it opens the app, which asks.
  * Never asks for permission: without it, the question waits for the app to
  * be opened. Returns the id to cancel it by, or null.
  */
-export async function scheduleWorkoutCheckInNotification({ at, workoutId = null }) {
+export async function scheduleWorkoutCheckInNotification({ at, hours, workoutId = null }) {
   const existingPermission = await Notifications.getPermissionsAsync();
 
   if (!isPermissionGranted(existingPermission)) {
@@ -362,7 +363,7 @@ export async function scheduleWorkoutCheckInNotification({ at, workoutId = null 
   return Notifications.scheduleNotificationAsync({
     content: {
       title: t("workout.checkIn.title"),
-      body: t("workout.checkIn.notificationBody"),
+      body: t("workout.checkIn.notificationBody", { hours }),
       sound: "default",
       data: { kind: WORKOUT_CHECK_IN_NOTIFICATION_KIND, workoutId },
     },

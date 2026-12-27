@@ -329,10 +329,10 @@ export default {
   checkIn: {
     channelName: "Still training?",
     title: "Still training?",
-    notificationBody: "Your workout has been running for 6 hours. Tap to answer.",
-    message: "Your workout has been running for 6 hours. If you don't answer within half an hour, we'll end it at {time}, when you last had the app open.",
+    notificationBody: "Your workout has been running for {hours} hours. Tap to answer.",
+    message: "Your workout has been running for {hours} hours. If you answer no, or don't answer within half an hour, we'll end it. Its time will be {time}, as it was when you last had the app open.",
     stillTraining: "Yes, still training",
     end: "No, end it",
-    ended: "Your workout was ended. Its time is set to {time}, when you last had the app open.",
+    ended: "Your workout was ended. Its time is set to {time}, as it was when you last had the app open.",
   },
 };

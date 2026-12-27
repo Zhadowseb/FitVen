@@ -329,10 +329,10 @@ export default {
   checkIn: {
     channelName: "Tu t'entraînes encore ?",
     title: "Tu t'entraînes encore ?",
-    notificationBody: "Ton entraînement tourne depuis 6 heures. Touche pour répondre.",
-    message: "Ton entraînement tourne depuis 6 heures. Sans réponse d'ici une demi-heure, nous le terminerons avec le temps {time}, la dernière fois que l'app était ouverte.",
+    notificationBody: "Ton entraînement tourne depuis {hours} heures. Touche pour répondre.",
+    message: "Ton entraînement tourne depuis {hours} heures. Si tu réponds non, ou ne réponds pas d'ici une demi-heure, nous le terminerons. Son temps sera de {time}, comme la dernière fois que l'app était ouverte.",
     stillTraining: "Oui, je m'entraîne encore",
     end: "Non, terminer",
-    ended: "Ton entraînement a été terminé. Son temps est fixé à {time}, la dernière fois que l'app était ouverte.",
+    ended: "Ton entraînement a été terminé. Son temps est fixé à {time}, comme la dernière fois que l'app était ouverte.",
   },
 };

@@ -7,13 +7,21 @@ import { Colors, withAlpha } from "../../GlobalStyling/colors";
 import ThemedModal from "../../ThemedComponents/ThemedModal";
 import ThemedText from "../../ThemedComponents/ThemedText";
 import { workoutCheckInService } from "../../../Services";
-import { formatClock } from "../../../Utils/treadmillPlan";
-import { checkInEndClock } from "../../../Utils/workoutCheckIn";
+import { checkInEndClock, checkInLength } from "../../../Utils/workoutCheckIn";
 import { showToast } from "../Toast/Toast";
 import styles from "./WorkoutCheckInStyle";
 
 const ENDED_TOAST_MS = 7000;
 const noop = () => {};
+
+// The time as a length, "1 h 12 min": "1:12:00" could be read as a time of day.
+function lengthText(seconds, t) {
+  const { hours, minutes } = checkInLength(seconds);
+
+  return hours > 0
+    ? t("statistics.units.duration", { hours, minutes })
+    : t("statistics.units.minutes", { minutes });
+}
 
 // "Are you still training?" over every screen, six hours into a workout
 // (workoutCheckInService). It has to be answered: a tap beside it or the back
@@ -34,7 +42,7 @@ export default function WorkoutCheckIn() {
       return;
     }
 
-    showToast(t("workout.checkIn.ended", { time: formatClock(shown.elapsedTime) }), {
+    showToast(t("workout.checkIn.ended", { time: lengthText(shown.elapsedTime, t) }), {
       tone: "info",
       durationMs: ENDED_TOAST_MS,
     });
@@ -47,7 +55,7 @@ export default function WorkoutCheckIn() {
   };
 
   const endsWith =
-    shown.status === "ask" && shown.record ? formatClock(checkInEndClock(shown.record, shown.record.askAtClock)) : "";
+    shown.status === "ask" && shown.record ? lengthText(checkInEndClock(shown.record, shown.record.askAtClock), t) : "";
 
   return (
     <ThemedModal
@@ -59,7 +67,7 @@ export default function WorkoutCheckIn() {
       style={styles.modal}
     >
       <ThemedText style={styles.message} setColor={theme.quietText}>
-        {t("workout.checkIn.message", { time: endsWith })}
+        {t("workout.checkIn.message", { hours: shown.hours, time: endsWith })}
       </ThemedText>
 
       <View style={styles.actions}>
