@@ -7,7 +7,7 @@
 // key missing in a language falls back to English, and a key missing in both
 // comes back as the key itself with a warning in development, so a typo shows
 // on screen instead of as an empty label. A language is added by a folder under
-// ./locales, its entry here, and a row in the profile page's language list;
+// ./locales, its entry here, and a row in ProfilePage's LanguagePicker;
 // scripts/test-localization.js holds every language to English's keys.
 //
 // The current language is module state, so a service can translate an error

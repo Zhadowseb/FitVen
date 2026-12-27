@@ -2,7 +2,7 @@ export default {
   title: "Profil",
   language: {
     label: "Sprog",
-    system: "System",
+    system: "Telefonens sprog",
     en: "English",
     da: "Dansk",
     sv: "Svenska",

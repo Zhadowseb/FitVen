@@ -3,7 +3,7 @@ export default {
   title: "Profil",
   language: {
     label: "Sprache",
-    system: "System",
+    system: "Sprache des Handys",
     en: "English",
     da: "Dansk",
     sv: "Svenska",
