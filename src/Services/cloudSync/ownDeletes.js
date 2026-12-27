@@ -134,6 +134,10 @@ export async function queueCloudDeletesUnder(db, level, id) {
       continue;
     }
 
+    if (["day", "workout", "exercise", "set"].includes(row.level)) {
+      await programRepository.noteDeletedRow(db, row.level, row.id);
+    }
+
     await QUEUES[row.level].queue(db, {
       cloudId,
       remoteLocalId,
@@ -173,16 +177,70 @@ function indexEntries(entries) {
   };
 }
 
+/**
+ * What the deleted rows said (programRepository.noteDeletedRow), by table and id.
+ * One that no queue holds a delete for any more is done with, and goes.
+ */
+async function loadNotes(db) {
+  const notes = [];
+
+  for (const note of await programRepository.getDeletedRowNotes(db)) {
+    let said = null;
+
+    try {
+      said = JSON.parse(note.payload_json);
+    } catch {
+      // Not readable is the same as not written down.
+    }
+
+    notes.push({ id: note.sync_outbox_id, tableName: note.entity_table, said, isUsed: false });
+  }
+
+  return {
+    find(tableName, { cloudId, syncId }) {
+      let found = null;
+
+      for (const note of notes) {
+        const isIt =
+          note.tableName === tableName &&
+          note.said &&
+          (syncId || note.said.sync_id
+            ? normalizeSyncId(note.said.sync_id) === syncId
+            : normalizeOptionalInteger(note.said.cloud_id, null) === cloudId);
+
+        if (isIt) {
+          note.isUsed = true;
+          found = note.said;
+        }
+      }
+
+      return found;
+    },
+    async removeUnused() {
+      for (const note of notes.filter((each) => !each.isUsed)) {
+        await programRepository.removeDeletedRowNote(db, note.id);
+      }
+    },
+  };
+}
+
 /** The deletes this phone has queued, for a delete to know its own children by. */
 export async function loadQueuedDeletes(db) {
   const entries = [];
+  // Read before the queues: a note is written together with its delete.
+  const notes = await loadNotes(db);
 
   for (const [level, { read, remove, queueId, cloudId }] of Object.entries(QUEUES)) {
     for (const row of await read(db)) {
-      entries.push({
-        tableName: TABLE_NAMES[level],
+      const identity = {
         cloudId: normalizeOptionalInteger(row[cloudId], null),
         syncId: normalizeSyncId(row.sync_id),
+      };
+
+      entries.push({
+        tableName: TABLE_NAMES[level],
+        ...identity,
+        said: notes.find(TABLE_NAMES[level], identity),
         syncVersion: row.sync_version,
         deletedAt: row.deleted_at,
         done: () => remove(db, row[queueId]),
@@ -190,6 +248,7 @@ export async function loadQueuedDeletes(db) {
     }
   }
 
+  await notes.removeUnused();
   return indexEntries(entries);
 }
 

@@ -481,6 +481,105 @@ cases["a name corrected in the catalogue does not double the exercise"] = async 
   assert.deepStrictEqual(counts(), before);
 };
 
+// A delete carries only ids, and an older build could give a new record the ids
+// of an old one. Deleted here before this phone has seen that: only the old goes.
+const DELETES = {
+  workout: (db, id) => programService.deleteWorkout(db, id),
+  exercise: (db, id) => weightliftingService.deleteExercise(db, local(db, "SELECT exercise_instance_id AS id FROM Exercise_Instance WHERE workout_type_instance_id = ?", id)[0].id),
+  set: (db, id) => weightliftingService.deleteSet(db, local(db, 'SELECT s.sets_id AS id FROM "Set" s JOIN Exercise_Instance e USING (exercise_instance_id) WHERE e.workout_type_instance_id = ?', id)[0].id),
+};
+const pushOn = async (name, db) => {
+  usePhone(name);
+  await enqueueSync(() => programService.pushDirtyStrengthHierarchyWithCloud(db)).catch(() => {});
+  await settle();
+};
+/** A loose workout on both phones, with its cloud rows. */
+async function sharedWorkout({ inProgram = false } = {}) {
+  const { A, B } = await twoPhones();
+  if (!inProgram) {
+    await looseWorkout("A", A, "Loose", new Date(2030, 5, 6));
+    await sync("A", A, 2);
+    await sync("B", B, 2);
+  }
+  const [workout] = local(B, "SELECT * FROM Workout_Type_Instance WHERE label = ?", inProgram ? "Workout X" : "Loose");
+  await openWorkout(B, workout.workout_id).catch(() => {});
+  await settle();
+  const exercise = rows("exercise_instance").find((row) => row.cloud_workout_type_instance_id === workout.cloud_id);
+  const set = rows("set").find((row) => row.cloud_exercise_instance_id === exercise.id);
+  return { A, B, id: workout.workout_id, cloudIds: { workout: workout.cloud_id, exercise: exercise.id, set: set.id } };
+}
+const TABLE_OF = { workout: "workout_type_instance", exercise: "exercise_instance", set: "set" };
+const isLive = (level, id) => { const row = cloudRow(TABLE_OF[level], id); return Boolean(row) && !row.is_deleting && !row.deleted_at; };
+
+for (const [level, remove] of Object.entries(DELETES)) {
+  for (const first of ["a push", "a full sync"]) {
+    cases[`a ${level} is deleted here whose ids are a newer workout's in the cloud, then ${first}: the newer one stays whole`] = async () => {
+      const { B, id, cloudIds } = await sharedWorkout();
+      const stamp = () => ({ sync_version: now(), last_updated: new Date(clock * 1000).toISOString() });
+      usePhone("B");
+      Object.assign(cloudRow("workout_type_instance", cloudIds.workout), { ...stamp(), date: "2031-05-05", label: "Newer" });
+      Object.assign(cloudRow("exercise_instance", cloudIds.exercise), stamp());
+      Object.assign(cloudRow("set", cloudIds.set), { ...stamp(), weight: 77 });
+      // Deleted after that, so the delete has the higher version.
+      for (const each of LEVELS.slice(4)) run(B, `UPDATE "${each.local}" SET sync_version = ?`, now());
+      if (first === "a push") watchRequests((table, query) => query.op !== "select");
+      await remove(B, id);
+      await settle();
+      watchRequests(null);
+      if (first === "a push") await pushOn("B", B);
+      await sync("B", B, 2);
+      for (const [each, cloudId] of Object.entries(cloudIds)) assert.ok(isLive(each, cloudId), `the newer ${each} was deleted`);
+      const C = await startPhone();
+      await sync("C", C, 2);
+      const [newer] = local(C, "SELECT workout_id AS id FROM Workout_Type_Instance WHERE label = 'Newer'");
+      assert.ok(localNames(C, newer.id).some((name) => name.endsWith(" 77")), "the newer workout is not whole on a new phone");
+    };
+  }
+
+  for (const inProgram of [false, true]) {
+    for (const how of ["", ", offline", ", after the other phone edited it", ", edited here just before"]) {
+      cases[`an ordinary ${level} ${inProgram ? "in a program" : "outside programs"} is deleted${how}: it goes on both phones`] = async () => {
+        const { A, B, id, cloudIds } = await sharedWorkout({ inProgram });
+        if (how.includes("other phone")) {
+          for (const [each, cloudId] of Object.entries(cloudIds)) Object.assign(cloudRow(TABLE_OF[each], cloudId), { sync_version: cloudRow(TABLE_OF[each], cloudId).sync_version + 1, note: "x" });
+          for (const each of LEVELS.slice(4)) run(B, `UPDATE "${each.local}" SET sync_version = sync_version + 5`);
+        }
+        usePhone("B");
+        if (how.includes("edited here")) for (const each of LEVELS.slice(4)) run(B, `UPDATE "${each.local}" SET needs_sync = 1, sync_version = sync_version + 5`);
+        if (how.includes("offline")) watchRequests(() => true);
+        await remove(B, id);
+        await settle();
+        watchRequests(null);
+        await pushOn("B", B);
+        await sync("B", B, 2);
+        await sync("A", A, 2);
+        await sync("B", B, 2);
+        assert.ok(!isLive(level, cloudIds[level]), `the ${level} is still in the cloud`);
+        const [column, table] = { workout: ["workout_id", "Workout_Type_Instance"], exercise: ["exercise_instance_id", "Exercise_Instance"], set: ["sets_id", "Set"] }[level];
+        for (const db of [A, B]) assert.strictEqual(local(db, `SELECT ${column} FROM "${table}" WHERE cloud_id = ?`, cloudIds[level]).length, 0, "still on a phone");
+        // What the row said is not needed any more, and goes at the next look.
+        await load("src/Services/cloudSync/ownDeletes.js").loadQueuedDeletes(B);
+        assert.strictEqual(local(B, "SELECT 1 FROM Sync_Outbox").length, 0, "a note was left behind");
+      };
+    }
+  }
+}
+
+cases["a delete an older version left waiting says nothing about the row: it is not deleted in the cloud, and comes back"] = async () => {
+  const { A, B, id, cloudIds } = await sharedWorkout();
+  watchRequests(() => true);
+  usePhone("B");
+  await DELETES.workout(B, id);
+  await settle();
+  watchRequests(null);
+  run(B, "DELETE FROM Sync_Outbox");
+  await pushOn("B", B);
+  await sync("B", B, 2);
+  await sync("A", A, 2);
+  for (const [each, cloudId] of Object.entries(cloudIds)) assert.ok(isLive(each, cloudId), each);
+  assert.strictEqual(local(B, "SELECT 1 FROM Workout_Type_Instance WHERE label = 'Loose'").length, 1);
+};
+
 const OLD_WORKOUT = "w11";
 const OLD_NAMES = ["Exercise B 10", "Exercise C 5"];
 const workoutBy = (db, syncId) => local(db, "SELECT workout_id AS id FROM Workout_Type_Instance WHERE sync_id = ?", syncId)[0]?.id;
