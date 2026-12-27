@@ -1,0 +1,156 @@
+# Home's widgets: the layout and the cards
+
+Home is a page of cards that people move, resize, add and remove. This file is
+what its parts agree on: how a layout is kept, and what a card gets and gives
+back. Change it here first, then in the code.
+
+## The layout
+
+One JSON object per account.
+
+```json
+{
+  "v": 1,
+  "width": 360,
+  "snap": true,
+  "items": [
+    { "id": "friends-k3x9", "kind": "friends", "size": "W", "col": "full", "y": 16 },
+    { "id": "pr-k3xa", "kind": "pr", "size": "S", "look": "E",
+      "exercise": "Bench Press", "col": "left", "y": 164 },
+    { "id": "total-k3xb", "kind": "total", "size": "S", "look": "D",
+      "col": "free", "x": 0.52, "y": 171.5 },
+    { "id": "note-k3xc", "kind": "note", "lines": 6, "col": "full", "y": 284 }
+  ]
+}
+```
+
+| Field | What it is |
+|---|---|
+| `v` | The format's version. It goes up only when an older app could not read the new one; a new kind, look or field does not raise it. |
+| `width` | How wide Home was when this was saved. Used only to fit the layout to another width, never to place a card. |
+| `snap` | Snapping on or off. On when missing. |
+| `items` | The order the cards are read in: top to bottom, then left to right. An empty list is a Home somebody emptied; no layout at all means the start layout. |
+| `id` | Unique in the layout and never reused. |
+| `kind` | What the card shows. |
+| `size` | One of the kind's sizes; it decides the width and the height. |
+| `lines` | The height of a `note`, in whole lines. It takes the place of `size`. |
+| `look` | `"A"` to `"E"`, on the small cards only. |
+| `exercise` | The exercise's stored name (English for the catalog's own), never the translated one. |
+| `col` | `left`, `right`, `full`, or `free` for a card dropped between the columns with snapping off. |
+| `x` | Only with `free`: 0 is as far left as a card can go, 1 as far right. A share, so it holds on any phone. |
+| `y` | Points from the top of the page. Order alone cannot say that a card stands beside the second one and not the first, or keep the gaps snapping leaves alone when it is off. |
+
+**On another width** the columns and `x` follow the phone. `y` is adjusted for
+the cards above that became taller or shorter, and the layout is then tidied
+(snapping on) or only freed of overlaps (off). At the width it was saved at, it
+comes back exactly as it stood.
+
+**What the app does not know, it keeps:**
+
+- An unknown `kind` is not shown and takes no room. It is saved again untouched.
+- An unknown `look` or `size` is drawn as `"A"` or the kind's first size. The
+  stored value stays until the person picks another.
+- A missing `look` is always `"A"`, never the start look. The start look is
+  written when the card is made.
+- Unknown fields, on the layout or on a card, are saved again untouched.
+- A layout with a higher `v` is neither shown nor overwritten.
+
+**Where it is kept.** On the phone, under a key with the account's id: another
+account on the same phone has its own, logging out leaves it, and deleting the
+account deletes it. It holds no names, numbers or text from the training, only
+the exercise a card is about; what is written in the note is kept elsewhere. The
+same object can later be a column on the account. An app that finds a higher `v`
+there goes on with its own copy and does not send it up.
+
+## A card
+
+A card draws. It does not load, navigate, save or know where it stands.
+
+```jsx
+<Card look="E" size="S" width={159} height={104} state="ready" data={...} preview={false} />
+```
+
+| Prop | |
+|---|---|
+| `look` | Always one the app knows. |
+| `size` | `"S"` is half the width, `"W"` all of it. |
+| `width`, `height` | The room in points. Fill it exactly; never measure the window. |
+| `state` | `loading`, `ready`, `empty`, `choose` or `offline`, below. |
+| `data` | The kind's data, below. `null` unless `state` is `ready` or `empty`. |
+| `preview` | `true` in the sheet and on the page that adds cards: nothing moves. |
+
+| `state` | When | The card shows |
+|---|---|---|
+| `loading` | The first answer is not here yet | Its background and name, no number. Never 0. |
+| `ready` | There is data | |
+| `empty` | Nothing trained or nobody yet | Its drawing for a new person |
+| `choose` | The card has no exercise, or it no longer exists | "Choose an exercise" in place of the number |
+| `offline` | Only the cloud knows, and nothing is kept on the phone | "Shown when you are online" |
+
+**Rules**
+
+- One root `View` of `width` x `height`. The five small cards are 104 high; under
+  159 wide the whole card is scaled down, and so is its height
+  (`104 * width / 159`, rounded).
+- No `Pressable`, `Touchable`, `Button` or `hitSlop` inside. Cards are moved on
+  the UI thread, where those answer at the wrong place. The card's holder has the
+  one tap.
+- Colours are looked up from the theme in the component body, never in a
+  `*Style.js`. Texts come from `@localization`, numbers from `formatNumber`.
+- The same card can be on the screen twice: an id inside an Svg is unique per
+  card (`useId`). An Svg is a `PassThroughSvg`.
+- A card may throw. Its holder catches it, and the rest of Home stays.
+
+**What a kind gives back** is a component and a sentence:
+
+- `SMALL_CARDS[kind]`, the component, from
+  `src/Pages/HomePage/Widgets/SmallCards/index.js`
+- `smallCardLabel(kind, { state, data, t })`, what a screen reader says, from
+  `src/Utils/smallCardLabel.js`. The same whatever the look. The holder says it, so
+  the card itself is not `accessible`: the holder also has "Move up", "Move
+  down" and "Remove".
+
+A tap is not the card's: one table, `HOME_WIDGET_TAPS` in
+`src/Utils/homeWidgets.js`, says where each kind leads.
+
+### The small cards
+
+Weights are kilos, as numbers. A list of people is newest first.
+
+| `kind` | Name | Sizes | Start look | `data` |
+|---|---|---|---|---|
+| `pr` | My record | S, W | E | `{ exercise, weight }` |
+| `orm` | Estimated 1RM | S, W | D | `{ exercise, value, set: { weight, reps }, trainedBefore }` |
+| `streak` | Weeks in a row | S | D | `{ weeks, thisWeek, goal }` |
+| `total` | Workouts in all | S | D | `{ count }` |
+| `followers` | Followers | S, W | D | `{ count, fresh, people: [{ id, name, avatarUrl }] }` |
+
+- `exercise` is the name as it is to be shown, already translated.
+- `pr` when `empty`: `weight` is `null`, `exercise` is there.
+- `orm` when `empty`: `value` and `set` are `null`. `trainedBefore` is `true` when
+  there are older sets, only none in the last 30 days.
+- `streak` and `total` when `empty`: the counts are 0. `goal` is always there.
+- `followers`: `people` holds at most 35 and can be shorter than `count`; draw the
+  rest as grey people. `fresh` is how many of the first ones are new. A missing
+  `avatarUrl` is a grey person too.
+
+`streak` and `total` are drawn at both widths by their looks, but can only be
+half width for now.
+
+### The large cards
+
+`friends`, `now` (Training now), `quick` (the split), `center`, `explore`, `days`,
+`steps` and `note` follow the same rules, with three differences:
+
+- They have no `look`.
+- Some have more than one place to tap. How they get their taps is settled when
+  the dragging has been measured, and written here then.
+- `now`, and `steps` on a phone without a step count, can be **away**: not shown and
+  taking no room, but kept in the layout like an unknown kind.
+
+The split's card leaves room for a workout name on two lines.
+
+## The page
+
+The cards sit in one scroll container, in one file. It becomes `PageScrollView`
+when the floating workout bar arrives, so the bar never covers the last card.
