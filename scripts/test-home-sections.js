@@ -23,6 +23,7 @@ const {
   daysSinceFriendTrained,
   fanFrontIndex,
   fanOffset,
+  fanPlace,
   initialsOf,
   pickFriendsRow,
   pickTrainingNow,
@@ -30,6 +31,20 @@ const {
   cardNameLines,
   summarizeWorkoutMuscles,
 } = loadAppModule("src/Utils/homeSections.js");
+
+/** A component with every one of its imports replaced, to call by hand. */
+function loadWithStubs(file, stubs) {
+  const { code } = require("@babel/core").transformSync(read(file), {
+    babelrc: false,
+    configFile: false,
+    plugins: ["@babel/plugin-transform-modules-commonjs", "@babel/plugin-transform-react-jsx"],
+  });
+  const loaded = { exports: {} };
+
+  new Function("module", "exports", "require", code)(loaded, loaded.exports, (name) => stubs[name]);
+
+  return loaded.exports;
+}
 
 const NOW = new Date(2026, 11, 20, 18, 0).getTime();
 const daysAgo = (days) => new Date(2026, 11, 20 - days, 9, 0).toISOString();
@@ -204,6 +219,153 @@ assert.deepStrictEqual(
 );
 assert.strictEqual(fanOffset(0, 0, 1), 0, "a single card stays in front");
 assert.strictEqual(fanFrontIndex(-1, 3), 2, "turning left from the first reaches the last");
+
+/* -------------------------------------- the fan moves without a hop -- */
+
+// `fanOffset` is where every card was drawn before: fanPlace may only differ
+// from it with two cards, and only while they move.
+for (const count of [1, 2, 3, 4, 5, 7]) {
+  for (let position = -2 * count; position <= 2 * count; position += 1) {
+    for (let index = 0; index < count; index += 1) {
+      const rest = fanOffset(index, position, count);
+
+      assert.deepStrictEqual(
+        fanPlace(index, position, count),
+        { side: rest, depth: Math.abs(rest) },
+        `${count} cards at rest are where they were (card ${index} at ${position})`
+      );
+    }
+  }
+}
+
+for (const count of [3, 4, 5, 7]) {
+  for (let step = -1000; step <= 1000; step += 1) {
+    for (let index = 0; index < count; index += 1) {
+      const offset = fanOffset(index, step / 100, count);
+
+      assert.deepStrictEqual(
+        fanPlace(index, step / 100, count),
+        { side: offset, depth: Math.abs(offset) },
+        `${count} cards move as they did`
+      );
+    }
+  }
+}
+
+{
+  assert.deepStrictEqual(fanPlace(0, 0, 2), { side: 0, depth: 0 });
+  assert.deepStrictEqual(fanPlace(1, 0, 2), { side: 1, depth: 1 }, "the other of two waits on the right");
+  assert.deepStrictEqual(fanPlace(0, 1, 2), { side: 1, depth: 1 }, "and so does the first, once it has been left");
+
+  // A thousandth of a step at a time, both ways and past both ends: nothing
+  // moves further than a card in motion does.
+  const STEP = 0.001;
+
+  for (const index of [0, 1]) {
+    for (let tick = -3000; tick < 3000; tick += 1) {
+      const here = fanPlace(index, tick * STEP, 2);
+      const next = fanPlace(index, (tick + 1) * STEP, 2);
+      const at = `card ${index} at ${(tick * STEP).toFixed(3)}`;
+
+      assert.ok(Math.abs(next.side - here.side) <= 6 * STEP, `no hop sideways: ${at}`);
+      assert.ok(Math.abs(next.depth - here.depth) <= 1.001 * STEP, `none in depth: ${at}`);
+      assert.ok(here.side >= -0.56 && here.side <= 1, `inside the fan: ${at}`);
+    }
+  }
+
+  // The card under the finger follows it, to either side, up to half a step.
+  for (const drag of [0.1, 0.3, 0.5]) {
+    assert.ok(Math.abs(fanPlace(0, drag, 2).side + drag) < 1e-9, "a swipe to the left");
+    assert.ok(Math.abs(fanPlace(0, -drag, 2).side - drag) < 1e-9, "a swipe to the right");
+  }
+}
+
+// The finger lets go: the fan carries on from the very place it had.
+{
+  let reduced = false;
+  let handlers = null;
+  const settles = [];
+  const shared = { value: 0 };
+
+  global.React = { createElement: (type, props, ...children) => ({ type, props: { ...props, children } }) };
+
+  // Only the fan is driven here, not what is drawn on its cards.
+  const { default: SplitFan } = loadWithStubs("src/Resources/Components/SplitFan/SplitFan.js", {
+    react: {
+      useEffect: () => {},
+      useMemo: (make) => make(),
+      useRef: (current) => ({ current }),
+      useState: (value) => [value, () => {}],
+    },
+    "react-native": {
+      PanResponder: {
+        create: (config) => {
+          handlers = config;
+          return { panHandlers: {} };
+        },
+      },
+      View: "View",
+    },
+    "react-native-reanimated": {
+      Easing: { bezier: () => null },
+      ReduceMotion: { Never: "never" },
+      runOnJS: (run) => run,
+      useAnimatedReaction: () => {},
+      useReducedMotion: () => reduced,
+      useSharedValue: () => shared,
+      // Starts where the value is; lands at once only when motion is reduced
+      // and the timing has not said otherwise.
+      withTiming: (to, config) => {
+        const from = reduced && config.reduceMotion !== "never" ? to : shared.value;
+
+        settles.push({ from, to });
+        return from;
+      },
+    },
+    "@utils/homeSections": { fanFrontIndex },
+    "./SplitFanCard": { __esModule: true, default: "SplitFanCard" },
+    "./SplitFanStyle": { __esModule: true, default: {}, CARD_STEP: 108 },
+  });
+
+  const places = (position) => [0, 1].map((index) => fanPlace(index, position, 2));
+  const cards = [{ key: "a", group: {} }, { key: "b", group: {} }];
+
+  for (reduced of [false, true]) {
+    for (const [dx, vx, target] of [
+      [-80, 0, 1],
+      [80, 0, -1],
+      [-30, 0, 0],
+      [30, 0, 0],
+      [-30, -1.5, 1],
+      [30, 1.5, -1],
+    ]) {
+      shared.value = 0;
+      SplitFan({ cards });
+      handlers.onPanResponderGrant();
+      handlers.onPanResponderMove(null, { dx });
+
+      const last = places(shared.value);
+
+      handlers.onPanResponderRelease(null, { dx, vx });
+
+      const settle = settles.pop();
+
+      assert.deepStrictEqual(places(settle.from), last, `no step when let go at ${dx} (reduced: ${reduced})`);
+      assert.ok(settle.to === target, `and it lands on a card (${dx}, ${vx})`);
+
+      // Taken from the fan by the system instead: the same.
+      shared.value = -dx / 108;
+      handlers.onPanResponderTerminate();
+      assert.deepStrictEqual(places(settles.pop().from), last, `nor when the drag is taken away at ${dx}`);
+    }
+  }
+
+  assert.match(
+    read("src/Resources/Components/SplitFan/SplitFanCard.js"),
+    /translateX: side \* CARD_STEP[\s\S]*translateY: depth \* 20[\s\S]*side \* 8\}deg[\s\S]*1 - depth \* 0\.06/,
+    "the cards are drawn from fanPlace, with the angles and distances they had"
+  );
+}
 
 /* ---------------------------------------------------- what the screen keeps -- */
 
