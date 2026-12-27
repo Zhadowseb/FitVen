@@ -1368,15 +1368,16 @@ async function repairExerciseOrders(db) {
     return;
   }
 
+  // On this phone only. A gap in the order can just as well mean that a workout
+  // is not whole here - an exercise still to be pulled, or one whose cloud row
+  // an older build gave to another workout - and uploading the renumbered
+  // exercise wrote that half picture, its count of sets included, over a cloud
+  // row nothing was wrong with.
   await withTransaction(db, async () => {
     for (const update of orderUpdates) {
       await db.runAsync(
         `UPDATE Exercise_Instance
-         SET exercise_order = ?,
-             sync_id = COALESCE(sync_id, ${SQLITE_UUID_SQL}),
-             sync_version = COALESCE(sync_version, 0) + 1,
-             deleted_at = NULL,
-             needs_sync = 1
+         SET exercise_order = ?
          WHERE exercise_instance_id = ?;`,
         [update.exerciseOrder, update.exerciseId]
       );

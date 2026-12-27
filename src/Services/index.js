@@ -4,6 +4,7 @@ export * as askService from "./askService";
 export * as authService from "./authService";
 export * as categoryLeaderboardService from "./categoryLeaderboardService";
 export * as dailyStepsService from "./dailyStepsService";
+export * as databaseExportService from "./databaseExportService";
 export * as exercisePopularityService from "./exercisePopularityService";
 export * as exerciseService from "./exerciseService";
 export * as locationService from "./locationService";

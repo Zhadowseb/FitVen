@@ -79,7 +79,7 @@ import {
   migrateLegacySharedDatabaseToUserDatabase,
   setActiveDatabaseName,
 } from "./src/Database/localDatabase";
-import { cheerService, locationService, notificationService } from "./src/Services";
+import { cheerService, databaseExportService, locationService, notificationService } from "./src/Services";
 // Defines the task a walk's location updates are delivered to; it has to run
 // when the app loads, not when a walk starts.
 import "./src/Services/walkLocationTask";
@@ -87,6 +87,7 @@ import { AuthProvider, useAuth } from './src/Contexts/AuthContext';
 import { ThemeModeProvider, useThemeMode } from './src/Contexts/ThemeContext';
 import { LocalizationProvider, t, useTranslation } from './src/Localization';
 import { ExerciseViewSettingsProvider } from './src/Contexts/ExerciseViewSettingsContext';
+import DatabaseExportScreen from "./src/Resources/Components/DatabaseExport/DatabaseExportScreen";
 import PrivacyConsentGate from "./src/Resources/Components/PrivacyConsentGate/PrivacyConsentGate";
 import ToastHost, { showToast } from "./src/Resources/Components/Toast/Toast";
 import SetEditorKeyboardToolbar from "./src/Resources/Components/SetEditorBar/SetEditorBar";
@@ -517,6 +518,11 @@ function UserScopedDatabaseApp() {
   const { user, isAuthLoading } = useAuth();
   const userId = user?.id ?? null;
   const databaseName = getDatabaseNameForUserId(userId);
+  // Test builds only: the phone's databases are copied, and can be saved,
+  // before the provider below opens one. False in a store build.
+  const [isExportShown, setIsExportShown] = useState(
+    () => databaseExportService.prepareDatabaseExport().showExport
+  );
 
   const handleInitializeDatabase = useCallback(async (db) => {
     await setActiveDatabaseName(databaseName);
@@ -531,13 +537,19 @@ function UserScopedDatabaseApp() {
     }
   }, [databaseName, userId]);
 
+  // Before the wait for the login: without network that takes half a minute and
+  // ends signed out, and the export needs neither.
+  if (isExportShown && !isThemeLoading && !isLanguageLoading) {
+    return <DatabaseExportScreen onContinue={() => setIsExportShown(false)} />;
+  }
+
   // The navigator is keyed on the accent, so mounting it before the stored
   // one has been read means throwing the whole screen tree away and building
   // it again a tick later - with every loader on the home screen running
   // twice. Waiting costs one AsyncStorage read on a screen that was already
   // waiting for auth. The language is the same story: without the wait the
   // first screen is painted in English and repainted in Danish a tick later.
-  if (isAuthLoading || isThemeLoading || isLanguageLoading) {
+  if (isExportShown || isAuthLoading || isThemeLoading || isLanguageLoading) {
     return <RestoringSession />;
   }
 

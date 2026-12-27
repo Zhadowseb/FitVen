@@ -47,6 +47,7 @@ import InsetDivider from "./Components/InsetDivider";
 import ProfileAvatarButton from "./Components/ProfileAvatarButton";
 import SectionEyebrow from "./Components/SectionEyebrow";
 import SettingsIconTile from "./Components/SettingsIconTile";
+import DatabaseExportCard from "@resources/Components/DatabaseExport/DatabaseExportCard";
 import SettingsTile from "./Components/SettingsTile";
 import pickAndUploadAvatar from "./pickAndUploadAvatar";
 
@@ -635,6 +636,9 @@ export default function ProfilePage() {
             </ThemedText>
           </TouchableOpacity>
         </View>
+
+        {/* Test builds only; draws nothing in a store build. */}
+        <DatabaseExportCard db={db} />
 
         {/* Settings: each tile says what it is set to now */}
         <View style={styles.section}>

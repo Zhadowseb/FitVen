@@ -2,11 +2,13 @@ import { StatusBar } from "expo-status-bar";
 import { Pressable, View, useColorScheme } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useState } from "react";
+import { useSQLiteContext } from "expo-sqlite";
 
 import styles from "./LoginPageStyle";
 import { Colors } from "../../Resources/GlobalStyling/colors";
 import { authService } from "../../Services";
 import { useTranslation } from "@localization";
+import DatabaseExportCard from "../../Resources/Components/DatabaseExport/DatabaseExportCard";
 import Checkmark from "../../Resources/Icons/UI-icons/Checkmark";
 import Cross from "../../Resources/Icons/UI-icons/Cross";
 import Eye from "../../Resources/Icons/UI-icons/Eye";
@@ -21,6 +23,7 @@ import {
 
 export default function LoginPage() {
   const navigation = useNavigation();
+  const db = useSQLiteContext();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
   const { t } = useTranslation();
@@ -300,6 +303,10 @@ export default function LoginPage() {
               />
             </View>
           </View>
+
+          {/* Test builds only. Here too, because a login that ran out while
+              the phone is offline ends on this screen. */}
+          <DatabaseExportCard db={db} style={styles.databaseExport} />
         </ThemedKeyboardProtection>
       </View>
 
