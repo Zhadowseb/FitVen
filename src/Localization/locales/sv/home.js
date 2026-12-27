@@ -133,6 +133,8 @@ export default {
     emptyBody: "Avsluta ett pass så visas det här för dem som följer dig.",
     findPeople: "Hitta personer att följa",
     startWorkout: "Starta ett pass",
+    loadFailed: "Flödet kunde inte hämtas. Kontrollera din anslutning.",
+    tryAgain: "Försök igen",
   },
   summary: {
     workoutSummary: "Passsammanfattning",

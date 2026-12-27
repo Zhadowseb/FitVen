@@ -133,6 +133,8 @@ export default {
     emptyBody: "Finish a workout and it shows up here for the people who follow you.",
     findPeople: "Find people to follow",
     startWorkout: "Start a workout",
+    loadFailed: "The feed could not be loaded. Check your connection.",
+    tryAgain: "Try again",
   },
   summary: {
     workoutSummary: "Workout summary",
