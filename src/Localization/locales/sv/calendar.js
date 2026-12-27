@@ -44,7 +44,6 @@ export default {
   nextMonth: "Nästa månad",
   unavailable: "Kalendern är inte tillgänglig",
   couldNotLoadWorkouts: "Passen kunde inte laddas.",
-  workoutsHeading: "Pass",
   status: {
     completedRecord: "Genomfört – personligt rekord",
     completed: "Genomfört",

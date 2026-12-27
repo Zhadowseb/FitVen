@@ -1,18 +1,30 @@
-// The Train tab's calendar block: last week and this week, drawn with the
-// calendar's own Workouts cells so it reads as a piece of the calendar. The
-// whole block opens WorkoutCalendarPage.
+// The Train tab's calendar block: last week and this week, straight on the
+// page, with the calendar's own days (CalendarDayFace) so it reads as a piece
+// of the calendar. The whole block is one button that opens
+// WorkoutCalendarPage; a day in it cannot be pressed.
 //
 // It loads its own rows on focus: the range is fixed - Monday of last week to
 // Sunday of this week - and nothing else on the tab reads them.
 import { useCallback, useMemo, useState } from "react";
-import { TouchableOpacity, View, useColorScheme } from "react-native";
+import {
+  TouchableOpacity,
+  View,
+  useColorScheme,
+  useWindowDimensions,
+} from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useSQLiteContext } from "expo-sqlite";
 import { useTranslation } from "@localization";
 
 import styles from "./TrainCalendarBlockStyle";
 import { programService } from "@services";
-import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
+import { Colors } from "@resources/GlobalStyling/colors";
+import CalendarDayFace, {
+  CALENDAR_MAX_FONT_SCALE,
+  getCalendarCellHeight,
+  useCalendarDayPalette,
+  useCalendarExtraScale,
+} from "@resources/Components/CalendarDayFace/CalendarDayFace";
 import Calender from "@resources/Icons/UI-icons/Calender";
 import ChevronRight from "@resources/Icons/UI-icons/ChevronRight";
 import {
@@ -28,11 +40,9 @@ import {
   getWeekPage,
   startOfDay,
 } from "@utils/calendarDays";
-import {
-  DayCell,
-  useGridPalette,
-} from "../../../MicrocyclePage/Components/BlockWeekGrid/BlockWeekGrid";
-import gridStyles from "../../../MicrocyclePage/Components/BlockWeekGrid/BlockWeekGridStyle";
+
+// Narrower than this, a day is under 36 px wide.
+const COMPACT_BELOW_WIDTH = 340;
 
 // A workout card's icon and short name, as the calendar gives them. Passed to
 // enrichCalendarDay so Utils/calendarDays.js never imports the SVG icons.
@@ -104,7 +114,9 @@ const TrainCalendarBlock = ({ mode }) => {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
   const primaryTextColor = theme.primaryText ?? theme.primary;
-  const gridPalette = useGridPalette();
+  const { width } = useWindowDimensions();
+  const dayPalette = useCalendarDayPalette();
+  const cellHeight = getCalendarCellHeight(useCalendarExtraScale());
   const [calendar, setCalendar] = useState(createEmptyCalendar);
 
   useFocusEffect(
@@ -178,23 +190,9 @@ const TrainCalendarBlock = ({ mode }) => {
       accessibilityRole="button"
       accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
       onPress={() => navigation.navigate("WorkoutCalendarPage")}
-      style={[
-        styles.block,
-        {
-          backgroundColor: theme.background,
-          borderColor: withAlpha(theme.primary, 0.32),
-        },
-      ]}
     >
       <View style={styles.header}>
-        <View
-          style={[
-            styles.iconBox,
-            { backgroundColor: withAlpha(theme.primary, 0.14) },
-          ]}
-        >
-          <Calender width={24} height={24} color={primaryTextColor} />
-        </View>
+        <Calender width={24} height={24} color={primaryTextColor} />
 
         <View style={styles.headerCopy}>
           <ThemedText
@@ -216,37 +214,33 @@ const TrainCalendarBlock = ({ mode }) => {
         <ChevronRight width={17} height={17} color={primaryTextColor} />
       </View>
 
-      <View style={styles.workoutsSection}>
-        <View
-          style={[styles.weekListHeader, { borderTopColor: theme.cardBorder }]}
-        >
-          <ThemedText style={styles.sectionEyebrow} setColor={primaryTextColor}>
-            {t("calendar.workoutsHeading")}
-          </ThemedText>
-        </View>
-
-        <View style={styles.weekdayHeaderRow}>
+      <View style={styles.weeks}>
+        <View style={styles.week}>
           {WEEKDAY_LABELS.map((weekdayLabel) => (
-            <View key={weekdayLabel} style={styles.weekdayHeaderCell}>
-              <ThemedText
-                style={styles.weekdayHeaderText}
-                setColor={theme.quietText}
-              >
-                {t(`home.weekdays.${weekdayLabel.toLowerCase()}`)}
-              </ThemedText>
-            </View>
+            <ThemedText
+              key={weekdayLabel}
+              style={styles.weekday}
+              setColor={theme.quietText}
+              numberOfLines={1}
+              maxFontSizeMultiplier={CALENDAR_MAX_FONT_SCALE}
+            >
+              {t(`home.weekdays.${weekdayLabel.toLowerCase()}`)}
+            </ThemedText>
           ))}
         </View>
 
         {weekRows.map((week) => (
-          <View key={week.key} style={styles.weekListRow}>
-            <View style={gridStyles.weekGrid}>
-              {week.days.map((day) => (
-                <View key={day.dateLabel} style={gridStyles.cellSlot}>
-                  <DayCell day={day} showRestDate palette={gridPalette} />
-                </View>
-              ))}
-            </View>
+          <View key={week.key} style={styles.week}>
+            {week.days.map((day) => (
+              <View key={day.dateLabel} style={styles.daySlot}>
+                <CalendarDayFace
+                  day={day}
+                  palette={dayPalette}
+                  cellHeight={cellHeight}
+                  isCompact={width < COMPACT_BELOW_WIDTH}
+                />
+              </View>
+            ))}
           </View>
         ))}
       </View>

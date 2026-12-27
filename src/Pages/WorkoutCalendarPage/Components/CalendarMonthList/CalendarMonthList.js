@@ -1,19 +1,20 @@
 // Every month in one list, each date once. The rows and their heights come from
 // Utils/calendarScroll.js; only the ones near the screen are drawn.
 import { memo, useCallback, useMemo, useRef } from "react";
-import {
-  FlatList,
-  View,
-  useColorScheme,
-  useWindowDimensions,
-} from "react-native";
+import { FlatList, View, useColorScheme } from "react-native";
 import { useTranslation } from "@localization";
 
 import CalendarDayCell from "./CalendarDayCell";
 import styles from "./CalendarMonthListStyle";
 import MonthTitle from "../MonthTitle";
 import { getWorkoutTypeIcon } from "../CalendarWeekRows/CalendarWeekRows";
-import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
+import {
+  CALENDAR_MAX_FONT_SCALE,
+  getCalendarCellHeight,
+  useCalendarDayPalette,
+  useCalendarExtraScale,
+} from "@resources/Components/CalendarDayFace/CalendarDayFace";
+import { Colors } from "@resources/GlobalStyling/colors";
 import { enrichCalendarDay, getWorkoutType } from "@utils/calendarDays";
 import {
   getCalendarDayLabel,
@@ -22,19 +23,15 @@ import {
 } from "@utils/calendarScroll";
 import { workoutDisplayName } from "@utils/workoutTypeLabel";
 
-const CELL_HEIGHT = 58;
-const DATE_LINE_HEIGHT = 15;
 const HEADING_HEIGHT = 38;
 const HEADING_LINE_HEIGHT = 22;
-const MAX_FONT_SCALE = 1.6;
 
 /** The rows' heights, grown with the phone's text size so a date never clips. */
 export function useCalendarRowHeights() {
-  const { fontScale } = useWindowDimensions();
+  const extra = useCalendarExtraScale();
 
   return useMemo(() => {
-    const extra = Math.min(Math.max(fontScale || 1, 1), MAX_FONT_SCALE) - 1;
-    const cell = CELL_HEIGHT + Math.ceil(DATE_LINE_HEIGHT * extra);
+    const cell = getCalendarCellHeight(extra);
 
     return {
       heading: HEADING_HEIGHT + Math.ceil(HEADING_LINE_HEIGHT * extra),
@@ -42,31 +39,7 @@ export function useCalendarRowHeights() {
       cell,
       week: cell + 6,
     };
-  }, [fontScale]);
-}
-
-function useCalendarPalette() {
-  const colorScheme = useColorScheme();
-
-  return useMemo(() => {
-    const theme = Colors[colorScheme] ?? Colors.light;
-
-    return {
-      title: theme.title,
-      year: theme.quietText,
-      date: theme.title,
-      restDate: theme.text,
-      accent: theme.primaryText,
-      done: theme.secondary,
-      doneSurface: withAlpha(theme.secondary, 0.15),
-      open: theme.mutedStrong,
-      openSurface: theme.raisedSurface,
-      restSurface: withAlpha(theme.title, 0.03),
-      today: theme.primary,
-      todaySurface: withAlpha(theme.primary, 0.15),
-      sick: theme.planned,
-    };
-  }, [colorScheme]);
+  }, [extra]);
 }
 
 const WeekRow = memo(function WeekRow({
@@ -99,7 +72,6 @@ const WeekRow = memo(function WeekRow({
             day={day}
             palette={palette}
             cellHeight={cellHeight}
-            maxFontScale={MAX_FONT_SCALE}
             accessibilityLabel={getCalendarDayLabel(day, {
               t,
               todayIsoDate,
@@ -128,7 +100,8 @@ function CalendarMonthList({
   onScrollTo,
 }) {
   const { t } = useTranslation();
-  const palette = useCalendarPalette();
+  const theme = Colors[useColorScheme()] ?? Colors.light;
+  const palette = useCalendarDayPalette();
   const { heights } = scroll;
   const openingOffset = getCalendarRowLayout(scroll, scroll.openingRow).offset;
   const offsetRef = useRef(openingOffset);
@@ -150,10 +123,10 @@ function CalendarMonthList({
           <View style={[styles.heading, { height: heights.heading }]}>
             <MonthTitle
               monthDate={item.month.monthDate}
-              color={palette.title}
-              yearColor={palette.year}
+              color={theme.title}
+              yearColor={theme.quietText}
               style={styles.headingText}
-              maxFontSizeMultiplier={MAX_FONT_SCALE}
+              maxFontSizeMultiplier={CALENDAR_MAX_FONT_SCALE}
             />
           </View>
         );
@@ -172,7 +145,7 @@ function CalendarMonthList({
         />
       );
     },
-    [heights, lookups, onPressDay, palette, t, todayIsoDate, todayLabel]
+    [heights, lookups, onPressDay, palette, t, theme, todayIsoDate, todayLabel]
   );
 
   return (

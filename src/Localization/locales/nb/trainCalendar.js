@@ -1,7 +1,7 @@
 // Kalenderblokken i Trening-fanen: forrige uke og denne uken.
 //
-// Resten av blokken bruker kalenderens egne tekster: calendar.title,
-// calendar.workoutsHeading og ukedagsraden home.weekdays.
+// Resten av blokken bruker kalenderens egne tekster: calendar.title
+// og ukedagsraden home.weekdays.
 export default {
   // Linjen under "Kalender". Med et aktivt program telles uken mot det som er
   // planlagt; uten, bare det som er gjort.

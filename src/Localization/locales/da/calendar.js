@@ -44,7 +44,6 @@ export default {
   nextMonth: "Næste måned",
   unavailable: "Kalenderen er ikke tilgængelig",
   couldNotLoadWorkouts: "Kunne ikke hente træninger.",
-  workoutsHeading: "Træninger",
   status: {
     completedRecord: "Gennemført - personlig rekord",
     completed: "Gennemført",
