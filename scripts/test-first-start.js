@@ -913,6 +913,7 @@ check("a phone too busy to note that the last step opens: Home now, that step ne
   world.phoneHangs = (key, kind) => kind === "write" && key.startsWith("fitven.home.starts.");
   await quietly(async () => {
     await app.press("Skip");
+    assert.ok(app.has(GYM) && !app.has(HOME), "not drawn before it is noted");
     await app.settle(2300);
   });
   assert.ok(app.home());
