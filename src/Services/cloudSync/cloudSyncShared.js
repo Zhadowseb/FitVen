@@ -1063,6 +1063,24 @@ async function releaseCloudDescendants({
     const ownRow = own?.find(childRelationship.tableName, childRow) ?? null;
     const isConfirmed = isConfirmedCloudDelete(childRow);
 
+    // A day cannot be deleted from here (ownDeletes.js) and stays as it is. What
+    // lies under it still goes, each on its own proof.
+    if (
+      childCloudId !== null &&
+      childRelationship.tableName === DAY_CLOUD_TABLE &&
+      !isCloudSnapshotDeleted(childRow)
+    ) {
+      await releaseCloudDescendants({
+        tableName: DAY_CLOUD_TABLE,
+        userId,
+        cloudId: childCloudId,
+        own,
+        mark,
+        deleteRequestedAt,
+      });
+      continue;
+    }
+
     if (
       childCloudId === null ||
       !ownRow ||
@@ -1186,14 +1204,15 @@ async function forgetQueuedDeletesUnder({ tableName, userId, cloudId, own }) {
   for (const childRow of childRows ?? []) {
     const ownRow = own.find(childRelationship.tableName, childRow);
 
-    if (ownRow) {
+    // A day has no queue (ownDeletes.js), but what lies under it has.
+    if (ownRow || childRelationship.tableName === DAY_CLOUD_TABLE) {
       await forgetQueuedDeletesUnder({
         tableName: childRelationship.tableName,
         userId,
         cloudId: childRow.id,
         own,
       });
-      await ownRow.done?.();
+      await ownRow?.done?.();
     }
   }
 }

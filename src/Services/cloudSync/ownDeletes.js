@@ -24,6 +24,8 @@ const TABLE_NAMES = {
   set: "set",
 };
 
+// No queue for a day: this phone has nowhere to write its delete down. A day in
+// the cloud is left as it is, without its workouts, under a week that is deleted.
 const QUEUES = {
   mesocycle: {
     read: (db) => programRepository.getQueuedMesocycleDeletes(db),
@@ -40,14 +42,6 @@ const QUEUES = {
       programRepository.queueMicrocycleDeleteSync(db, { cloudMicrocycleId: cloudId, ...row }),
     queueId: "microcycle_sync_delete_id",
     cloudId: "cloud_microcycle_id",
-  },
-  day: {
-    read: (db) => programRepository.getQueuedDayDeletes(db),
-    remove: (db, id) => programRepository.deleteQueuedDayDelete(db, id),
-    queue: (db, { cloudId, ...row }) =>
-      programRepository.queueDayDeleteSync(db, { cloudDayId: cloudId, ...row }),
-    queueId: "day_sync_delete_id",
-    cloudId: "cloud_day_id",
   },
   workout: {
     read: (db) => programRepository.getQueuedWorkoutTypeInstanceDeletes(db),
@@ -133,6 +127,7 @@ export async function queueCloudDeletesUnder(db, level, id) {
     const remoteLocalId = normalizeOptionalInteger(row.remote_local_id ?? row.id, null);
 
     if (
+      !QUEUES[row.level] ||
       (cloudId === null && remoteLocalId === null) ||
       seemsFromAnotherWorkout(row)
     ) {

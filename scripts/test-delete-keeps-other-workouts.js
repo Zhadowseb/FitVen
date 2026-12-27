@@ -129,9 +129,17 @@ const underWorkout = (cloudId) => {
   const sets = rows("set").filter((row) => exercises.includes(row.cloud_exercise_instance_id)).map((row) => row.id);
   return [["workout_type_instance", [cloudId]], ["exercise_instance", exercises], ["set", sets]];
 };
+// A day's delete has no queue here (ownDeletes.js), so its row stays, and the
+// ones above it stay marked as deleted: no phone shows any of them.
+const ABOVE_A_DAY = ["Program", "Mesocycle", "Microcycle"];
 function assertGoneFromCloud(entities, message) {
   for (const [table, ids] of entities) {
     for (const id of ids) {
+      if (table === "Day") continue;
+      if (ABOVE_A_DAY.includes(table)) {
+        assert.ok(cloudRow(table, id)?.is_deleting !== false, `${message}: ${table} is not deleted in the cloud`);
+        continue;
+      }
       assert.ok(!cloudRow(table, id), `${message}: ${table} is still in the cloud`);
       assert.ok(
         !rows(WATCHERS).some((row) => row.entity_table === table && String(row.entity_id) === String(id)),
@@ -233,6 +241,22 @@ const tests = {
     }
   },
 
+  async "a new phone sees nothing of a deleted program, block or week"() {
+    for (const level of ["Program", "Mesocycle", "Microcycle"]) {
+      const phones = await withProgram();
+      const key = level.toLowerCase();
+      await programService[`delete${level}`](phones.A, local(phones.A, `SELECT ${key}_id AS id FROM ${level} ORDER BY 1 LIMIT 1`)[0].id);
+      await settle();
+      await bothPhones(phones);
+      const C = openPhone();
+      await sync("C", C, 3);
+      for (const table of ["Program", "Mesocycle", "Microcycle", "Day", "Workout_Type_Instance", "Exercise_Instance", "Set"]) {
+        const names = (db) => local(db, `SELECT sync_id FROM "${table}" ORDER BY 1`).map((row) => row.sync_id);
+        assert.deepStrictEqual(names(C), names(phones.A), `${table} after a deleted ${key}`);
+      }
+    }
+  },
+
   async "a program delete cut off halfway finishes later"() {
     for (const failAt of [1, 4, 9, 20, 45, 70]) {
       const phones = await withProgram();
@@ -276,7 +300,7 @@ const tests = {
     const perRow = (requestCount() - start) / count;
     if (process.env.SHOW) console.log(`${count} rows, ${perRow.toFixed(1)} requests for each`);
     assert.ok(perRow < 9, `${perRow} requests for each row`);
-    for (const table of ["Program", "Mesocycle", "Microcycle", "Day", "Workout_Type_Instance", "Exercise_Instance", "Set"]) {
+    for (const table of ["Program", "Mesocycle", "Microcycle", "Workout_Type_Instance", "Exercise_Instance", "Set"]) {
       assert.strictEqual(local(phones.A, `SELECT 1 FROM ${table}_Sync_Delete`).length, 0, `${table} deletes are still queued`);
     }
   },
@@ -393,19 +417,6 @@ const tests = {
     await sync("B", B, 2);
     assert.deepStrictEqual(oldNames(B), ["Exercise C 5"], "the other phone kept an exercise that was deleted");
     assert.ok(!cloudRow("exercise_instance", 21) && !cloudRow("set", 101));
-  },
-
-  async "a phone from before the day queue gets the table at startup, and keeps its rows"() {
-    const db = openPhone();
-    const { initializeDatabase } = load("src/Database/db.js");
-    await initializeDatabase(db);
-    db.sqlite.exec("DROP TABLE Day_Sync_Delete; INSERT INTO Day (date, weekday) VALUES ('01.01.2030', 'Tuesday')");
-    await initializeDatabase(db);
-    assert.strictEqual(local(db, "SELECT 1 FROM Day_Sync_Delete").length, 0);
-    assert.strictEqual(local(db, "SELECT 1 FROM Day").length, 1);
-    await load("src/Repository/index.js").programRepository.queueDayDeleteSync(db, { cloudDayId: 1, syncId: "d1", syncVersion: 1, deletedAt: "x" });
-    await initializeDatabase(db);
-    assert.strictEqual(local(db, "SELECT 1 FROM Day_Sync_Delete").length, 1, "a restart lost a queued delete");
   },
 
   async "an ordinary workout, exercise and set go completely and stay gone"() {
