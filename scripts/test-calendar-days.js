@@ -342,6 +342,25 @@ for (const [name, source] of [
   assert.ok(source.includes("enrichCalendarDay("), `${name} builds its days with enrichCalendarDay`);
 }
 
+// Train and the calendar draw the same day, and on Train only the block itself
+// can be pressed.
+const dayFaceImport = 'from "@resources/Components/CalendarDayFace/CalendarDayFace"';
+const dayFace = fs.readFileSync(path.join(root, "src/Resources/Components/CalendarDayFace/CalendarDayFace.js"), "utf8");
+const dayCell = fs.readFileSync(
+  path.join(root, "src/Pages/WorkoutCalendarPage/Components/CalendarMonthList/CalendarDayCell.js"),
+  "utf8"
+);
+const PRESSABLE = /\b(Pressable|Touchable\w*|onPress|onLongPress|accessibilityRole)\b/;
+
+for (const [name, source] of [["CalendarDayCell", dayCell], ["TrainCalendarBlock", trainBlock]]) {
+  assert.ok(source.includes(dayFaceImport) && /<CalendarDayFace\b/.test(source), `${name} draws the shared day`);
+}
+
+assert.ok(!PRESSABLE.test(dayFace), "the shared day takes no touch");
+assert.equal(trainBlock.match(/accessibilityRole=/g).length, 1, "the Train block is one button");
+assert.equal(trainBlock.match(/onPress=/g).length, 1, "and has one press");
+assert.ok(!/<CalendarDayCell\b|<DayCell\b/.test(trainBlock), "no day in the Train block is a button of its own");
+
 // The split editor's calendar draws the shared rows, not a copy of them.
 const weekRows = fs.readFileSync(
   path.join(root, "src/Pages/WorkoutCalendarPage/Components/CalendarWeekRows/CalendarWeekRows.js"),

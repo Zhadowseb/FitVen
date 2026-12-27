@@ -1,6 +1,6 @@
 // The calendar's days: the week and month pages, the lookups a day is read
-// from, and the day shape the Workouts cells (DayCell) and the week rows draw.
-// Shared by WorkoutCalendarPage, the Train tab's calendar block and the split
+// from, and the day shape CalendarDayFace, a program week's DayCell and the week
+// rows draw. Shared by WorkoutCalendarPage, the Train tab's calendar block and the split
 // editor's calendar, so they can never disagree about what a day shows.
 //
 // Pure: no React, no database and no icons - a workout's icon comes in through

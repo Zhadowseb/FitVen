@@ -44,7 +44,6 @@ export default {
   nextMonth: "Neste måned",
   unavailable: "Kalenderen er utilgjengelig",
   couldNotLoadWorkouts: "Kunne ikke laste øktene.",
-  workoutsHeading: "Økter",
   status: {
     completedRecord: "Fullført - personlig rekord",
     completed: "Fullført",

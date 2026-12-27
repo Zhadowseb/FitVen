@@ -44,7 +44,6 @@ export default {
   nextMonth: "Next month",
   unavailable: "Calendar unavailable",
   couldNotLoadWorkouts: "Could not load workouts.",
-  workoutsHeading: "Workouts",
   status: {
     completedRecord: "Completed - personal record",
     completed: "Completed",

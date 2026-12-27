@@ -44,7 +44,6 @@ export default {
   nextMonth: "Mois suivant",
   unavailable: "Calendrier indisponible",
   couldNotLoadWorkouts: "Impossible de charger les séances.",
-  workoutsHeading: "Séances",
   status: {
     completedRecord: "Terminée - record perso",
     completed: "Terminée",
