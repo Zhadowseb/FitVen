@@ -1,4 +1,7 @@
 import CenterCard from "./LargeCards/CenterCard";
+import DaysCard from "./LargeCards/DaysCard";
+import StartCard from "./LargeCards/StartCard";
+import TipCard from "./LargeCards/TipCard";
 import { ExploreWidget, FriendsWidget, QuickWidget, StepsWidget } from "./LargeCards/LargeCards";
 
 // The kinds Home can draw. One that is in a layout and not here is away: it takes
@@ -9,4 +12,7 @@ export const HOME_CARDS = {
   explore: ExploreWidget,
   steps: StepsWidget,
   center: CenterCard,
+  start: StartCard,
+  tip: TipCard,
+  days: DaysCard,
 };

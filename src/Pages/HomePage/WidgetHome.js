@@ -20,6 +20,7 @@ import HomeBoard from "./Widgets/HomeBoard/HomeBoard";
 import { useAuth } from "@contexts/AuthContext";
 import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
 import { ThemedText, ThemedView } from "@resources/ThemedComponents";
+import ChangeGymSheet from "@resources/Components/ChangeGymSheet/ChangeGymSheet";
 import { homeLayoutService } from "@services";
 
 /**
@@ -38,6 +39,7 @@ export default function WidgetHome() {
   const data = useHomeData();
   const { isStarting, start } = useStartSplitWorkout();
   const [kept, setKept] = useState(null);
+  const [isChoosingCentre, setIsChoosingCentre] = useState(false);
   // Another account's cards are never shown while this one's are read.
   const layout = kept?.userId === userId ? kept.layout : null;
   const hasLayout = layout !== null;
@@ -65,7 +67,7 @@ export default function WidgetHome() {
     <ThemedView safe={["top", "left", "right"]} style={styles.container}>
       <ScrollView
         style={styles.content}
-        contentContainerStyle={styles.contentContainer}
+        contentContainerStyle={[styles.contentContainer, styles.fill]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -121,8 +123,25 @@ export default function WidgetHome() {
           </TouchableOpacity>
         ) : null}
 
-        <HomeBoard layout={layout} home={{ ...data, isStarting, start }} />
+        <HomeBoard
+          layout={layout}
+          home={{
+            ...data,
+            navigation,
+            isStarting,
+            start,
+            onChooseCentre: () => setIsChoosingCentre(true),
+          }}
+        />
       </ScrollView>
+
+      <ChangeGymSheet
+        visible={isChoosingCentre}
+        onClose={() => setIsChoosingCentre(false)}
+        currentHomeGymId={currentUser?.homeGymId ?? null}
+        isAutomatic={false}
+        onChanged={data.reloadCircle}
+      />
 
       <StatusBar style="auto" />
     </ThemedView>

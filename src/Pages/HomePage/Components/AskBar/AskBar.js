@@ -14,9 +14,13 @@ import styles from "./AskBarStyle";
 // already in the field, where the phone's keyboard dictation is one tap away.
 // `style` places it; the bar's own style is its shape. `showMic={false}`
 // leaves the mic out where the bar is short of room.
-export default function AskBar({ style, showMic = true }) {
+export default function AskBar(props) {
+  return <AskBarView {...props} navigation={useNavigation()} />;
+}
+
+// The bar itself, for a picture of Home where there is no navigation to find.
+export function AskBarView({ style, showMic = true, navigation }) {
   const { t } = useTranslation();
-  const navigation = useNavigation();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
 

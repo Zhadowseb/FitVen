@@ -39,14 +39,19 @@ export function cardTextScale(fontScale) {
 // each about its own `exercise`.
 export const HOME_WIDGETS = {
   friends: { sizes: [full(140, "W", 60)] },
-  // Not settled: whether it is to be there at all, and its height (two friends need
-  // 168). It is kept in a layout, and not drawn.
+  // Not drawn yet: its look and height (two friends need 168) are not settled.
   now: { sizes: [full(132)] },
+  // Start a workout, or go back to the one in progress.
+  start: {
+    sizes: [full(88, "W", 30), { key: "S", room: "half", height: tall(104, 40) }],
+  },
   // The split's fan, with room for a name on two lines.
   quick: { sizes: [{ key: "X", room: "edge", height: 240 }] },
   center: { sizes: [full(54, "S", 20), full(124, "L", 40)], startSize: "L" },
   explore: { sizes: [{ key: "X", room: "edge", height: tall(132, 80) }] },
-  days: { sizes: [HALF, WIDE] },
+  // One short tip at a time (Utils/homeTips.js). It hides itself without one.
+  tip: { sizes: [full(72, "W", 77)] },
+  days: { sizes: [full(72, "W", 24)] },
   steps: { sizes: [full(92, "W", 40)] },
   // Its height is `lines`, not a size.
   note: { sizes: [], startLines: 4 },
@@ -143,6 +148,10 @@ export const HOME_WIDGET_TAPS = {
   streak: () => ({ screen: "StatisticsPage" }),
   total: () => ({ screen: "WorkoutCalendarPage" }),
   followers: () => ({ screen: "SocialPage", params: { open: "followers" } }),
+  start: (_item, data) =>
+    data?.workout
+      ? { screen: "WorkoutPage", params: data.workout.params }
+      : { screen: "NewWorkoutPage" },
   center: (_item, data) =>
     data?.gymId ? { screen: "GymLeaderboardPage", params: { gym_id: data.gymId } } : null,
 };

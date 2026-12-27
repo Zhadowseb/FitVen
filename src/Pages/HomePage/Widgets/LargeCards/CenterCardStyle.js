@@ -1,6 +1,6 @@
 import { StyleSheet } from "react-native";
 
-export const PHOTO_WIDTH = 92;
+export const PHOTO_WIDTH = 104;
 
 export default StyleSheet.create({
   box: {
@@ -22,6 +22,8 @@ export default StyleSheet.create({
     textTransform: "uppercase",
   },
   name: { marginTop: 4, fontSize: 19, lineHeight: 23, fontWeight: "700", letterSpacing: -0.2 },
+  chooseBody: { fontSize: 13, lineHeight: 17 },
+  choose: { marginTop: 9, fontSize: 14, lineHeight: 18, fontWeight: "700" },
   users: { marginTop: 12 },
   number: { flexDirection: "row", alignItems: "center", gap: 7 },
   value: { fontSize: 22, lineHeight: 24, fontWeight: "700", fontVariant: ["tabular-nums"] },

@@ -43,8 +43,23 @@ One JSON object per account.
 
 **The start layouts** are the same format, by name, in
 `src/Utils/homeStartLayouts.js`, with the name of the default one. There are two:
-`standard` and `own` ("Build your own"). What is in them is temporary and not
-approved. A name that has been in the shop is never renamed or removed.
+
+| Name | On it |
+|---|---|
+| `standard` | `friends`, `start`, `center`, `tip`, `days` |
+| `own` ("Build your own") | `friends` |
+
+A card is added to one, or moved in it, there and nowhere else. `now` is to come on
+`standard` when it has been drawn.
+
+**The choice only decides what is put on Home the first time.** After that there is no
+difference between the two, and these hold for both:
+
+- Every card can be moved, removed and added again. That goes for the friends, the start
+  card and the tips too.
+- A removed card never comes back by itself: not after an update, a new login on the same
+  phone, or a change to `standard`. Only undo and "Add widget" bring it back.
+- With everything removed, Home says that it is empty and has "Add widget".
 
 **Picking one** is `homeLayoutService.chooseStartLayout(name, { userId })`. Home is
 drawn after it has answered:
@@ -52,17 +67,27 @@ drawn after it has answered:
 | Answer | |
 |---|---|
 | `"kept"` | Written down. |
-| `"already"` | The account has a layout of its own on this phone, an emptied one too. It stays. Only when the person chooses to lose it: `replace: true`. |
+| `"already"` | The account has a layout on this phone that somebody has changed, an emptied one too. It stays. Only when the person chooses to lose it: `replace: true`. |
 | `"memory"` | The phone would not write it. Home shows it for as long as the app is open, and tries again each time it reads the layout. |
 
-What is written is the name, `{ "v": 1, "start": "standard" }`, in the layout's own
-place. So whoever picked "Build your own" never gets Standard because nothing was
-kept, and whoever picked Standard gets a better one the day it changes. The first
-change they make themselves writes the whole layout, and from then on nothing in the
-app changes it. Without a choice nothing is written, and Home shows the default.
+What is written is the whole layout, with `"picked": true` until the first change: then
+picking again takes its place, for somebody who closed the app in the middle. Nothing
+else reads it. So a better `standard` does not reach whoever has picked one. Without a
+choice nothing is written and Home shows the default, until the first change writes all
+of it.
 
 A choice made while the account has the old Home (`homeChoiceService.decideHome`
 answers `"old"`) would not be seen. Whoever asks for it asks that first.
+
+**The picture of it** in the first start is `src/Pages/HomePage/HomePreview.js`:
+`<HomePreview name="own" width={318} gymName={null} showHeader />`. It draws the start
+layout with the real cards, as on somebody's first day. It works outside the navigation,
+loads nothing, takes no taps and does not scroll by itself. A screen reader hears one
+sentence with the cards on it.
+
+**On a new phone, or after the app was removed and installed again,** there is no layout:
+it is only on the phone. Home shows `standard`, also to somebody who had built their own,
+with the cards they had removed. The tips start over.
 
 **On another width or with text of another size** the columns and `x` follow the phone. `y` is adjusted for
 the cards above that became taller or shorter, and the layout is then tidied
@@ -188,14 +213,24 @@ half width for now.
 
 A kind can be **away**: not shown and taking no room, but kept in the layout like an
 unknown kind (`kindsAway` in `src/Utils/homeCards.js`). `steps` is on a phone without a
-step count, `center` when no centre is chosen, and every kind this version has no
-component for (`Widgets/homeCards.js`).
+step count, and so is every kind this version has no component for
+(`Widgets/homeCards.js`).
+
+A card can also **hide itself**, because it has nothing to say: `tip` without a tip, and
+`now` when it comes. Its `state` is `hidden` (`isHidden` in `src/Utils/homeCards.js`). On
+Home it takes no room, and what stands under it moves up (`closeUp` in
+`src/Utils/homeLayout.js`). While Home is edited it is there with its name and its ×, like
+the rest. The places that are kept are always those with every card shown, so hiding
+never changes them. Hidden is not removed: only the person removes a card.
 
 `center`'s `data` is `{ gymId, name, photo, users }`. While it is on Home, the Explore
-rail leaves out its own card for the centre.
+rail leaves out its own card for the centre. `empty` is nobody's centre: a tap opens the
+sheet to choose one. `failed` is that there was no answer, and then nobody is asked.
 
-**Not settled:** `now` is in the format and never drawn; whether it is to be there is
-the owner's to say. `days` waits for its drawing. `steps` with Health Connect missing is
+`days` gets `{ days, name }`, the days since the last workout and what it was called;
+`empty` is before the first one.
+
+**Not settled:** `now` is in the format and not drawn yet. `steps` with Health Connect missing is
 **not drawn**: the text and the two ways on are taller than the card and stick out
 under it.
 
@@ -207,27 +242,22 @@ still. With neither known, the friend is shown. They stand in order of name.
 
 The split's card leaves room for a workout name on two lines.
 
-**`start` (Start a workout): reserved, not drawn yet.** A card of its own that
-starts a workout: without a split, before the first workout, and while one runs. A
-tap opens the way to start a workout, or the one in progress. Until it is drawn the
-app does not know the kind, so nobody can add it. What it is to get:
+**`start` (Start a workout)** gets `{ workout, isFirst }`. `workout` is `null`, or
+`{ isPaused, params }` of the one in progress, where `params` opens it on `WorkoutPage`. A
+tap opens the workout types, or that workout. The treadmill is only named in a build that
+has it (`isWorkoutTypeComingSoon`).
 
-| `data.workout` | |
-|---|---|
-| `null` | No workout in progress. |
-| `{ id, name, status, elapsed_time, timer_start }` | `status` is `running` or `paused`. `elapsed_time` is the seconds banked, `timer_start` when the clock was last started, `null` when paused; `getWorkoutClockSeconds` (`src/Utils/workoutClock.js`) makes them the time to show. |
-
-The bar over the menu already asks for this workout
-(`workoutService.getWorkoutInProgress` in `ThemedBottomNavigation.js`) and keeps the
-answer to itself. The card must get that one, not ask again: two answers could
-disagree about the same clock. The smallest way is a context the bar fills in, like
-`WorkoutBarInsetContext` on the branch that lets the bar float.
+The workout comes from `RunningWorkoutContext`, and **nothing fills it in yet**: the bar
+over the menu already asks for it (`workoutService.getWorkoutInProgress` in
+`ThemedBottomNavigation.js`) and is to do it when the branch that lets the bar float has
+been merged. The card must not ask by itself: two answers could disagree. Until then it
+always offers to start a workout.
 
 **`quick` without a split** is Train's own box, where a split is chosen, in the middle of
 the fan's height. Its button opens Train.
 
-**`tip` (a short tip): reserved, not drawn yet.** The first one is to say that holding a
-card edits Home. The app does not know the kind.
+**`tip` (a short tip)** gets `{ tip }`, the name of the one to show. Its × closes the tip,
+not the card.
 
 ## Old or new
 
@@ -251,10 +281,9 @@ replaces the shop app there.
 
 ## The page
 
-With no card drawn (`isEmptyHome` in `src/Utils/homeLayout.js`), Home shows the
-prototype's empty card with "Add widget". Otherwise the add button comes when a
-card is lifted, and an empty Home has none to lift. An empty layout is a choice
-that is kept, never a reason to show the start layout.
+With no card drawn, Home is an `AddWidgetBox` that says it is empty. With only the friends
+on it there is one under them, "Build the rest yourself", whichever way Home began; it goes
+when there is another card. Neither is a card, and neither is kept.
 
 `WidgetHome.js` is the page: the top is fixed, and `Widgets/HomeBoard` draws the
 layout under it. The board measures its own width before it places anything, and every

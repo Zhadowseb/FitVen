@@ -78,17 +78,24 @@ export function daysSinceFriendTrained(person, { now = Date.now() } = {}) {
 /**
  * The friends row: everyone Home loaded, whoever trained most recently first,
  * then the ones the app knows nothing about. `recent` (today or yesterday) is
- * the orange ring.
+ * the orange ring; the ones `training` right now come first, by name.
  */
 export function pickFriendsRow(people, { now = Date.now(), limit = Infinity } = {}) {
+  const live = pickTrainingNow(people, { now });
+
   return (people ?? [])
     .filter((person) => person?.id)
     .map((person, order) => {
       const days = daysSinceFriendTrained(person, { now });
+      const at = live.indexOf(person);
 
-      return { person, days, recent: days !== null && days <= 1, order };
+      return { person, days, recent: days !== null && days <= 1, training: at !== -1, at, order };
     })
     .sort((left, right) => {
+      if (left.training || right.training) {
+        return left.training && right.training ? left.at - right.at : left.training ? -1 : 1;
+      }
+
       if (left.days === null || right.days === null) {
         return left.days === null ? (right.days === null ? left.order - right.order : 1) : -1;
       }

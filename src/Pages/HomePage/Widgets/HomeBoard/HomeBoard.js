@@ -1,38 +1,31 @@
 import { useMemo, useState } from "react";
 import { View, useWindowDimensions } from "react-native";
-import { useNavigation } from "@react-navigation/native";
 import { formatNumber, useTranslation } from "@localization";
 
 import styles from "./HomeBoardStyle";
+import AddWidgetBox from "../AddWidgetBox/AddWidgetBox";
 import CardHolder from "../CardHolder/CardHolder";
-import EmptyHome from "../EmptyHome/EmptyHome";
 import { HOME_CARDS } from "../homeCards";
+import { useRunningWorkout } from "@contexts/RunningWorkoutContext";
 import { maxBottom } from "@utils/homeBoard";
-import { centreCard, kindsAway } from "@utils/homeCards";
-import { isEmptyHome, shownItems, toRects } from "@utils/homeLayout";
+import { cardLabel } from "@utils/homeCardTexts";
+import { centreCard, daysCard, isHidden, kindsAway, startCard, tipCard } from "@utils/homeCards";
+import { closeUp, hasOnlyFriends, shownItems, toRects } from "@utils/homeLayout";
 import { cardTextScale, sizeOf, tapTarget } from "@utils/homeWidgets";
 
 const DRAWN = Object.keys(HOME_CARDS);
 
-function centreLabel(data, t) {
-  const users = data?.users > 0 ? data.users : null;
-
-  return [
-    t("home.widgets.centre"),
-    data?.name,
-    users === null ? null : `${formatNumber(users)} ${t("home.sections.fitvenUsers", { count: users })}`,
-  ]
-    .filter(Boolean)
-    .join(", ");
-}
+/** What Home can draw on this phone, whatever the layout holds. */
+export const awayOn = ({ hasSteps }) => kindsAway({ drawn: DRAWN, hasSteps });
 
 /**
  * The cards, where the layout has them. Only the board knows how wide it is, so
  * nothing is placed before it has been measured. `home` is what the cards are drawn
- * from (useHomeData) and how a split session is started.
+ * from (useHomeData), `navigation`, and what the page does for them.
  *
- * `editing`, `renderRemove(item)` and `renderGear(item)` are for moving the cards:
- * one value for the whole page, and what each card gets on its corners meanwhile.
+ * A card with nothing to say hides itself, and what is under it moves up. While
+ * `editing` it is there like the rest. `renderRemove(item)` and `renderGear(item)` are
+ * what each card gets on its corners meanwhile.
  */
 export default function HomeBoard({
   layout,
@@ -43,26 +36,49 @@ export default function HomeBoard({
   onAdd,
 }) {
   const { t } = useTranslation();
-  const navigation = useNavigation();
   const { fontScale } = useWindowDimensions();
   const [width, setWidth] = useState(0);
+  const workout = useRunningWorkout();
   const text = cardTextScale(fontScale);
-  const { people, peopleFailed, hasSteps } = home;
+  const { navigation, people, centreFailed, hasSteps, lastTrained, tip = null } = home;
   const gym = home.currentUser?.homeGym ?? null;
-  const centre = useMemo(
-    () => centreCard({ people, failed: peopleFailed, gym }),
-    [gym, people, peopleFailed]
+  const cards = useMemo(
+    () => ({
+      center: centreCard({ people, failed: centreFailed, gym }),
+      start: startCard({ lastTrained, workout: home.isPreview ? null : workout }),
+      days: daysCard({ lastTrained }),
+      tip: tipCard({ tip }),
+    }),
+    [centreFailed, gym, home.isPreview, lastTrained, people, tip, workout]
   );
-  const away = useMemo(() => kindsAway({ drawn: DRAWN, hasSteps, centre }), [centre, hasSteps]);
-  const items = useMemo(() => (layout ? shownItems(layout, away) : []), [away, layout]);
-  const rects = useMemo(
+  const away = useMemo(() => awayOn({ hasSteps }), [hasSteps]);
+  const all = useMemo(() => (layout ? shownItems(layout, away) : []), [away, layout]);
+  const items = editing ? all : all.filter((item) => !isHidden(cards[item.kind]));
+  const places = useMemo(
     () => (layout && width > 0 ? toRects(layout, width, away, text) : []),
     [away, layout, text, width]
   );
+  const rects = editing
+    ? places
+    : closeUp(places, all.filter((item) => !items.includes(item)).map((item) => item.id));
   const cardHome = { ...home, hasCentreCard: items.some((item) => item.kind === "center") };
   const placed = new Map(rects.map((rect) => [rect.id, rect]));
-  const isEmpty = layout !== null && isEmptyHome(layout, away);
 
+  const tapOf = (item) => {
+    const card = cards[item.kind];
+
+    if (!card || item.kind === "tip") {
+      return undefined;
+    }
+
+    if (item.kind === "center" && card.state === "empty") {
+      return home.onChooseCentre;
+    }
+
+    const target = tapTarget(item, card.data);
+
+    return target ? () => navigation.navigate(target.screen, target.params) : undefined;
+  };
   const renderCard = (item) => {
     const rect = placed.get(item.id);
 
@@ -71,31 +87,57 @@ export default function HomeBoard({
     }
 
     const Card = HOME_CARDS[item.kind];
-    const own = item.kind === "center" ? centre : null;
-    const target = own ? tapTarget(item, own.data) : null;
+    const card = cards[item.kind] ?? null;
 
     return (
       <CardHolder
         key={item.id}
         rect={rect}
         resetKey={home.refreshKey}
-        label={own ? centreLabel(own.data, t) : undefined}
-        onPress={target ? () => navigation.navigate(target.screen, target.params) : undefined}
+        label={card ? cardLabel(item.kind, card, t, formatNumber) : undefined}
+        onPress={tapOf(item)}
         editing={editing}
         removeSlot={editing ? renderRemove?.(item) : null}
         gearSlot={editing ? renderGear?.(item) : null}
       >
-        <Card size={sizeOf(item)?.key} width={rect.w} height={rect.h} home={cardHome} {...own} />
+        <Card
+          size={sizeOf(item)?.key}
+          width={rect.w}
+          height={rect.h}
+          home={cardHome}
+          editing={editing}
+          {...card}
+        />
       </CardHolder>
     );
   };
+  const isEmpty = layout !== null && items.length === 0;
 
   return (
     <View
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-      style={[styles.board, rects.length > 0 && { height: maxBottom(rects) }]}
+      style={[styles.page, isEmpty && styles.empty]}
     >
-      {isEmpty ? <EmptyHome onAdd={onAdd} /> : items.map(renderCard)}
+      {isEmpty ? (
+        <AddWidgetBox
+          title={t("home.widgets.emptyTitle")}
+          body={t("home.widgets.emptyBody")}
+          onAdd={onAdd}
+          style={styles.emptyBox}
+        />
+      ) : (
+        <View style={rects.length > 0 && { height: maxBottom(rects) }}>
+          {items.map(renderCard)}
+        </View>
+      )}
+      {rects.length > 0 && !editing && hasOnlyFriends(layout, away) ? (
+        <AddWidgetBox
+          title={t("home.widgets.restTitle")}
+          body={t("home.widgets.restBody")}
+          onAdd={onAdd}
+          style={styles.restBox}
+        />
+      ) : null}
     </View>
   );
 }

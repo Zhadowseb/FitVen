@@ -1,26 +1,30 @@
 import { TouchableOpacity, View, useColorScheme } from "react-native";
 import { useTranslation } from "@localization";
 
-import styles from "./EmptyHomeStyle";
+import styles from "./AddWidgetBoxStyle";
 import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
+import Plus from "@resources/Icons/UI-icons/Plus";
 import { ThemedText } from "@resources/ThemedComponents";
 
 /**
- * A Home without a card, and the way to add one: with none there is none to hold.
- * The button is there when `onAdd` is.
+ * The way to add a widget from the page itself: a Home without a card, which has none
+ * to hold, and one with only the friends ("Build the rest yourself"). Not a card.
  */
-export default function EmptyHome({ onAdd }) {
+export default function AddWidgetBox({ title, body, onAdd, onLayout, style }) {
   const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
 
   return (
-    <View style={[styles.box, { borderColor: withAlpha(theme.title, 0.22) }]}>
+    <View
+      onLayout={onLayout}
+      style={[styles.box, { borderColor: withAlpha(theme.title, 0.16) }, style]}
+    >
       <ThemedText style={styles.title} setColor={theme.title} accessibilityRole="header">
-        {t("home.widgets.emptyTitle")}
+        {title}
       </ThemedText>
       <ThemedText style={styles.body} setColor={theme.quietText}>
-        {t("home.widgets.emptyBody")}
+        {body}
       </ThemedText>
       {onAdd ? (
         <TouchableOpacity
@@ -30,8 +34,9 @@ export default function EmptyHome({ onAdd }) {
           onPress={onAdd}
           style={[styles.button, { backgroundColor: theme.primary }]}
         >
+          <Plus width={18} height={18} color={theme.ink} thickness={2.6} />
           <ThemedText style={styles.buttonText} setColor={theme.ink}>
-            {`+ ${t("home.widgets.add")}`}
+            {t("home.widgets.add")}
           </ThemedText>
         </TouchableOpacity>
       ) : null}

@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import { View, useColorScheme } from "react-native";
-import { useNavigation } from "@react-navigation/native";
 import { useTranslation } from "@localization";
 
 import styles, { FRIEND_PLACEHOLDERS } from "./LargeCardsStyle";
@@ -17,7 +16,8 @@ import { pickFriendsRow } from "@utils/homeSections";
 
 // The parts of Home that are cards here were drawn with the page's margins on
 // them. Each wrapper takes them off, so a card fills its own place and no more.
-// All of them get { width, height, home }: `home` is useHomeData() and the start.
+// All of them get { width, height, home }: `home` is useHomeData(), the start of a
+// split session, and `navigation`, which the preview of Home replaces.
 
 function FriendsPlaceholder() {
   const { t } = useTranslation();
@@ -37,8 +37,7 @@ function FriendsPlaceholder() {
 }
 
 export function FriendsWidget({ width, height, home }) {
-  const navigation = useNavigation();
-  const { people, peopleFailed } = home;
+  const { navigation, people, peopleFailed } = home;
   const rows = useMemo(() => pickFriendsRow(people ?? []), [people]);
 
   // Not the invitation to find friends: that would tell somebody with twenty
@@ -64,8 +63,7 @@ export function FriendsWidget({ width, height, home }) {
 }
 
 export function QuickWidget({ height, home }) {
-  const navigation = useNavigation();
-  const { hasLoadedSplit, splitGroups, splitMuscles, isStarting, start } = home;
+  const { navigation, hasLoadedSplit, splitGroups, splitMuscles, isStarting, start } = home;
   const cards = useMemo(
     () =>
       splitGroups.map((group, index) => ({

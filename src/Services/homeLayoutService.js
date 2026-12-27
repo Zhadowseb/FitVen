@@ -35,12 +35,13 @@ async function readKept(userId) {
 }
 
 /**
- * Picks the start layout of this name for the account. Home may be drawn when it has
- * answered, and shows that layout whatever the answer is. Never throws.
+ * Puts the start layout of this name on Home for the account: the whole layout, so
+ * from here on it is the person's own. Home may be drawn when it has answered, and
+ * shows that layout whatever the answer is. Never throws.
  *
  * -> "kept"    written down
- *    "already" the account has a layout of its own on this phone, which stays;
- *              `replace` is for when the person has chosen to lose it
+ *    "already" the account has a layout on this phone that somebody has changed. It
+ *              stays; `replace` is for when the person has chosen to lose it
  *    "memory"  the phone would not keep it: used now, and tried again
  */
 export function chooseStartLayout(name, { userId = null, replace = false } = {}) {
@@ -50,7 +51,7 @@ export function chooseStartLayout(name, { userId = null, replace = false } = {})
     try {
       const kept = await readKept(userId);
 
-      if (kept.status === "ok" && !replace) {
+      if (kept.status === "ok" && !kept.layout.picked && !replace) {
         unkept.delete(key);
         return "already";
       }
@@ -67,10 +68,9 @@ export function chooseStartLayout(name, { userId = null, replace = false } = {})
 }
 
 /**
- * The layout to draw on a page this wide: the kept one, the start layout somebody
- * picked, or the default one when nothing (readable) is kept. Never throws. The
- * default is not written down, and a picked one only by name: somebody who never
- * changed Home gets a better one the day it changes.
+ * The layout to draw on a page this wide: the kept one, or the default start layout
+ * when nothing (readable) is kept. Never throws. The default is not written down
+ * before the first change, which writes all of it.
  */
 export async function loadHomeLayout({ userId = null, width }) {
   const waiting = unkept.get(layoutKey(userId));
@@ -84,14 +84,10 @@ export async function loadHomeLayout({ userId = null, width }) {
   }
 
   try {
-    const { status, layout, start } = await inTurn(userId, () => readKept(userId));
+    const { status, layout } = await inTurn(userId, () => readKept(userId));
 
     if (status === "ok") {
       return layout;
-    }
-
-    if (status === "start") {
-      return startLayout(width, start);
     }
   } catch (error) {
     console.warn("Could not read Home's layout:", error);
@@ -100,13 +96,15 @@ export async function loadHomeLayout({ userId = null, width }) {
   return startLayout(width);
 }
 
-/** Keeps the layout. -> whether it was. Never throws. */
+/** Keeps the layout, which somebody has now changed. -> whether it was. Never throws. */
 export async function saveHomeLayout(layout, { userId = null } = {}) {
+  const { picked: _picked, ...own } = layout;
+
   try {
     await inTurn(userId, async () => {
       const { key } = await readKept(userId);
 
-      await AsyncStorage.setItem(key, JSON.stringify(layout));
+      await AsyncStorage.setItem(key, JSON.stringify(own));
       unkept.delete(layoutKey(userId));
     });
     return true;
