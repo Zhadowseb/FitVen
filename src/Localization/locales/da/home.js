@@ -44,7 +44,7 @@ export default {
   quickStart: {
     continueNamed: "Fortsæt {name}",
     todaysWorkout: "Dagens træning",
-    eyebrow: "Hurtig start",
+    eyebrow: "Hurtigstart",
     emptyWorkout: "Tom træning",
     startNamed: "Start {name}",
     startEmpty: "Start en tom træning",
@@ -187,15 +187,15 @@ export default {
     splitCardA11y: "Start {name}, {exercises}, cirka {minutes} min",
     showCard: "Vis {name}",
     // Without a split: the last few workouts, each with Repeat.
-    recentWorkouts: "Dine seneste pas",
+    recentWorkouts: "Dine seneste træninger",
     freeWorkout: "Fri træning",
     repeat: "Gentag",
     repeatA11y: "Gentag {name}",
     recentMeta: "{exercises} · {when}",
     // Nothing trained yet.
-    firstWorkout: "Dit første pas",
-    noWorkoutsYet: "Ingen pas endnu",
-    noWorkoutsYetSub: "Start et tomt pas, og tilføj øvelser undervejs.",
+    firstWorkout: "Din første træning",
+    noWorkoutsYet: "Ingen træninger endnu",
+    noWorkoutsYetSub: "Start en tom træning, og tilføj øvelser undervejs.",
     cheerFailed: "Dit hepperåb kunne ikke sendes.",
   },
 };
