@@ -27,6 +27,7 @@ const {
   checkInLength,
   checkInRecordFor,
   checkInStatus,
+  checkInWords,
   markCheckInAnswered,
   markCheckInPrompted,
   markCheckInSeen,
@@ -333,6 +334,50 @@ const running = (extra = {}) => ({
     assert.ok(checkIn.message.includes("{hours}") && checkIn.message.includes("{time}"), `${language}: the question`);
     assert.ok(checkIn.notificationBody.includes("{hours}"), `${language}: the reminder`);
     assert.doesNotMatch(checkIn.message + checkIn.notificationBody, /\d/, `${language}: no fixed number of hours`);
+  }
+
+  // Updated the app with a workout already past the limit: nothing noted when
+  // it was last open, and nothing is noted now that the question is due. Then
+  // the words must not say "as it was when you last had the app open".
+  const old = running();
+  const opened = START + 9 * HOUR;
+  let unseen = markCheckInSeen(checkInRecordFor(null, old), { workout: old, nowSeconds: opened });
+  unseen = markCheckInPrompted(unseen, { nowSeconds: opened });
+
+  const words = checkInWords(unseen, 9 * HOUR);
+  assert.deepStrictEqual(words, {
+    message: "messageNotSeen",
+    ended: "endedNotSeen",
+    limit: 6,
+    endClock: 6 * HOUR,
+  });
+  assert.deepStrictEqual(
+    checkInStatus({ workout: old, record: unseen, nowSeconds: opened + 30 * MINUTE }),
+    { status: "end", endClock: words.endClock },
+    "the time the words say is the one it ends with"
+  );
+  assert.strictEqual(checkInWords({ ...unseen, lastSeenClock: 90 * MINUTE }, 9 * HOUR).message, "message");
+  assert.strictEqual(checkInWords({ ...unseen, lastSeenClock: 0 }, 9 * HOUR).ended, "ended", "seen at 0 is seen");
+
+  // Why the time is what it is comes last, so two lines would cut it off.
+  assert.match(
+    read("src/Resources/Components/WorkoutCheckIn/WorkoutCheckIn.js"),
+    /maxLines: 0/,
+    "the message after is shown in full"
+  );
+
+  const i18n = loadAppModule("src/Localization/i18n.js");
+
+  for (const language of ["da", "de", "en", "es", "fr", "nb", "sv"]) {
+    const { checkIn } = loadAppModule(`src/Localization/locales/${language}/workout.js`).default;
+
+    for (const [key, values] of [["messageNotSeen", { hours: 9, limit: 6 }], ["endedNotSeen", { limit: 6 }]]) {
+      const text = i18n.translate(`workout.checkIn.${key}`, values, language);
+
+      assert.doesNotMatch(checkIn[key], /\d/, `${language}: ${key} has no fixed number of hours`);
+      assert.ok(!checkIn[key].includes("{time}") && checkIn[key].includes("{limit}"), `${language}: ${key}: the limit`);
+      assert.ok(text.includes("FitVen") && text.includes("6") && !text.includes("{"), `${language}: ${key} is filled in`);
+    }
   }
 
   const service = read("src/Services/workoutCheckInService.js");

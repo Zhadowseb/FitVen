@@ -331,8 +331,10 @@ export default {
     title: "Træner du stadig?",
     notificationBody: "Din træning har kørt i {hours} timer. Tryk for at svare.",
     message: "Din træning har kørt i {hours} timer. Svarer du nej, eller slet ikke inden for en halv time, afslutter vi den. Tiden bliver {time}, som den var, da du sidst havde appen åben.",
+    messageNotSeen: "Din træning har kørt i {hours} timer. Svarer du nej, eller slet ikke inden for en halv time, afslutter vi den. FitVen ved ikke, hvornår du sidst havde appen åben, så tiden bliver sat til grænsen på {limit} timer.",
     stillTraining: "Ja, jeg træner stadig",
     end: "Nej, afslut",
     ended: "Din træning er afsluttet. Tiden er sat til {time}, som den var, da du sidst havde appen åben.",
+    endedNotSeen: "Din træning er afsluttet. FitVen ved ikke, hvornår du sidst havde appen åben, så tiden er sat til grænsen på {limit} timer.",
   },
 };

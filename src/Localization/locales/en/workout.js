@@ -331,8 +331,10 @@ export default {
     title: "Still training?",
     notificationBody: "Your workout has been running for {hours} hours. Tap to answer.",
     message: "Your workout has been running for {hours} hours. If you answer no, or don't answer within half an hour, we'll end it. Its time will be {time}, as it was when you last had the app open.",
+    messageNotSeen: "Your workout has been running for {hours} hours. If you answer no, or don't answer within half an hour, we'll end it. FitVen doesn't know when you last had the app open, so its time will be set to the limit of {limit} hours.",
     stillTraining: "Yes, still training",
     end: "No, end it",
     ended: "Your workout was ended. Its time is set to {time}, as it was when you last had the app open.",
+    endedNotSeen: "Your workout was ended. FitVen doesn't know when you last had the app open, so its time is set to the limit of {limit} hours.",
   },
 };

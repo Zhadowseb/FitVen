@@ -331,8 +331,10 @@ export default {
     title: "¿Sigues entrenando?",
     notificationBody: "Tu entrenamiento lleva {hours} horas en marcha. Toca para responder.",
     message: "Tu entrenamiento lleva {hours} horas en marcha. Si respondes que no, o no respondes en media hora, lo terminaremos. El tiempo será {time}, el que había la última vez que tuviste la app abierta.",
+    messageNotSeen: "Tu entrenamiento lleva {hours} horas en marcha. Si respondes que no, o no respondes en media hora, lo terminaremos. FitVen no sabe cuándo tuviste la app abierta por última vez, así que el tiempo se fijará en el límite de {limit} horas.",
     stillTraining: "Sí, sigo entrenando",
     end: "No, terminar",
     ended: "Tu entrenamiento ha terminado. El tiempo se ha fijado en {time}, el que había la última vez que tuviste la app abierta.",
+    endedNotSeen: "Tu entrenamiento ha terminado. FitVen no sabe cuándo tuviste la app abierta por última vez, así que el tiempo se ha fijado en el límite de {limit} horas.",
   },
 };

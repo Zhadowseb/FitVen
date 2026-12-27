@@ -7,11 +7,11 @@ import { Colors, withAlpha } from "../../GlobalStyling/colors";
 import ThemedModal from "../../ThemedComponents/ThemedModal";
 import ThemedText from "../../ThemedComponents/ThemedText";
 import { workoutCheckInService } from "../../../Services";
-import { checkInEndClock, checkInLength } from "../../../Utils/workoutCheckIn";
+import { checkInLength, checkInWords } from "../../../Utils/workoutCheckIn";
 import { showToast } from "../Toast/Toast";
 import styles from "./WorkoutCheckInStyle";
 
-const ENDED_TOAST_MS = 7000;
+const ENDED_TOAST_MS = 9000;
 const noop = () => {};
 
 // The time as a length, "1 h 12 min": "1:12:00" could be read as a time of day.
@@ -48,9 +48,12 @@ export default function WorkoutCheckIn() {
       return;
     }
 
-    showToast(t("workout.checkIn.ended", { time: lengthText(shown.elapsedTime, t) }), {
+    const words = checkInWords(shown.record, shown.elapsedTime);
+
+    showToast(t(`workout.checkIn.${words.ended}`, { time: lengthText(shown.elapsedTime, t), limit: words.limit }), {
       tone: "info",
       durationMs: ENDED_TOAST_MS,
+      maxLines: 0,
     });
     workoutCheckInService.acknowledgeWorkoutCheckIn();
   }, [shown, t]);
@@ -60,8 +63,7 @@ export default function WorkoutCheckIn() {
     workoutCheckInService.answerWorkoutCheckIn(stillTraining).finally(() => setIsWorking(false));
   };
 
-  const endsWith =
-    shown.status === "ask" && shown.record ? lengthText(checkInEndClock(shown.record, shown.record.askAtClock), t) : "";
+  const words = checkInWords(shown.record, shown.record?.askAtClock);
 
   return (
     <ThemedModal
@@ -73,7 +75,11 @@ export default function WorkoutCheckIn() {
       style={styles.modal}
     >
       <ThemedText style={styles.message} setColor={theme.quietText}>
-        {t("workout.checkIn.message", { hours: shown.hours, time: endsWith })}
+        {t(`workout.checkIn.${words.message}`, {
+          hours: shown.hours,
+          time: lengthText(words.endClock, t),
+          limit: words.limit,
+        })}
       </ThemedText>
 
       <View style={styles.actions}>

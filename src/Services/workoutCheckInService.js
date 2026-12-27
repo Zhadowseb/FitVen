@@ -342,7 +342,7 @@ function createController(db, listener) {
  * Starts watching `db`'s workout in progress. `listener` hears what the
  * dialog should show:
  *   { status: "none" } | { status: "ask", workout, endsAt, hours, record }
- *   { status: "ended", workout, elapsedTime }
+ *   { status: "ended", workout, elapsedTime, record }
  * Returns the function that stops it.
  */
 export function startWorkoutCheckIn(db, listener) {

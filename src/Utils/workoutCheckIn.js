@@ -83,6 +83,20 @@ export function checkInEndClock(record, clock) {
   return Math.min(seen ?? askAt, askAt, now);
 }
 
+/**
+ * What the question and the message after say about the time the workout ends
+ * with, as keys under workout.checkIn. "As it was when you last had the app
+ * open" is only true when the app was seen open while the workout ran; without
+ * that the time is the limit itself, `limit` in whole hours.
+ */
+export function checkInWords(record, clock) {
+  const endClock = checkInEndClock(record, clock);
+
+  return toSeconds(record?.lastSeenClock) === null
+    ? { message: "messageNotSeen", ended: "endedNotSeen", limit: checkInHours(endClock), endClock }
+    : { message: "message", ended: "ended", limit: null, endClock };
+}
+
 /** How many hours the question says the workout has run: whole hours. */
 export function checkInHours(clock) {
   return Math.floor((toSeconds(clock) ?? 0) / 3600);
