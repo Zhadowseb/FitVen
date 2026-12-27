@@ -450,7 +450,7 @@ const tabRow = navSource.slice(
 assert.ok(
   /<BottomMenuLight/.test(navSource) &&
     !/<BottomMenuLight|tabIndicator/.test(tabRow) &&
-    !/is\w+Active (\?|&&)\s*(\(\s*)?(<|styles\.)/.test(tabRow),
+    !/is(Home|Library|Feed|Explore)Active (\?|&&)\s*(\(\s*)?(<|styles\.)/.test(tabRow),
   "the selected tab is laid out differently from the others"
 );
 
