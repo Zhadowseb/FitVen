@@ -14,7 +14,6 @@ import {
   normalizeInstanceWeightMode,
 } from "@utils/weightMode";
 import {
-  acceptLocalIdMatch,
   isConfirmedCloudDelete,
   normalizeDeletedAt,
   normalizeSyncId,
@@ -47,7 +46,12 @@ import {
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
 import { getAuthenticatedUserId } from "./syncUser";
-import { clearInheritedMark, loadRowsToMatch, settleParent } from "./takenCloudRows";
+import {
+  acceptNumberMatch,
+  clearInheritedMark,
+  loadRowsToMatch,
+  settleParent,
+} from "./takenCloudRows";
 import { loadQueuedDeletes, loadRowsUnder } from "./ownDeletes";
 import { syncWorkoutTypeInstancesWithCloud } from "./workoutTypeInstanceSync";
 
@@ -418,8 +422,8 @@ async function reconcileExerciseInstancesFromCloud(db, userId) {
       let localExercise =
         localExercisesBySyncId.get(cloudSyncId) ??
         localExercisesByCloudId.get(cloudExerciseInstanceId) ??
-        acceptLocalIdMatch(localExercisesByRemoteLocalId.get(localExerciseInstanceId), cloudSyncId) ??
-        acceptLocalIdMatch(localExercisesByLocalId.get(localExerciseInstanceId), cloudSyncId) ??
+        acceptNumberMatch(localExercisesByRemoteLocalId.get(localExerciseInstanceId), cloudRow, EXERCISE_INSTANCE_CLOUD_TABLE) ??
+        acceptNumberMatch(localExercisesByLocalId.get(localExerciseInstanceId), cloudRow, EXERCISE_INSTANCE_CLOUD_TABLE) ??
         null;
       // Built once per row, and used for the name check below as well:
       // withKnownWeightMode changes only weight_mode, never the name.

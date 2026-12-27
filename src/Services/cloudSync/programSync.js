@@ -9,7 +9,6 @@ import {
 import { withTransaction } from "@services/shared";
 import { startBackgroundSync } from "@services/syncScheduler";
 import {
-  acceptLocalIdMatch,
   isConfirmedCloudDelete,
   normalizeDeletedAt,
   normalizeSyncId,
@@ -33,7 +32,11 @@ import {
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
 import { getAuthenticatedUserId } from "./syncUser";
-import { clearInheritedMark, loadRowsToMatch } from "./takenCloudRows";
+import {
+  acceptNumberMatch,
+  clearInheritedMark,
+  loadRowsToMatch,
+} from "./takenCloudRows";
 import { loadQueuedDeletes, loadRowsUnder } from "./ownDeletes";
 
 export async function processQueuedProgramDeletes(db, userId) {
@@ -191,7 +194,7 @@ async function reconcileProgramsFromCloud(db, userId) {
       const localProgram =
         localProgramsByCloudId.get(cloudProgramId) ??
         localProgramsBySyncId.get(cloudSyncId) ??
-        acceptLocalIdMatch(localProgramsByRemoteLocalId.get(comparableCloudProgram.local_program_id), cloudSyncId) ??
+        acceptNumberMatch(localProgramsByRemoteLocalId.get(comparableCloudProgram.local_program_id), cloudProgram, PROGRAM_CLOUD_TABLE) ??
         null;
 
       if (isCloudSnapshotDeleted(cloudProgram)) {

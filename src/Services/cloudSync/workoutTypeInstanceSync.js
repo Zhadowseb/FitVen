@@ -8,7 +8,6 @@ import { startBackgroundSync } from "@services/syncScheduler";
 import { notifyWorkoutDataChanged } from "@utils/workoutDataEvents";
 import { createStartedFromCloudColumn } from "@utils/startedFrom";
 import {
-  acceptLocalIdMatch,
   isConfirmedCloudDelete,
   normalizeDeletedAt,
   normalizeSyncId,
@@ -41,7 +40,12 @@ import {
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
 import { getAuthenticatedUserId } from "./syncUser";
-import { clearInheritedMark, loadRowsToMatch, settleParent } from "./takenCloudRows";
+import {
+  acceptNumberMatch,
+  clearInheritedMark,
+  loadRowsToMatch,
+  settleParent,
+} from "./takenCloudRows";
 import { loadQueuedDeletes, loadRowsUnder } from "./ownDeletes";
 import { syncDaysWithCloud } from "./daySync";
 
@@ -371,8 +375,8 @@ async function reconcileWorkoutTypeInstancesFromCloud(db, userId) {
       let localWorkout =
         localWorkoutsByCloudId.get(cloudWorkoutTypeInstanceId) ??
         localWorkoutsBySyncId.get(cloudSyncId) ??
-        acceptLocalIdMatch(localWorkoutsByRemoteLocalId.get(localWorkoutTypeInstanceId), cloudSyncId) ??
-        acceptLocalIdMatch(localWorkoutsByLocalId.get(localWorkoutTypeInstanceId), cloudSyncId) ??
+        acceptNumberMatch(localWorkoutsByRemoteLocalId.get(localWorkoutTypeInstanceId), cloudWorkout, WORKOUT_TYPE_INSTANCE_CLOUD_TABLE) ??
+        acceptNumberMatch(localWorkoutsByLocalId.get(localWorkoutTypeInstanceId), cloudWorkout, WORKOUT_TYPE_INSTANCE_CLOUD_TABLE) ??
         null;
 
       if (isCloudSnapshotDeleted(cloudWorkout)) {

@@ -6,7 +6,6 @@ import { programRepository } from "@repository";
 import { withTransaction } from "@services/shared";
 import { startBackgroundSync } from "@services/syncScheduler";
 import {
-  acceptLocalIdMatch,
   isConfirmedCloudDelete,
   normalizeDeletedAt,
   normalizeSyncId,
@@ -40,7 +39,12 @@ import {
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
 import { getAuthenticatedUserId } from "./syncUser";
-import { clearInheritedMark, loadRowsToMatch, settleParent } from "./takenCloudRows";
+import {
+  acceptNumberMatch,
+  clearInheritedMark,
+  loadRowsToMatch,
+  settleParent,
+} from "./takenCloudRows";
 import { loadQueuedDeletes, loadRowsUnder } from "./ownDeletes";
 import { syncMicrocyclesWithCloud } from "./microcycleSync";
 
@@ -287,6 +291,21 @@ async function reconcileDaysFromCloud(db, userId) {
     }
   }
 
+  // Two phones can each have made a day for the same date. Once both are in the
+  // cloud they are two, and both are kept: the workouts of one that is dropped
+  // have no day to lie on here, and never arrive. A day that is not uploaded yet
+  // joins the one that is there.
+  const liveCloudDayIds = new Set(
+    (cloudDays ?? []).filter((day) => !isCloudSnapshotDeleted(day)).map((day) => Number(day.id))
+  );
+  const findDayByIdentity = (cloudDayId, identityKey, isStandalone) => {
+    const localDay = identityKey ? localDaysByIdentityKey.get(identityKey) : null;
+    const linkedId = resolveSideBySideCloudId(localDay, "cloud_day_id");
+    const isAnother = linkedId !== cloudDayId && liveCloudDayIds.has(linkedId);
+
+    return isStandalone && isAnother ? null : localDay;
+  };
+
   let downloadedCount = 0;
   const pendingDeletionAcks = [];
 
@@ -360,9 +379,9 @@ async function reconcileDaysFromCloud(db, userId) {
       let localDay =
         localDaysByCloudId.get(cloudDayId) ??
         localDaysBySyncId.get(cloudSyncId) ??
-        acceptLocalIdMatch(localDaysByRemoteLocalId.get(localDayId), cloudSyncId) ??
-        acceptLocalIdMatch(localDaysByLocalId.get(localDayId), cloudSyncId) ??
-        (identityKey ? localDaysByIdentityKey.get(identityKey) : null) ??
+        acceptNumberMatch(localDaysByRemoteLocalId.get(localDayId), cloudDay, DAY_CLOUD_TABLE) ??
+        acceptNumberMatch(localDaysByLocalId.get(localDayId), cloudDay, DAY_CLOUD_TABLE) ??
+        findDayByIdentity(cloudDayId, identityKey, isStandaloneCloudDay) ??
         null;
 
       if (isCloudSnapshotDeleted(cloudDay)) {

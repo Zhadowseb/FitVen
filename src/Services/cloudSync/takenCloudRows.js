@@ -14,9 +14,9 @@
 // A record that was deleted on another phone, after its cloud row had been taken
 // over, comes back this way: the cloud no longer knows it was deleted. Chosen on
 // purpose - one delete too many to do again, rather than a workout lost.
-import { FIRST_REAL_VERSION, isMadeUpSyncId } from "@database/madeUpSyncIds";
 import { cloudRowRepository } from "@repository";
 import {
+  acceptLocalIdMatch,
   isInheritedCloudDelete,
   normalizeDeletedAt,
   normalizeSyncId,
@@ -24,7 +24,13 @@ import {
   syncIdsAllowSameRecord,
 } from "@utils/syncUtils";
 import { buildSnapshot, normalizeOptionalInteger } from "./cloudSyncFields";
-import { findRowsToSendAgain } from "./goneCloudRows";
+import { findGoneCloudIds } from "./goneCloudRows";
+import {
+  MAYBE_NOT_KNOWN,
+  hasMadeUpSyncId,
+  isMadeUpAndUntouched,
+  saysWhatItSaid,
+} from "./madeUpSyncIds";
 import { loadQueuedDeletes } from "./ownDeletes";
 
 // What says which one of its kind a record is, by the table's name in the cloud.
@@ -43,25 +49,15 @@ const IDENTITY = {
 };
 
 /**
- * Whether this row's sync id was made up on this phone. Start-up gives a row
- * without one a random id too, and every phone makes up its own for the same
- * record (Database/madeUpSyncIds.js).
- */
-function hasMadeUpSyncId(localRow) {
-  return (
-    normalizeSyncVersion(localRow?.sync_version, 0) < FIRST_REAL_VERSION ||
-    isMadeUpSyncId(localRow?.sync_id)
-  );
-}
-
-/**
  * Whether a phone's row and the cloud row it points at are the same record.
  * `parentCloudId` is the cloud row the phone's row lies under.
  *
  * A made-up sync id says nothing, so for a row that has one it is decided by
  * what the two are: the same date, name or number, in the same place. Without
  * that, a row from before sync ids would be doubled as soon as another phone
- * had edited it.
+ * had edited it. But two workouts can have the same date and type. So when this
+ * phone's row is edited, the cloud must still say what it said before that:
+ * taken for the other's, one of the two would be written over.
  */
 export function isSameCloudRecord({ tableName, localRow, cloudRow, parentCloudId = null }) {
   if (syncIdsAllowSameRecord(localRow?.sync_id, cloudRow?.sync_id)) {
@@ -80,8 +76,12 @@ export function isSameCloudRecord({ tableName, localRow, cloudRow, parentCloudId
   const differs = (first, second) => first !== null && second !== null && first !== second;
   const theirParent = parentKey ? normalizeOptionalInteger(cloudRow?.[parentKey], null) : null;
 
+  const isAlike = isMadeUpAndUntouched(localRow)
+    ? !keys.some((key) => differs(mine[key] ?? null, theirs[key] ?? null))
+    : saysWhatItSaid(tableName, localRow, cloudRow);
+
   return (
-    !keys.some((key) => differs(mine[key] ?? null, theirs[key] ?? null)) &&
+    isAlike &&
     // A parent without a cloud row is known: theirs is another.
     (theirParent === null || normalizeOptionalInteger(parentCloudId, null) === theirParent)
   );
@@ -91,6 +91,21 @@ export function isSameCloudRecord({ tableName, localRow, cloudRow, parentCloudId
 export function acceptCloudIdMatch(localRow, cloudRow, { tableName, parentCloudId = null }) {
   return localRow && isSameCloudRecord({ tableName, localRow, cloudRow, parentCloudId })
     ? localRow
+    : null;
+}
+
+/**
+ * The row a pull found by its number on a phone, or null. The number is only how
+ * a phone once counted, and every phone counts from one. So it may find a row
+ * that has no cloud row yet, and never one that came from another: with an old
+ * cloud row without a sync id nothing else would tell the two apart.
+ */
+export function acceptNumberMatch(localRow, cloudRow, tableName) {
+  const { cloudId } = cloudRowRepository.readCloudLink(tableName, localRow);
+  const linkedId = normalizeOptionalInteger(cloudId, null) || null;
+
+  return linkedId === null || linkedId === normalizeOptionalInteger(cloudRow?.id, null)
+    ? acceptLocalIdMatch(localRow, cloudRow?.sync_id)
     : null;
 }
 
@@ -117,10 +132,6 @@ async function sharesSyncIdOnly(db, { tableName, localRow, cloudRow }) {
   const { localId } = cloudRowRepository.readCloudLink(tableName, localRow);
   return cloudRowRepository.isOutsidePrograms(db, tableName, localId);
 }
-
-// Columns the cloud may not have yet, or an older app left empty: not known,
-// rather than different.
-const MAYBE_NOT_KNOWN = new Set(["weight_mode", "rest_counted", "started_from"]);
 
 /** Whether a phone's row and a cloud row say the same, wherever they lie. */
 function saysTheSame({ tableName, localRow, cloudRow }) {
@@ -225,8 +236,7 @@ export async function letGoOfStaleLink(db, { tableName, localRow }) {
 }
 
 /**
- * Rows here whose cloud row is gone let go of it, unless another phone seems to
- * have deleted it (goneCloudRows.js). A row on its way up goes anyway. Not while a
+ * Rows here whose cloud row is gone let go of it (goneCloudRows.js). Not while a
  * delete of that row is waiting: it could find the new one by its sync id.
  * -> whether any did.
  */
@@ -251,19 +261,21 @@ async function letGoOfGoneRows(db, { tableName, userId, cloudRows, localRows }) 
     }
   }
 
-  const sendAgain = await findRowsToSendAgain(db, {
+  const gone = await findGoneCloudIds(db, {
     tableName,
     userId,
-    candidates,
+    cloudIds: [...candidates.values()],
     witnessId: normalizeOptionalInteger(cloudRows?.[0]?.id, null),
     tables: Object.keys(IDENTITY),
   });
 
-  for (const localId of sendAgain) {
-    await cloudRowRepository.letGoOfCloudRow(db, tableName, localId);
+  for (const [localId, id] of candidates) {
+    if (gone.has(id)) {
+      await cloudRowRepository.letGoOfCloudRow(db, tableName, localId);
+    }
   }
 
-  return sendAgain.length > 0;
+  return gone.size > 0;
 }
 
 /**

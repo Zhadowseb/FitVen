@@ -48,7 +48,7 @@ import {
   restCountedColumn,
   setDecimalColumns,
 } from "./cloudSync/cloudSyncShared";
-import { acceptCloudIdMatch } from "./cloudSync/takenCloudRows";
+import { acceptCloudIdMatch, acceptNumberMatch } from "./cloudSync/takenCloudRows";
 import {
   hasSetDecimals,
   resolveCloudSetDecimals,
@@ -57,7 +57,6 @@ import { carriedRestOf, withKnownRestCounted } from "@utils/restCountUp";
 import { withTransaction } from "./shared";
 import * as restCountUpService from "./restCountUpService";
 import {
-  acceptLocalIdMatch,
   isConfirmedCloudDelete,
   syncIdsAllowSameRecord,
   createNextSyncVersion,
@@ -3691,7 +3690,7 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
       }
 
       // By the sync id, then the cloud id, and only then by a local id - and a
-      // local id only when the sync ids agree (acceptLocalIdMatch): a phone
+      // local id only when nothing else speaks against (acceptNumberMatch): a phone
       // that started over reuses the numbers of the old phone's rows.
       const cloudExerciseSyncId = normalizeSyncId(cloudExercise?.sync_id);
       const localExercise =
@@ -3700,13 +3699,15 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
           tableName: EXERCISE_INSTANCE_CLOUD_TABLE,
           parentCloudId: cloudWorkoutTypeInstanceId,
         }) ??
-        acceptLocalIdMatch(
+        acceptNumberMatch(
           localExercisesByRemoteLocalId.get(remoteLocalExerciseInstanceId),
-          cloudExerciseSyncId
+          cloudExercise,
+          EXERCISE_INSTANCE_CLOUD_TABLE
         ) ??
-        acceptLocalIdMatch(
+        acceptNumberMatch(
           localExercisesByLocalId.get(remoteLocalExerciseInstanceId),
-          cloudExerciseSyncId
+          cloudExercise,
+          EXERCISE_INSTANCE_CLOUD_TABLE
         ) ??
         null;
 
@@ -3986,8 +3987,8 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
           tableName: SET_CLOUD_TABLE,
           parentCloudId: cloudExerciseInstanceId,
         }) ??
-        acceptLocalIdMatch(localSetsByRemoteLocalId.get(remoteLocalSetId), cloudSetSyncId) ??
-        acceptLocalIdMatch(localSetsByLocalId.get(remoteLocalSetId), cloudSetSyncId) ??
+        acceptNumberMatch(localSetsByRemoteLocalId.get(remoteLocalSetId), cloudSet, SET_CLOUD_TABLE) ??
+        acceptNumberMatch(localSetsByLocalId.get(remoteLocalSetId), cloudSet, SET_CLOUD_TABLE) ??
         null;
 
       if (

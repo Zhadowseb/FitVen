@@ -278,6 +278,8 @@ const LISTS = {
   "is lost": () => listKeys().forEach((key) => delete stored[key]),
   "is cut off half way": () => listKeys().forEach((key) => { stored[key] = stored[key].slice(0, 5); }),
   "is not a list": () => listKeys().forEach((key) => { stored[key] = "{\"a\":[1,2"; }),
+  "has no prints": () => listKeys().forEach((key) => { stored[key] = stored[key].replace(/:[^ ]*/g, ""); }),
+  "has its prints cut off": () => listKeys().forEach((key) => { stored[key] = stored[key].replace(/:([^ ]{3})[^ ]*/g, ":$1"); }),
   "is another account's": () => listKeys().forEach((key) => { stored[`${LIST}.other`] = stored[key]; delete stored[key]; }),
   "cannot be written": () => breakStorage(true),
 };
@@ -294,7 +296,7 @@ for (const [name, happens] of Object.entries(LISTS)) {
       await initializeDatabase(B);
       editOn(B, level, row);
       happens();
-      load("src/Database/madeUpSyncIds.js").forgetMadeUpSyncIds();
+      load("src/Services/cloudSync/madeUpSyncIds.js").forgetMadeUpSyncIds();
       await initializeDatabase(B);
       await sync("B", B, 3);
       await sync("A", A, 2);
@@ -318,7 +320,7 @@ cases["the app stops between start-up and writing the list down: the next start 
   breakStorage(true);
   await initializeDatabase(B);
   breakStorage(false);
-  load("src/Database/madeUpSyncIds.js").forgetMadeUpSyncIds();
+  load("src/Services/cloudSync/madeUpSyncIds.js").forgetMadeUpSyncIds();
   await initializeDatabase(B);
   editOn(B, level, row);
   await sync("B", B, 2);
@@ -326,6 +328,92 @@ cases["the app stops between start-up and writing the list down: the next start 
   assert.deepStrictEqual(counts(), before);
   await assertAtRest({ A, B }, "written down at the second start");
 };
+
+// Two workouts of one date and type: an old one without a sync id, and one that
+// took its cloud row over. The old one is edited here after start-up.
+for (const editedLast of ["the phone's", "the cloud's"]) {
+  cases[`a workout with a made-up id is edited, its cloud row is another's of the same date and type, and ${editedLast} is the newest`] = async () => {
+    const { A, B } = await twoPhones();
+    const id = await looseWorkout("B", B, "Mine", new Date(2030, 5, 6));
+    await sync("B", B, 2);
+    const [mine] = local(B, "SELECT * FROM Workout_Type_Instance WHERE workout_id = ?", id);
+    const names = localNames(B, id);
+    run(B, "UPDATE Workout_Type_Instance SET sync_id = NULL, sync_version = 0 WHERE workout_id = ?", id);
+    await initializeDatabase(B);
+    const place = cloudRow("workout_type_instance", mine.cloud_id);
+    Object.assign(place, { sync_id: "theirs", label: "Theirs", sync_version: now(), local_workout_type_instance_id: 900 });
+    run(B, "UPDATE Workout_Type_Instance SET note = NULL, label = 'Mine, edited', needs_sync = 1, sync_version = ? WHERE workout_id = ?".replace("note = NULL, ", ""), now(), id);
+    if (editedLast === "the cloud's") place.sync_version = now();
+    await sync("B", B, 3);
+    await sync("A", A, 2);
+    for (const db of [A, B]) {
+      const labels = local(db, "SELECT label FROM Workout_Type_Instance").map((row) => row.label);
+      assert.ok(labels.includes("Mine, edited"), "the phone's was written over");
+      assert.ok(labels.includes("Theirs"), "the cloud's was written over");
+      const [found] = local(db, "SELECT workout_id AS id FROM Workout_Type_Instance WHERE label = 'Mine, edited'");
+      assert.deepStrictEqual(localNames(db, found.id), names, "its exercises");
+      assertInCloud(db, "two of one date");
+    }
+    await assertAtRest({ A, B }, "two of one date");
+  };
+}
+
+cases["two phones made a loose day for the same date: a new phone gets the workouts of both"] = async () => {
+  const { A, B } = await twoPhones();
+  const date = new Date(2030, 5, 6);
+  await looseWorkout("A", A, "First", date);
+  await sync("A", A, 2);
+  const [first] = local(A, "SELECT d.* FROM Day d JOIN Workout_Type_Instance w ON w.day_id = d.day_id WHERE w.label = 'First'");
+  // An older build uploaded the second as a day of its own.
+  const id = await looseWorkout("A", A, "Second", date);
+  await sync("A", A, 2);
+  const [workout] = local(A, "SELECT * FROM Workout_Type_Instance WHERE workout_id = ?", id);
+  rows("Day").push({ ...cloudRow("Day", first.cloud_id), id: 9999, sync_id: "day-two", local_day_id: 901 });
+  Object.assign(cloudRow("workout_type_instance", workout.cloud_id), { cloud_day_id: 9999, sync_version: workout.sync_version + 1 });
+  const C = await startPhone();
+  await sync("C", C, 2);
+  await sync("B", B, 2);
+  for (const db of [C, B]) {
+    const labels = local(db, "SELECT label FROM Workout_Type_Instance WHERE date = '06.06.2030' ORDER BY 1").map((row) => row.label);
+    assert.deepStrictEqual(labels, ["First", "Second"]);
+  }
+  assert.strictEqual(rows("Day").filter((day) => day.date === cloudRow("Day", first.cloud_id).date && !day.is_deleting).length, 2, "a day was removed");
+  await sync("A", A, 2);
+  await sync("B", B);
+  await assertAtRest({ A, B, C }, "two days of one date");
+};
+
+// Every phone counts from one, so two cloud rows can carry the same number, and
+// one from before sync ids has nothing else to tell it by.
+for (const idless of ["the first", "the second", "every row"]) {
+  cases[`rows with the same numbers in the cloud, ${idless} without a sync id: a new phone gets both`] = async () => {
+    await twoPhones();
+    seedWorkout({ id: 31, number: 7, date: "2030-02-01", exercises: [[41, "Exercise G", 11], [42, "Exercise H", 12]] });
+    seedWorkout({ id: 51, number: 7, date: "2030-02-02", exercises: [[61, "Exercise I", 13], [62, "Exercise J", 14]] });
+    for (const level of LEVELS) {
+      rows(level.cloud).forEach((row, index) => {
+        const date = level.cloud === "Day" || level.cloud === "workout_type_instance" ? row.date : null;
+        const isFirst = date === "2030-02-01" || [41, 42].includes(row.id) || [41, 42].includes(row.cloud_exercise_instance_id);
+        const isSecond = date === "2030-02-02" || [61, 62].includes(row.id) || [61, 62].includes(row.cloud_exercise_instance_id);
+        const number = Object.keys(row).find((key) => key.startsWith("local_") && key !== "local_watchers");
+        if (level.cloud === "exercise_instance" || level.cloud === "set") row[number] = 1 + (index % 2);
+        if (idless === "every row" || (idless === "the first" ? isFirst : isSecond)) Object.assign(row, { sync_id: null, sync_version: 1 });
+      });
+    }
+    const C = await startPhone();
+    await sync("C", C, 3);
+    const D = await startPhone();
+    await sync("D", D, 3);
+    for (const db of [C, D]) {
+      const found = local(db, "SELECT workout_id AS id, date FROM Workout_Type_Instance ORDER BY date");
+      const names = (date) => localNames(db, found.find((row) => row.date === date).id);
+      assert.deepStrictEqual(names("01.02.2030"), ["Exercise G 11", "Exercise H 12"]);
+      assert.deepStrictEqual(names("02.02.2030"), ["Exercise I 13", "Exercise J 14"]);
+      assert.strictEqual(found.length, rows("workout_type_instance").length);
+    }
+    await assertAtRest({ C, D }, "the same numbers");
+  };
+}
 
 const OLD_WORKOUT = "w11";
 const OLD_NAMES = ["Exercise B 10", "Exercise C 5"];
@@ -611,59 +699,31 @@ const LOOSE = {
   Set: "exercise_instance_id IN (SELECT exercise_instance_id FROM Exercise_Instance WHERE workout_type_instance_id = ?)",
 };
 
-// With another phone about, a gone row is as a rule one that was deleted there.
+// Another phone in the list may have deleted it. But a phone that started over is
+// a new one to the cloud, and its earlier self stands there too. In doubt it goes
+// up: a deleted row that comes back is better than a newest one no other phone has.
 for (const level of LEVELS.slice(3)) {
-  for (const wasTaken of [true, false]) {
-    cases[`${level.local} gone from the cloud, with another phone: ${wasTaken ? "it had an old one's place, and goes up again" : "it stays here, and stays gone there"}`] = async () => {
+  for (const who of ["another phone", "its own earlier self"]) {
+    cases[`${level.local} gone from the cloud, with ${who} in the cloud's list of phones: it goes up again`] = async () => {
       const { A, B } = await twoPhones();
-      const dates = [new Date(2030, 4, 5), new Date(2030, 5, 6)];
-      // An old one's place: the newer workout has the lower numbers.
-      const [older, newer] = wasTaken ? [...dates].reverse() : dates;
-      await looseWorkout("B", B, "One", older);
-      const id = await looseWorkout("B", B, "Two", newer);
-      const target = wasTaken ? id - 1 : id;
+      const target = await looseWorkout("B", B, "One", new Date(2030, 4, 5));
       await sync("B", B, 2);
-      await sync("A", A, 2);
+      if (who === "another phone") await sync("A", A, 2);
+      else rows(WATCHERS).forEach((each) => { if (each.device_id === "A") each.device_id = "before"; });
       const row = local(B, `SELECT * FROM "${level.local}" WHERE ${LOOSE[level.local]}`, target)[0];
       const before = counts();
       const names = localNames(B, target);
       removeFromCloud(level, row.cloud_id);
-      const without = counts();
       await sync("B", B, 3);
       assert.deepStrictEqual(localNames(B, target), names, "lost on the phone");
-      assert.deepStrictEqual(counts(), wasTaken ? before : without);
-      if (wasTaken) assertInCloud(B, "it had another's place");
+      assert.deepStrictEqual(counts(), before);
+      assertInCloud(B, "it was gone");
+      const C = await startPhone();
+      await sync("C", C, 2);
+      assert.deepStrictEqual(localNames(C, local(C, "SELECT workout_id AS id FROM Workout_Type_Instance WHERE label = 'One'")[0].id), names, "a new phone");
       await assertAtRest({ B }, "a gone row");
     };
   }
-}
-
-// A phone tells the cloud what it holds when it downloads all of it. Until then a
-// delete on another phone takes the row outright, and no mark is left to see.
-for (const what of ["workout", "exercise", "set"]) {
-  cases[`a ${what} deleted on the other phone before this one had told that it held it stays deleted`] = async () => {
-    const { A, B } = await twoPhones();
-    const id = await looseWorkout("B", B, "Fresh", new Date(2030, 5, 6));
-    await sync("A", A);
-    const theirs = local(A, "SELECT workout_id AS id FROM Workout_Type_Instance WHERE label = 'Fresh'")[0].id;
-    const exercise = local(A, "SELECT exercise_instance_id AS id FROM Exercise_Instance WHERE workout_type_instance_id = ?", theirs)[0].id;
-    forgetOtherPhones("A");
-    usePhone("A");
-    if (what === "workout") await programService.deleteWorkout(A, theirs);
-    if (what === "exercise") await weightliftingService.deleteExercise(A, exercise);
-    if (what === "set") await weightliftingService.deleteSet(A, local(A, "SELECT sets_id AS id FROM \"Set\" WHERE exercise_instance_id = ?", exercise)[0].id);
-    await settle();
-    await sync("A", A);
-    const level = LEVELS[{ workout: 4, exercise: 5, set: 6 }[what]];
-    const deleted = local(B, `SELECT sync_id FROM "${level.local}" WHERE ${LOOSE[level.local]}`, id)[0].sync_id;
-    assert.ok(!rows(level.cloud).some((row) => row.sync_id === deleted), "the test needs the row to be gone outright");
-    const before = counts();
-    await sync("B", B, 3);
-    await sync("A", A, 2);
-    assert.deepStrictEqual(counts(), before, "it came back in the cloud");
-    assert.ok(!local(A, `SELECT 1 FROM "${level.local}" WHERE sync_id = ?`, deleted).length, "it came back on the phone it was deleted on");
-    await assertAtRest({ A, B }, "a delete");
-  };
 }
 
 cases["only the program's own row is gone, and it was the only one"] = async () => {

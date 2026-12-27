@@ -5,16 +5,9 @@
 // phone alone, marked as uploaded. Such a row goes up again as a new one.
 //
 // A row that is there but marked as deleted is not gone: that is a delete from
-// another phone. But a delete also takes the row outright when no other phone
-// has told the cloud that it holds it, and a phone only tells for exercises and
-// sets when it downloads them all. So with two phones a gone row is as a rule
-// one that was deleted on the other, and it must not come back. It goes up again
-// when that cannot be it: no other phone has been signed in, something is still
-// there under it, or the row was in another's place. In doubt it is left as it
-// was: here, and not in the cloud.
+// another phone. One that a phone removed outright, as very old builds could,
+// looks the same as the fault and comes back. A double is better than a loss.
 import { supabase } from "@database/supaBaseClient";
-import { cloudRowRepository } from "@repository";
-import { getStableSyncDeviceId } from "@utils/deviceIdentity";
 import { normalizeOptionalInteger } from "./cloudSyncFields";
 import { getAuthenticatedUserId } from "./syncUser";
 
@@ -88,7 +81,7 @@ async function askForCloudIds(db, { tableName, userId, cloudIds, witnessId, tabl
  * what a wrong session looks like. The next thing the person logs goes up, and
  * from then on there is a row to tell by.
  */
-async function findGoneCloudIds(db, { cloudIds, ...where }) {
+export async function findGoneCloudIds(db, { cloudIds, ...where }) {
   const key = `${where.userId}|${where.tableName}`;
   const existing = knownToExist.get(key) ?? new Set();
   const unknown = [...new Set(cloudIds)].filter((id) => !existing.has(id));
@@ -118,88 +111,4 @@ async function findGoneCloudIds(db, { cloudIds, ...where }) {
   }
 
   return gone;
-}
-
-// The ones left in doubt, so that they are asked for once. Until the app closes.
-const leftAlone = new Map();
-
-/** Whether another phone has told the cloud that it holds some of the user's rows, or null. */
-async function hasOtherPhone(userId) {
-  const { data, error } = await supabase
-    .from("sync_local_watchers")
-    .select("device_id")
-    .eq("user_id", userId)
-    .neq("device_id", await getStableSyncDeviceId())
-    .limit(1);
-
-  return error ? null : data.length > 0;
-}
-
-/** The ones of `cloudIds` that still have rows under them: a delete takes those first. */
-async function findWithRowsUnder({ tableName, userId, cloudIds }) {
-  const link = cloudRowRepository.getChildLink(tableName);
-
-  if (!link || !cloudIds.length) {
-    return new Set();
-  }
-
-  const { data, error } = await supabase
-    .from(link.tableName)
-    .select(`${link.foreignKey}, is_deleting, deleted_at`)
-    .eq("user_id", userId)
-    .in(link.foreignKey, cloudIds);
-
-  return new Set(
-    (error ? [] : data ?? [])
-      .filter((row) => !row.is_deleting && !row.deleted_at)
-      .map((row) => normalizeOptionalInteger(row[link.foreignKey], null))
-  );
-}
-
-/**
- * The rows that go up again, of `candidates`: a Map from the id of a row here
- * to the id of its cloud row. -> ids of rows here.
- */
-export async function findRowsToSendAgain(db, { candidates, ...where }) {
-  const key = `${where.userId}|${where.tableName}`;
-  const left = leftAlone.get(key) ?? new Set();
-  const asked = [...candidates].filter(([, cloudId]) => !left.has(cloudId));
-  const gone = await findGoneCloudIds(db, {
-    ...where,
-    cloudIds: asked.map(([, cloudId]) => cloudId),
-  });
-  const localIds = asked.filter(([, cloudId]) => gone.has(cloudId)).map(([localId]) => localId);
-
-  if (!localIds.length) {
-    return [];
-  }
-
-  const isOtherPhone = await hasOtherPhone(where.userId);
-
-  if (!isOtherPhone) {
-    return isOtherPhone === null ? [] : localIds;
-  }
-
-  const sendAgain = [];
-
-  leftAlone.set(key, left);
-
-  for (let start = 0; start < localIds.length; start += IDS_PER_REQUEST) {
-    const some = localIds.slice(start, start + IDS_PER_REQUEST);
-    const inOthersPlace = await cloudRowRepository.getRowsInOthersPlace(db, where.tableName, some);
-    const withRowsUnder = await findWithRowsUnder({
-      ...where,
-      cloudIds: some.map((localId) => candidates.get(localId)),
-    });
-
-    for (const localId of some) {
-      if (inOthersPlace.includes(localId) || withRowsUnder.has(candidates.get(localId))) {
-        sendAgain.push(localId);
-      } else {
-        left.add(candidates.get(localId));
-      }
-    }
-  }
-
-  return sendAgain;
 }

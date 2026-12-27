@@ -9,7 +9,6 @@ import { notifyWorkoutDataChanged } from "@utils/workoutDataEvents";
 import { hasSetDecimals, resolveCloudSetDecimals } from "@utils/setDecimals";
 import { withKnownRestCounted } from "@utils/restCountUp";
 import {
-  acceptLocalIdMatch,
   isConfirmedCloudDelete,
   normalizeDeletedAt,
   normalizeSyncId,
@@ -44,7 +43,12 @@ import {
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
 import { getAuthenticatedUserId } from "./syncUser";
-import { clearInheritedMark, loadRowsToMatch, settleParent } from "./takenCloudRows";
+import {
+  acceptNumberMatch,
+  clearInheritedMark,
+  loadRowsToMatch,
+  settleParent,
+} from "./takenCloudRows";
 import { loadQueuedDeletes } from "./ownDeletes";
 import { syncExerciseInstancesWithCloud } from "./exerciseInstanceSync";
 
@@ -347,8 +351,8 @@ export async function reconcileSetsFromCloud(db, userId) {
       let localSet =
         localSetsBySyncId.get(cloudSyncId) ??
         localSetsByCloudId.get(cloudSetId) ??
-        acceptLocalIdMatch(localSetsByRemoteLocalId.get(localSetId), cloudSyncId) ??
-        acceptLocalIdMatch(localSetsByLocalId.get(localSetId), cloudSyncId) ??
+        acceptNumberMatch(localSetsByRemoteLocalId.get(localSetId), cloudSet, SET_CLOUD_TABLE) ??
+        acceptNumberMatch(localSetsByLocalId.get(localSetId), cloudSet, SET_CLOUD_TABLE) ??
         null;
 
       // A cloud row that does not say whether its rest was counted keeps the

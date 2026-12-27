@@ -7,7 +7,6 @@ import { runningSchemaSql } from './schema/running';
 import { locationSchemaSql } from './schema/location';
 import { stepsSchemaSql } from './schema/steps';
 import { SQLITE_UUID_SQL } from "../Utils/syncUtils";
-import { rememberMadeUpSyncIds } from "./madeUpSyncIds";
 import { withTransaction } from "./transaction";
 
 const DEFAULT_WORKOUT_TYPES = [
@@ -1678,6 +1677,27 @@ async function repairCloudParentForeignKeySyncState(db) {
 
     await setAppMetadataValue(db, metadataKey, "done");
   });
+}
+
+// Few phones have such rows, and only then is the sync's code needed here.
+async function rememberMadeUpSyncIds(db) {
+  const found = await db.getFirstAsync(
+    `SELECT 1 AS found WHERE ${[
+      "Program",
+      "Mesocycle",
+      "Microcycle",
+      "Day",
+      "Workout_Type_Instance",
+      "Exercise_Instance",
+      "Set",
+    ]
+      .map((table) => `EXISTS (SELECT 1 FROM "${table}" WHERE cloud_id IS NOT NULL AND sync_version < 1000000)`)
+      .join(" OR ")};`
+  );
+
+  if (found) {
+    await require("../Services/cloudSync/madeUpSyncIds").rememberMadeUpSyncIds(db);
+  }
 }
 
 export async function initializeDatabase(db) {

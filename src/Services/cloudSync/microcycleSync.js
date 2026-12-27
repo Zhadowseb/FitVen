@@ -6,7 +6,6 @@ import { programRepository } from "@repository";
 import { withTransaction } from "@services/shared";
 import { startBackgroundSync } from "@services/syncScheduler";
 import {
-  acceptLocalIdMatch,
   isConfirmedCloudDelete,
   normalizeDeletedAt,
   normalizeSyncId,
@@ -37,7 +36,12 @@ import {
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
 import { getAuthenticatedUserId } from "./syncUser";
-import { clearInheritedMark, loadRowsToMatch, settleParent } from "./takenCloudRows";
+import {
+  acceptNumberMatch,
+  clearInheritedMark,
+  loadRowsToMatch,
+  settleParent,
+} from "./takenCloudRows";
 import { loadQueuedDeletes, loadRowsUnder } from "./ownDeletes";
 import { syncMesocyclesWithCloud } from "./mesocycleSync";
 
@@ -277,7 +281,7 @@ async function reconcileMicrocyclesFromCloud(db, userId) {
       let localMicrocycle =
         localMicrocyclesByCloudId.get(cloudMicrocycleId) ??
         localMicrocyclesBySyncId.get(cloudSyncId) ??
-        acceptLocalIdMatch(localMicrocyclesByLocalId.get(localMicrocycleId), cloudSyncId) ??
+        acceptNumberMatch(localMicrocyclesByLocalId.get(localMicrocycleId), cloudMicrocycle, MICROCYCLE_CLOUD_TABLE) ??
         null;
 
       if (isCloudSnapshotDeleted(cloudMicrocycle)) {
