@@ -62,3 +62,6 @@ export async function rememberMadeUpSyncIds(db) {
 export function isMadeUpSyncId(syncId) {
   return madeUp.has(shorten(syncId));
 }
+
+/** For the tests: as when the app has been closed. */
+export const forgetMadeUpSyncIds = () => madeUp.clear();

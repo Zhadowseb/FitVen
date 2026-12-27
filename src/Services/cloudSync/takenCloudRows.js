@@ -24,7 +24,7 @@ import {
   syncIdsAllowSameRecord,
 } from "@utils/syncUtils";
 import { buildSnapshot, normalizeOptionalInteger } from "./cloudSyncFields";
-import { findGoneCloudIds } from "./goneCloudRows";
+import { findRowsToSendAgain } from "./goneCloudRows";
 import { loadQueuedDeletes } from "./ownDeletes";
 
 // What says which one of its kind a record is, by the table's name in the cloud.
@@ -225,7 +225,8 @@ export async function letGoOfStaleLink(db, { tableName, localRow }) {
 }
 
 /**
- * Rows here whose cloud row is gone let go of it (goneCloudRows.js). Not while a
+ * Rows here whose cloud row is gone let go of it, unless another phone seems to
+ * have deleted it (goneCloudRows.js). A row on its way up goes anyway. Not while a
  * delete of that row is waiting: it could find the new one by its sync id.
  * -> whether any did.
  */
@@ -250,21 +251,19 @@ async function letGoOfGoneRows(db, { tableName, userId, cloudRows, localRows }) 
     }
   }
 
-  const gone = await findGoneCloudIds(db, {
+  const sendAgain = await findRowsToSendAgain(db, {
     tableName,
     userId,
-    cloudIds: [...candidates.values()],
+    candidates,
     witnessId: normalizeOptionalInteger(cloudRows?.[0]?.id, null),
     tables: Object.keys(IDENTITY),
   });
 
-  for (const [localId, id] of candidates) {
-    if (gone.has(id)) {
-      await cloudRowRepository.letGoOfCloudRow(db, tableName, localId);
-    }
+  for (const localId of sendAgain) {
+    await cloudRowRepository.letGoOfCloudRow(db, tableName, localId);
   }
 
-  return gone.size > 0;
+  return sendAgain.length > 0;
 }
 
 /**

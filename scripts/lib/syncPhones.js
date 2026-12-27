@@ -203,6 +203,8 @@ const auth = {
   onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
 };
 const stored = {};
+let storageWorks = true;
+const breakStorage = (isBroken) => { storageWorks = !isBroken; };
 stubModule("@supabase/supabase-js", {
   createClient: () => ({ auth, from, rpc: async () => ({ data: null, error: null }), functions: { invoke: async () => ({ data: null, error: null }) } }),
   processLock() {},
@@ -210,7 +212,7 @@ stubModule("@supabase/supabase-js", {
 stubModule("react-native", { Platform: { OS: "android" }, AppState: { addEventListener: () => ({ remove() {} }) }, I18nManager: {}, NativeModules: {} });
 stubModule("@react-native-async-storage/async-storage", {
   __esModule: true,
-  default: { getItem: async (key) => stored[key] ?? null, setItem: async (key, value) => { stored[key] = value; }, removeItem: async () => {}, getAllKeys: async () => [], multiRemove: async () => {} },
+  default: { getItem: async (key) => stored[key] ?? null, setItem: async (key, value) => { if (!storageWorks) throw new Error("the storage is full"); stored[key] = value; }, removeItem: async () => {}, getAllKeys: async () => [], multiRemove: async () => {} },
 });
 stubModule("expo-constants", { default: {} });
 stubModule("react-native-url-polyfill/auto", {});
@@ -317,7 +319,7 @@ const localNames = (db, workoutId) =>
 const cloudRow = (table, id) => rows(table).find((row) => row.id === id);
 
 module.exports = {
-  OLD_VERSION, USER, WATCHERS, capAnswers, cloud, cloudRow, enqueueSync, expireSession, failNextWrite, fullSync, load, localExercises, localNames,
+  OLD_VERSION, USER, WATCHERS, breakStorage, capAnswers, cloud, cloudRow, enqueueSync, expireSession, failNextWrite, fullSync, load, localExercises, localNames,
   openPhone, openWorkout, startPhone, prepareWorkoutForSummaryPost, programService, requestCount, rows,
-  seedWorkout, settle, signIn, usePhone, watchRequests, weightliftingService, writeCount,
+  seedWorkout, settle, signIn, stored, usePhone, watchRequests, weightliftingService, writeCount,
 };

@@ -12,8 +12,8 @@
 
 const assert = require("assert");
 const {
-  USER, capAnswers, cloud, cloudRow, enqueueSync, expireSession, failNextWrite, fullSync, load, localNames, openWorkout, programService,
-  rows, seedWorkout, settle, signIn, startPhone, usePhone, watchRequests, weightliftingService,
+  USER, WATCHERS, breakStorage, capAnswers, cloud, cloudRow, enqueueSync, expireSession, failNextWrite, fullSync, load, localNames, openWorkout, programService,
+  rows, seedWorkout, settle, signIn, stored, startPhone, usePhone, watchRequests, weightliftingService,
   writeCount,
 } = require("./lib/syncPhones");
 const { initializeDatabase } = load("src/Database/db.js");
@@ -270,6 +270,63 @@ for (const level of LEVELS) {
   }
 }
 
+// The list of made-up ids lies in the phone's storage, beside the database.
+// Without it an edited row can end up twice. Nothing may be lost or left behind.
+const LIST = "fitapp.made-up-sync-ids";
+const listKeys = () => Object.keys(stored).filter((key) => key.startsWith(LIST));
+const LISTS = {
+  "is lost": () => listKeys().forEach((key) => delete stored[key]),
+  "is cut off half way": () => listKeys().forEach((key) => { stored[key] = stored[key].slice(0, 5); }),
+  "is not a list": () => listKeys().forEach((key) => { stored[key] = "{\"a\":[1,2"; }),
+  "is another account's": () => listKeys().forEach((key) => { stored[`${LIST}.other`] = stored[key]; delete stored[key]; }),
+  "cannot be written": () => breakStorage(true),
+};
+for (const [name, happens] of Object.entries(LISTS)) {
+  for (const level of LEVELS.slice(4)) {
+    cases[`${level.local} with a made-up sync id is edited, and the list ${name}`] = async () => {
+      const { A, B } = await twoPhones();
+      const row = pick(B, level);
+      const things = (db) => local(db, "SELECT label FROM Workout_Type_Instance").map((each) => each.label);
+      const names = (db) => local(db, "SELECT workout_id AS id FROM Workout_Type_Instance ORDER BY 1").flatMap(({ id }) => localNames(db, id));
+      const [workouts, content] = [things(B), names(B)];
+      if (name === "cannot be written") happens();
+      run(B, `UPDATE "${level.local}" SET sync_id = NULL, sync_version = 0 WHERE ${level.id} = ?`, row[level.id]);
+      await initializeDatabase(B);
+      editOn(B, level, row);
+      happens();
+      load("src/Database/madeUpSyncIds.js").forgetMadeUpSyncIds();
+      await initializeDatabase(B);
+      await sync("B", B, 3);
+      await sync("A", A, 2);
+      breakStorage(false);
+      for (const db of [A, B]) {
+        for (const label of workouts) assert.ok(things(db).includes(level.edit[0] === "label" && label === "Workout X" ? "Edited" : label), "a workout is lost");
+        if (level.local !== "Set") for (const each of content) assert.ok(names(db).includes(each), "content is lost");
+        assertInCloud(db, "without the list");
+      }
+      await assertAtRest({ A, B }, "without the list");
+    };
+  }
+}
+
+cases["the app stops between start-up and writing the list down: the next start does it"] = async () => {
+  const { A, B } = await twoPhones();
+  const level = LEVELS[5];
+  const row = pick(B, level);
+  const before = counts();
+  run(B, `UPDATE "${level.local}" SET sync_id = NULL, sync_version = 0 WHERE ${level.id} = ?`, row[level.id]);
+  breakStorage(true);
+  await initializeDatabase(B);
+  breakStorage(false);
+  load("src/Database/madeUpSyncIds.js").forgetMadeUpSyncIds();
+  await initializeDatabase(B);
+  editOn(B, level, row);
+  await sync("B", B, 2);
+  await sync("A", A, 2);
+  assert.deepStrictEqual(counts(), before);
+  await assertAtRest({ A, B }, "written down at the second start");
+};
+
 const OLD_WORKOUT = "w11";
 const OLD_NAMES = ["Exercise B 10", "Exercise C 5"];
 const workoutBy = (db, syncId) => local(db, "SELECT workout_id AS id FROM Workout_Type_Instance WHERE sync_id = ?", syncId)[0]?.id;
@@ -517,9 +574,13 @@ function removeFromCloud(level, id) {
 const counts = () => LEVELS.map((level) => rows(level.cloud).length);
 const dirty = (db) => LEVELS.reduce((sum, level) => sum + local(db, `SELECT 1 FROM "${level.local}" WHERE needs_sync = 1`).length, 0);
 
+/** The other phone has never told the cloud what it holds. */
+const forgetOtherPhones = (name) => { cloud.tables[WATCHERS] = rows(WATCHERS).filter((row) => row.device_id === name); };
+
 for (const level of LEVELS) {
-  cases[`${level.local} gone from the cloud: it goes up again with all under it`] = async () => {
+  cases[`${level.local} gone from the cloud, and no other phone: it goes up again with all under it`] = async () => {
     const { A, B } = await twoPhones();
+    forgetOtherPhones("B");
     const row = pick(B, level);
     const before = counts();
     const tree = treeOf(B, level, row);
@@ -531,6 +592,77 @@ for (const level of LEVELS) {
     await sync("A", A, 2);
     assert.deepStrictEqual(counts(), before, "the other phone doubled it");
     await assertAtRest({ A, B }, "after it was gone");
+  };
+}
+
+/** A loose workout of `name`, with one exercise and one set. -> its id here. */
+async function looseWorkout(name, db, label, date) {
+  usePhone(name);
+  await programService.createQuickWorkout(db, { date, workoutType: "Resistance", label });
+  const [{ id }] = local(db, "SELECT max(workout_id) AS id FROM Workout_Type_Instance");
+  await weightliftingService.addExerciseToWorkout(db, { workoutId: id, exerciseName: "Exercise D" });
+  await settle();
+  return id;
+}
+const LOOSE = {
+  Day: "day_id IN (SELECT day_id FROM Workout_Type_Instance WHERE workout_id = ?)",
+  Workout_Type_Instance: "workout_id = ?",
+  Exercise_Instance: "workout_type_instance_id = ?",
+  Set: "exercise_instance_id IN (SELECT exercise_instance_id FROM Exercise_Instance WHERE workout_type_instance_id = ?)",
+};
+
+// With another phone about, a gone row is as a rule one that was deleted there.
+for (const level of LEVELS.slice(3)) {
+  for (const wasTaken of [true, false]) {
+    cases[`${level.local} gone from the cloud, with another phone: ${wasTaken ? "it had an old one's place, and goes up again" : "it stays here, and stays gone there"}`] = async () => {
+      const { A, B } = await twoPhones();
+      const dates = [new Date(2030, 4, 5), new Date(2030, 5, 6)];
+      // An old one's place: the newer workout has the lower numbers.
+      const [older, newer] = wasTaken ? [...dates].reverse() : dates;
+      await looseWorkout("B", B, "One", older);
+      const id = await looseWorkout("B", B, "Two", newer);
+      const target = wasTaken ? id - 1 : id;
+      await sync("B", B, 2);
+      await sync("A", A, 2);
+      const row = local(B, `SELECT * FROM "${level.local}" WHERE ${LOOSE[level.local]}`, target)[0];
+      const before = counts();
+      const names = localNames(B, target);
+      removeFromCloud(level, row.cloud_id);
+      const without = counts();
+      await sync("B", B, 3);
+      assert.deepStrictEqual(localNames(B, target), names, "lost on the phone");
+      assert.deepStrictEqual(counts(), wasTaken ? before : without);
+      if (wasTaken) assertInCloud(B, "it had another's place");
+      await assertAtRest({ B }, "a gone row");
+    };
+  }
+}
+
+// A phone tells the cloud what it holds when it downloads all of it. Until then a
+// delete on another phone takes the row outright, and no mark is left to see.
+for (const what of ["workout", "exercise", "set"]) {
+  cases[`a ${what} deleted on the other phone before this one had told that it held it stays deleted`] = async () => {
+    const { A, B } = await twoPhones();
+    const id = await looseWorkout("B", B, "Fresh", new Date(2030, 5, 6));
+    await sync("A", A);
+    const theirs = local(A, "SELECT workout_id AS id FROM Workout_Type_Instance WHERE label = 'Fresh'")[0].id;
+    const exercise = local(A, "SELECT exercise_instance_id AS id FROM Exercise_Instance WHERE workout_type_instance_id = ?", theirs)[0].id;
+    forgetOtherPhones("A");
+    usePhone("A");
+    if (what === "workout") await programService.deleteWorkout(A, theirs);
+    if (what === "exercise") await weightliftingService.deleteExercise(A, exercise);
+    if (what === "set") await weightliftingService.deleteSet(A, local(A, "SELECT sets_id AS id FROM \"Set\" WHERE exercise_instance_id = ?", exercise)[0].id);
+    await settle();
+    await sync("A", A);
+    const level = LEVELS[{ workout: 4, exercise: 5, set: 6 }[what]];
+    const deleted = local(B, `SELECT sync_id FROM "${level.local}" WHERE ${LOOSE[level.local]}`, id)[0].sync_id;
+    assert.ok(!rows(level.cloud).some((row) => row.sync_id === deleted), "the test needs the row to be gone outright");
+    const before = counts();
+    await sync("B", B, 3);
+    await sync("A", A, 2);
+    assert.deepStrictEqual(counts(), before, "it came back in the cloud");
+    assert.ok(!local(A, `SELECT 1 FROM "${level.local}" WHERE sync_id = ?`, deleted).length, "it came back on the phone it was deleted on");
+    await assertAtRest({ A, B }, "a delete");
   };
 }
 
