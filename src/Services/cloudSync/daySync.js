@@ -25,7 +25,6 @@ import {
   deleteLocalDayHierarchy,
   createParentCloudIdCache,
   ensureMicrocycleCloudIdentity,
-  getAuthenticatedUserId,
   getComparableDaySnapshot,
   getDayIdentityKey,
   getStandaloneDayIdentityKey,
@@ -40,7 +39,8 @@ import {
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
-import { loadRowsToMatch, sendPlaceAgain, settleParent } from "./takenCloudRows";
+import { getAuthenticatedUserId } from "./syncUser";
+import { clearInheritedMark, loadRowsToMatch, settleParent } from "./takenCloudRows";
 import { loadQueuedDeletes, loadRowsUnder } from "./ownDeletes";
 import { syncMicrocyclesWithCloud } from "./microcycleSync";
 
@@ -221,6 +221,7 @@ async function reconcileDaysFromCloud(db, userId) {
     programRepository.getProgramsForCloudSync(db),
     loadRowsToMatch(db, {
       tableName: DAY_CLOUD_TABLE,
+      userId,
       cloudRows: cloudDays,
       load: () => programRepository.getDaysForCloudSync(db),
     }),
@@ -377,6 +378,11 @@ async function reconcileDaysFromCloud(db, userId) {
 
         if (localDay) {
           if (shouldKeepLocalEntityForCloudTombstone(localDay, cloudDay)) {
+            await clearInheritedMark(db, {
+              tableName: DAY_CLOUD_TABLE,
+              localRow: localDay,
+              cloudRow: cloudDay,
+            });
             continue;
           }
 
@@ -477,12 +483,6 @@ async function reconcileDaysFromCloud(db, userId) {
             isSick: normalizedCloudDay.is_sick,
           });
           downloadedCount += applied ? 1 : 0;
-          await sendPlaceAgain(db, {
-            tableName: DAY_CLOUD_TABLE,
-            localRow: localDay,
-            parent: parentMicrocycle,
-            cloudParent,
-          });
         } else if (areComparableDaysEqual(comparableLocalDay, normalizedCloudDay)) {
           await programRepository.markDaySynced(db, {
             dayId: localDay.day_id,
@@ -593,7 +593,7 @@ async function reconcileDaysFromCloud(db, userId) {
 async function syncDaysWithCloudInternal(db) {
   await syncMicrocyclesWithCloud(db);
 
-  const userId = await getAuthenticatedUserId();
+  const userId = await getAuthenticatedUserId(db);
 
   if (!userId) {
     return {

@@ -29,7 +29,6 @@ import {
   createParentCloudIdCache,
   ensureDayCloudIdentity,
   ensureWorkoutTypeInstanceCloudIdentity,
-  getAuthenticatedUserId,
   getComparableWorkoutTypeInstanceSnapshot,
   isCloudSnapshotDeleted,
   isLeftoverCloudDelete,
@@ -41,7 +40,8 @@ import {
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
-import { loadRowsToMatch, sendPlaceAgain, settleParent } from "./takenCloudRows";
+import { getAuthenticatedUserId } from "./syncUser";
+import { clearInheritedMark, loadRowsToMatch, settleParent } from "./takenCloudRows";
 import { loadQueuedDeletes, loadRowsUnder } from "./ownDeletes";
 import { syncDaysWithCloud } from "./daySync";
 
@@ -206,7 +206,7 @@ export async function uploadDirtyWorkoutTypeInstances(
 // Called inside the shared sync queue by the posting service. Existing cloud
 // identities need no upload, and a new workout never uploads its siblings.
 export async function prepareWorkoutForSummaryPost(db, workoutId) {
-  const userId = await getAuthenticatedUserId();
+  const userId = await getAuthenticatedUserId(db);
   if (!userId) {
     return;
   }
@@ -254,6 +254,7 @@ async function reconcileWorkoutTypeInstancesFromCloud(db, userId) {
   const [localWorkouts, localDays] = await Promise.all([
     loadRowsToMatch(db, {
       tableName: WORKOUT_TYPE_INSTANCE_CLOUD_TABLE,
+      userId,
       cloudRows: cloudWorkouts,
       load: () => programRepository.getWorkoutsForCloudSync(db),
     }),
@@ -389,6 +390,11 @@ async function reconcileWorkoutTypeInstancesFromCloud(db, userId) {
           if (
             shouldKeepLocalEntityForCloudTombstone(localWorkout, cloudWorkout)
           ) {
+            await clearInheritedMark(db, {
+              tableName: WORKOUT_TYPE_INSTANCE_CLOUD_TABLE,
+              localRow: localWorkout,
+              cloudRow: cloudWorkout,
+            });
             continue;
           }
 
@@ -507,12 +513,6 @@ async function reconcileWorkoutTypeInstancesFromCloud(db, userId) {
             startedFrom: comparableCloudWorkout.started_from,
           });
           downloadedCount += applied ? 1 : 0;
-          await sendPlaceAgain(db, {
-            tableName: WORKOUT_TYPE_INSTANCE_CLOUD_TABLE,
-            localRow: localWorkout,
-            parent: parentDay,
-            cloudParent,
-          });
         } else if (
           areComparableWorkoutTypeInstancesEqual(
             comparableLocalWorkout,
@@ -651,7 +651,7 @@ async function reconcileWorkoutTypeInstancesFromCloud(db, userId) {
 async function syncWorkoutTypeInstancesWithCloudInternal(db) {
   await syncDaysWithCloud(db);
 
-  const userId = await getAuthenticatedUserId();
+  const userId = await getAuthenticatedUserId(db);
 
   if (!userId) {
     return {

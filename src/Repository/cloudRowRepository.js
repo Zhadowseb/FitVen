@@ -1,3 +1,5 @@
+import { SQLITE_UUID_SQL } from "@utils/syncUtils";
+
 // Which cloud row a synced row on this phone points at, for every synced table
 // at once. The rows themselves are written by the other repositories.
 //
@@ -144,8 +146,12 @@ export async function markPlaceForUpload(db, tableName, localId) {
  * lies directly under it goes up again too: in the cloud it still lies under
  * the old row. The children first, so that a stop in between is caught by the
  * next sync, which finds the row still pointing at the wrong place.
+ *
+ * `newSyncId` when the other record has this one's sync id too: then the row
+ * gets one of its own, or the cloud would take the two for one again.
+ * -> the row's sync id.
  */
-export async function letGoOfCloudRow(db, tableName, localId) {
+export async function letGoOfCloudRow(db, tableName, localId, { newSyncId = false } = {}) {
   const { table, id, cloudId, child } = TABLES[tableName];
 
   if (child) {
@@ -158,7 +164,30 @@ export async function letGoOfCloudRow(db, tableName, localId) {
   }
 
   await db.runAsync(
-    `UPDATE "${table}" SET cloud_id = NULL, ${cloudId} = NULL, needs_sync = 1 WHERE ${id} = ?;`,
+    `UPDATE "${table}"
+     SET cloud_id = NULL,
+         ${cloudId} = NULL,
+         ${newSyncId ? `sync_id = ${SQLITE_UUID_SQL},` : ""}
+         needs_sync = 1
+     WHERE ${id} = ?;`,
     [localId]
   );
+
+  const row = await db.getFirstAsync(`SELECT sync_id FROM "${table}" WHERE ${id} = ?;`, [localId]);
+  return row?.sync_id ?? null;
+}
+
+/** Whether a day, or the day a workout is on, lies outside every program. */
+export async function isOutsidePrograms(db, tableName, localId) {
+  const row = await db.getFirstAsync(
+    tableName === "Day"
+      ? "SELECT program_id, microcycle_id FROM Day WHERE day_id = ?;"
+      : `SELECT d.program_id, d.microcycle_id
+         FROM Workout_Type_Instance w
+         JOIN Day d ON d.day_id = w.day_id
+         WHERE w.workout_id = ?;`,
+    [localId]
+  );
+
+  return Boolean(row) && row.program_id === null && row.microcycle_id === null;
 }

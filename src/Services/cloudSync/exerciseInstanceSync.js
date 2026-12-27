@@ -34,7 +34,6 @@ import {
   createParentCloudIdCache,
   ensureWorkoutTypeInstanceCloudIdentity,
   findForeignParentIds,
-  getAuthenticatedUserId,
   getComparableExerciseInstanceSnapshot,
   isCloudSnapshotDeleted,
   isLeftoverCloudDelete,
@@ -47,7 +46,8 @@ import {
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
-import { loadRowsToMatch, sendPlaceAgain, settleParent } from "./takenCloudRows";
+import { getAuthenticatedUserId } from "./syncUser";
+import { clearInheritedMark, loadRowsToMatch, settleParent } from "./takenCloudRows";
 import { loadQueuedDeletes, loadRowsUnder } from "./ownDeletes";
 import { syncWorkoutTypeInstancesWithCloud } from "./workoutTypeInstanceSync";
 
@@ -285,6 +285,7 @@ async function reconcileExerciseInstancesFromCloud(db, userId) {
   const [localExercises, localWorkouts] = await Promise.all([
     loadRowsToMatch(db, {
       tableName: EXERCISE_INSTANCE_CLOUD_TABLE,
+      userId,
       cloudRows: cloudExercises,
       load: () => weightliftingRepository.getExercisesForCloudSync(db),
     }),
@@ -458,6 +459,11 @@ async function reconcileExerciseInstancesFromCloud(db, userId) {
               cloudExercise
             )
           ) {
+            await clearInheritedMark(db, {
+              tableName: EXERCISE_INSTANCE_CLOUD_TABLE,
+              localRow: localExercise,
+              cloudRow: cloudExercise,
+            });
             continue;
           }
 
@@ -589,12 +595,6 @@ async function reconcileExerciseInstancesFromCloud(db, userId) {
             weightMode: comparableCloudExercise.weight_mode,
           });
           downloadedCount += applied ? 1 : 0;
-          await sendPlaceAgain(db, {
-            tableName: EXERCISE_INSTANCE_CLOUD_TABLE,
-            localRow: localExercise,
-            parent: parentWorkout,
-            cloudParent: workoutForCloudId,
-          });
         }
 
         continue;
@@ -717,7 +717,7 @@ async function syncExerciseInstancesWithCloudInternal(db) {
     );
   }
 
-  const userId = await getAuthenticatedUserId();
+  const userId = await getAuthenticatedUserId(db);
 
   if (!userId) {
     return {

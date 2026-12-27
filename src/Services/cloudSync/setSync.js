@@ -29,7 +29,6 @@ import {
   createParentCloudIdCache,
   ensureExerciseInstanceCloudIdentity,
   findForeignParentIds,
-  getAuthenticatedUserId,
   getComparableSetSnapshot,
   isCloudSnapshotDeleted,
   isLeftoverCloudDelete,
@@ -44,7 +43,8 @@ import {
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
-import { loadRowsToMatch, sendPlaceAgain, settleParent } from "./takenCloudRows";
+import { getAuthenticatedUserId } from "./syncUser";
+import { clearInheritedMark, loadRowsToMatch, settleParent } from "./takenCloudRows";
 import { loadQueuedDeletes } from "./ownDeletes";
 import { syncExerciseInstancesWithCloud } from "./exerciseInstanceSync";
 
@@ -210,6 +210,7 @@ export async function reconcileSetsFromCloud(db, userId) {
   const [localSets, localExercises] = await Promise.all([
     loadRowsToMatch(db, {
       tableName: SET_CLOUD_TABLE,
+      userId,
       cloudRows: cloudSets,
       load: () => weightliftingRepository.getSetsForCloudSync(db),
     }),
@@ -369,6 +370,11 @@ export async function reconcileSetsFromCloud(db, userId) {
 
         if (localSet) {
           if (shouldKeepLocalEntityForCloudTombstone(localSet, cloudSet)) {
+            await clearInheritedMark(db, {
+              tableName: SET_CLOUD_TABLE,
+              localRow: localSet,
+              cloudRow: cloudSet,
+            });
             continue;
           }
 
@@ -494,12 +500,6 @@ export async function reconcileSetsFromCloud(db, userId) {
             restCounted: comparableCloudSet.rest_counted,
           });
           downloadedCount += applied ? 1 : 0;
-          await sendPlaceAgain(db, {
-            tableName: SET_CLOUD_TABLE,
-            localRow: localSet,
-            parent: parentExercise,
-            cloudParent: exerciseForCloudId,
-          });
         } else if (
           // Not when the two are equal only because the cloud's cut-off copy
           // was read with our decimals: this edit still has to go up.
@@ -632,7 +632,7 @@ async function syncSetsWithCloudInternal(db) {
     );
   }
 
-  const userId = await getAuthenticatedUserId();
+  const userId = await getAuthenticatedUserId(db);
 
   if (!userId) {
     return {

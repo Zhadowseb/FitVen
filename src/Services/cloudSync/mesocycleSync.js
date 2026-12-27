@@ -25,7 +25,6 @@ import {
   deleteLocalMesocycleHierarchy,
   createParentCloudIdCache,
   ensureProgramCloudIdentity,
-  getAuthenticatedUserId,
   getComparableMesocycleSnapshot,
   isCloudSnapshotDeleted,
   isLeftoverCloudDelete,
@@ -37,7 +36,8 @@ import {
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
-import { loadRowsToMatch, sendPlaceAgain, settleParent } from "./takenCloudRows";
+import { getAuthenticatedUserId } from "./syncUser";
+import { clearInheritedMark, loadRowsToMatch, settleParent } from "./takenCloudRows";
 import { loadQueuedDeletes, loadRowsUnder } from "./ownDeletes";
 import { syncProgramsWithCloud } from "./programSync";
 
@@ -187,6 +187,7 @@ async function reconcileMesocyclesFromCloud(db, userId) {
   const [localMesocycles, localPrograms] = await Promise.all([
     loadRowsToMatch(db, {
       tableName: MESOCYCLE_CLOUD_TABLE,
+      userId,
       cloudRows: cloudMesocycles,
       load: () => programRepository.getMesocyclesForCloudSync(db),
     }),
@@ -305,6 +306,11 @@ async function reconcileMesocyclesFromCloud(db, userId) {
               cloudMesocycle
             )
           ) {
+            await clearInheritedMark(db, {
+              tableName: MESOCYCLE_CLOUD_TABLE,
+              localRow: localMesocycle,
+              cloudRow: cloudMesocycle,
+            });
             continue;
           }
 
@@ -406,12 +412,6 @@ async function reconcileMesocyclesFromCloud(db, userId) {
             done: comparableCloudMesocycle.done,
           });
           downloadedCount += applied ? 1 : 0;
-          await sendPlaceAgain(db, {
-            tableName: MESOCYCLE_CLOUD_TABLE,
-            localRow: localMesocycle,
-            parent: parentProgram,
-            cloudParent,
-          });
         } else if (
           areComparableMesocyclesEqual(
             comparableLocalMesocycle,
@@ -528,7 +528,7 @@ async function reconcileMesocyclesFromCloud(db, userId) {
 async function syncMesocyclesWithCloudInternal(db) {
   await syncProgramsWithCloud(db);
 
-  const userId = await getAuthenticatedUserId();
+  const userId = await getAuthenticatedUserId(db);
 
   if (!userId) {
     return {

@@ -24,7 +24,6 @@ import {
   buildCloudProgramPayload,
   claimCloudWatchers,
   compareEntitySyncVersions,
-  getAuthenticatedUserId,
   getComparableProgramSnapshot,
   isCloudSnapshotDeleted,
   parseCloudProgramId,
@@ -33,7 +32,8 @@ import {
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
-import { loadRowsToMatch } from "./takenCloudRows";
+import { getAuthenticatedUserId } from "./syncUser";
+import { clearInheritedMark, loadRowsToMatch } from "./takenCloudRows";
 import { loadQueuedDeletes, loadRowsUnder } from "./ownDeletes";
 
 export async function processQueuedProgramDeletes(db, userId) {
@@ -143,6 +143,7 @@ async function reconcileProgramsFromCloud(db, userId) {
 
   const localPrograms = await loadRowsToMatch(db, {
     tableName: PROGRAM_CLOUD_TABLE,
+    userId,
     cloudRows: cloudPrograms,
     load: () => programRepository.getProgramsForCloudSync(db),
   });
@@ -208,6 +209,11 @@ async function reconcileProgramsFromCloud(db, userId) {
           if (
             shouldKeepLocalEntityForCloudTombstone(localProgram, cloudProgram)
           ) {
+            await clearInheritedMark(db, {
+              tableName: PROGRAM_CLOUD_TABLE,
+              localRow: localProgram,
+              cloudRow: cloudProgram,
+            });
             continue;
           }
 
@@ -371,7 +377,7 @@ async function reconcileProgramsFromCloud(db, userId) {
 }
 
 async function syncProgramsWithCloudInternal(db) {
-  const userId = await getAuthenticatedUserId();
+  const userId = await getAuthenticatedUserId(db);
 
   if (!userId) {
     return {

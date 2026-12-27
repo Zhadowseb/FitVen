@@ -31,7 +31,7 @@ import {
 } from "@utils/syncUtils";
 import { getStableSyncDeviceId } from "@utils/deviceIdentity";
 import { queueCloudDeletesUnder } from "./ownDeletes";
-import { keepsCloudRow } from "./takenCloudRows";
+import { keepsCloudRow, letGoOfStaleLink } from "./takenCloudRows";
 import { createSetDecimalsCloudColumns } from "@utils/setDecimals";
 import { createRestCountedCloudColumn } from "@utils/restCountUp";
 import {
@@ -814,16 +814,6 @@ export function parseCloudSetId(value) {
   return Number.isFinite(numericValue) ? numericValue : null;
 }
 
-export async function getAuthenticatedUserId() {
-  const { data, error } = await supabase.auth.getSession();
-
-  if (error) {
-    throw error;
-  }
-
-  return data.session?.user?.id ?? null;
-}
-
 async function claimCloudWatcher({ userId, tableName, cloudId, cloudRecord }) {
   const resolvedCloudId = normalizeOptionalInteger(cloudId, null);
 
@@ -1312,9 +1302,17 @@ const LEGACY_LOCAL_ID_CANDIDATES = 20;
 // because of what it lay under counts as not there: this phone still has it,
 // so it goes up again and clears the mark (syncDirtyLocalRowToCloud).
 async function findCloudRecordByIdentity(identity) {
-  const { record } = await lookUpCloudRecord(identity);
+  const { record, isLinkStale } = await lookUpCloudRecord(identity);
 
-  return isInheritedCloudDelete(record) ? null : record;
+  if (isInheritedCloudDelete(record)) {
+    return null;
+  }
+
+  if (record && isLinkStale) {
+    await letGoOfStaleLink(identity.db, identity);
+  }
+
+  return record;
 }
 
 /** Whether the row an upload goes under was itself deleted. */
@@ -1345,7 +1343,9 @@ async function isCloudParentDeleted({ tableName, payload, userId }) {
 
 /**
  * The cloud row this phone's row is, and whether its local number is taken
- * by another row there. -> { record, localNumberTaken }
+ * by another row there. -> { record, localNumberTaken, syncId, isLinkStale },
+ * with the sync id the phone's row has now, and whether the cloud row it
+ * points at is missing: when it gets another, it must let go of that one.
  */
 async function lookUpCloudRecord({
   // Both left out by a queued delete, which has no row here any more.
@@ -1355,10 +1355,25 @@ async function lookUpCloudRecord({
   selectColumns,
   userId,
   cloudId = null,
-  syncId = null,
+  syncId: knownSyncId = null,
   legacyLocalId = null,
   legacyLocalIdColumn = null,
 }) {
+  let syncId = knownSyncId;
+  // The cloud row the phone's row points at is not there.
+  let isLinkStale = false;
+  // Whether the phone's row may be uploaded onto this one. If not, the row has
+  // let go of it, and may have got a sync id of its own.
+  const mayUse = async (cloudRow) => {
+    if (!db) {
+      return syncIdsAllowSameRecord(syncId, cloudRow.sync_id);
+    }
+
+    const answer = await keepsCloudRow(db, { tableName, localRow, cloudRow });
+    syncId = answer.syncId;
+    return answer.keeps;
+  };
+
   if (cloudId !== null) {
     const { data, error } = await supabase
       .from(tableName)
@@ -1374,13 +1389,11 @@ async function lookUpCloudRecord({
     // Not when another record lives in that row now: a build from before the
     // local-id guard let a new row take an old one's over, and the old one on
     // the phone still points there. It goes on to its own row, or gets one.
-    if (
-      data &&
-      (syncIdsAllowSameRecord(syncId, data.sync_id) ||
-        (db && (await keepsCloudRow(db, { tableName, localRow, cloudRow: data }))))
-    ) {
-      return { record: data, localNumberTaken: false };
+    if (data && (await mayUse(data))) {
+      return { record: data, localNumberTaken: false, syncId, isLinkStale };
     }
+
+    isLinkStale = Boolean(db) && !data;
   }
 
   if (syncId) {
@@ -1396,8 +1409,8 @@ async function lookUpCloudRecord({
       throw error;
     }
 
-    if (data?.[0]) {
-      return { record: data[0], localNumberTaken: false };
+    if (data?.[0] && (await mayUse(data[0]))) {
+      return { record: data[0], localNumberTaken: false, syncId, isLinkStale };
     }
   }
 
@@ -1424,13 +1437,13 @@ async function lookUpCloudRecord({
     );
 
     if (sameRecord) {
-      return { record: sameRecord, localNumberTaken: false };
+      return { record: sameRecord, localNumberTaken: false, syncId, isLinkStale };
     }
 
-    return { record: null, localNumberTaken: (data ?? []).length > 0 };
+    return { record: null, localNumberTaken: (data ?? []).length > 0, syncId, isLinkStale };
   }
 
-  return { record: null, localNumberTaken: false };
+  return { record: null, localNumberTaken: false, syncId, isLinkStale };
 }
 
 // The cloud keeps each row's local number unique per person: a unique index
@@ -1473,23 +1486,30 @@ export async function syncDirtyLocalRowToCloud({
   selectColumns,
   userId,
   localEntity,
-  payload,
+  payload: builtPayload,
   cloudId,
-  syncId,
+  syncId: knownSyncId,
   legacyLocalId = null,
   legacyLocalIdColumn = null,
 }) {
-  const { record: existingCloudRecord, localNumberTaken } = await lookUpCloudRecord({
+  const {
+    record: existingCloudRecord,
+    localNumberTaken,
+    syncId,
+    isLinkStale,
+  } = await lookUpCloudRecord({
     db,
     localRow: localEntity,
     tableName,
     selectColumns,
     userId,
     cloudId,
-    syncId,
+    syncId: knownSyncId,
     legacyLocalId,
     legacyLocalIdColumn,
   });
+
+  const payload = { ...builtPayload, sync_id: syncId };
 
   // An inherited delete mark bumped last_updated and says nothing about the
   // row, so the versions decide - unless what the row goes under was deleted.
@@ -1552,6 +1572,10 @@ export async function syncDirtyLocalRowToCloud({
         cloudRecord: data,
       });
 
+      if (isLinkStale) {
+        await letGoOfStaleLink(db, { tableName, localRow: localEntity });
+      }
+
       return {
         uploaded: true,
         cloudWins: false,
@@ -1583,6 +1607,10 @@ export async function syncDirtyLocalRowToCloud({
     cloudId: data.id,
     cloudRecord: data,
   });
+
+  if (isLinkStale) {
+    await letGoOfStaleLink(db, { tableName, localRow: localEntity });
+  }
 
   return {
     uploaded: true,

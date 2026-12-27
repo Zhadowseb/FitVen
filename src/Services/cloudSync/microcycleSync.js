@@ -26,7 +26,6 @@ import {
   ensureDefaultDaysForMicrocycle,
   createParentCloudIdCache,
   ensureMesocycleCloudIdentity,
-  getAuthenticatedUserId,
   getComparableMicrocycleSnapshot,
   isCloudSnapshotDeleted,
   isLeftoverCloudDelete,
@@ -37,7 +36,8 @@ import {
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
-import { loadRowsToMatch, sendPlaceAgain, settleParent } from "./takenCloudRows";
+import { getAuthenticatedUserId } from "./syncUser";
+import { clearInheritedMark, loadRowsToMatch, settleParent } from "./takenCloudRows";
 import { loadQueuedDeletes, loadRowsUnder } from "./ownDeletes";
 import { syncMesocyclesWithCloud } from "./mesocycleSync";
 
@@ -180,6 +180,7 @@ async function reconcileMicrocyclesFromCloud(db, userId) {
   const [localMicrocycles, localMesocycles, localPrograms] = await Promise.all([
     loadRowsToMatch(db, {
       tableName: MICROCYCLE_CLOUD_TABLE,
+      userId,
       cloudRows: cloudMicrocycles,
       load: () => programRepository.getMicrocyclesForCloudSync(db),
     }),
@@ -297,6 +298,11 @@ async function reconcileMicrocyclesFromCloud(db, userId) {
               cloudMicrocycle
             )
           ) {
+            await clearInheritedMark(db, {
+              tableName: MICROCYCLE_CLOUD_TABLE,
+              localRow: localMicrocycle,
+              cloudRow: cloudMicrocycle,
+            });
             continue;
           }
 
@@ -406,12 +412,6 @@ async function reconcileMicrocyclesFromCloud(db, userId) {
             done: comparableCloudMicrocycle.done,
           });
           downloadedCount += applied ? 1 : 0;
-          await sendPlaceAgain(db, {
-            tableName: MICROCYCLE_CLOUD_TABLE,
-            localRow: localMicrocycle,
-            parent: parentMesocycle,
-            cloudParent,
-          });
         } else if (
           areComparableMicrocyclesEqual(
             comparableLocalMicrocycle,
@@ -521,7 +521,7 @@ async function reconcileMicrocyclesFromCloud(db, userId) {
 async function syncMicrocyclesWithCloudInternal(db) {
   await syncMesocyclesWithCloud(db);
 
-  const userId = await getAuthenticatedUserId();
+  const userId = await getAuthenticatedUserId(db);
 
   if (!userId) {
     return {

@@ -1,6 +1,7 @@
 import * as SQLite from "expo-sqlite";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+import { ANONYMOUS_DATABASE_NAME } from "./databaseNames";
 import { initializeDatabase } from "./db";
 import { withTransaction } from "./transaction";
 import {
@@ -9,9 +10,9 @@ import {
   parseCustomDate,
 } from "../Utils/dateUtils";
 
+export { getDatabaseNameForUserId } from "./databaseNames";
+
 const LEGACY_DATABASE_NAME = "datab.db";
-const ANONYMOUS_DATABASE_NAME = "datab-anon.db";
-const USER_DATABASE_PREFIX = "datab-user";
 const ACTIVE_DATABASE_NAME_STORAGE_KEY = "fitapp.active-database-name";
 const LEGACY_DATABASE_OWNER_STORAGE_KEY = "fitapp.legacy-database-owner-user-id";
 
@@ -107,12 +108,6 @@ function setStoredValue(key, value) {
   } catch {
     // Ignore local storage write failures so auth still works.
   }
-}
-
-function sanitizeUserIdForDatabaseName(userId) {
-  return String(userId)
-    .trim()
-    .replace(/[^a-zA-Z0-9_-]/g, "_");
 }
 
 async function listTableNames(db) {
@@ -282,14 +277,6 @@ export function getLegacyDatabaseName() {
 
 export function getAnonymousDatabaseName() {
   return ANONYMOUS_DATABASE_NAME;
-}
-
-export function getDatabaseNameForUserId(userId) {
-  if (!userId) {
-    return ANONYMOUS_DATABASE_NAME;
-  }
-
-  return `${USER_DATABASE_PREFIX}-${sanitizeUserIdForDatabaseName(userId)}.db`;
 }
 
 export async function getActiveDatabaseName() {
