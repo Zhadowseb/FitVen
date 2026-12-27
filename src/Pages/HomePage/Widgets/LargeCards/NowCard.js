@@ -31,7 +31,7 @@ function CheerButton({ name, state, isHalf, onPress }) {
       ? { borderWidth: 1, borderColor: theme.cardBorder }
       : state === "failed"
         ? { borderWidth: 1.5, borderColor: withAlpha(theme.title, 0.16) }
-        : { backgroundColor: withAlpha(theme.record, 0.16) };
+        : { backgroundColor: withAlpha(theme.fireCore, 0.18) };
 
   return (
     <TouchableOpacity
