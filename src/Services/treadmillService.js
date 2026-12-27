@@ -496,6 +496,20 @@ export async function finishWorkout(db, workoutId, { timeline: knownTimeline = n
   setSession(workoutId, { ...session.IDLE, status: "done" });
 }
 
+/**
+ * Ends a run that was left going (workoutCheckInService), with `elapsedTime`
+ * on its clock: where it stood the last time the app was open. The step that
+ * was going is left open - how much of it was run is not known, and its
+ * clock would hold the hours nobody was there.
+ */
+export async function endForgottenWorkout(db, workoutId, { elapsedTime }) {
+  stopDriving(workoutId);
+  await planChanged(db, workoutId);
+  await workoutService.finishWorkout(db, { workoutId, elapsedTime, createPost: false });
+  contexts.delete(key(workoutId));
+  setSession(workoutId, { ...session.IDLE, status: "done" });
+}
+
 /** "Restart" in the workout's options: every step open again, clock at 0. */
 export async function restartWorkout(db, workoutId) {
   stopDriving(workoutId);

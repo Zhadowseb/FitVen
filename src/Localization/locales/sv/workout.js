@@ -325,4 +325,16 @@ export default {
     reorderInvalidId: "Ordningsändringen av övningar innehåller ett ogiltigt övnings-id.",
     reorderMismatch: "Ordningsändringen av övningar stämmer inte med det här passet.",
   },
+  // "Tränar du fortfarande?" sex timmar in i ett pass (workoutCheckInService).
+  checkIn: {
+    channelName: "Tränar du fortfarande?",
+    title: "Tränar du fortfarande?",
+    notificationBody: "Ditt pass har pågått i {hours} timmar. Tryck för att svara.",
+    message: "Ditt pass har pågått i {hours} timmar. Svarar du nej, eller inte alls inom en halvtimme, avslutar vi det. Tiden blir {time}, som den var när du senast hade appen öppen.",
+    messageNotSeen: "Ditt pass har pågått i {hours} timmar. Svarar du nej, eller inte alls inom en halvtimme, avslutar vi det. FitVen vet inte när du senast hade appen öppen, så tiden sätts till gränsen på {limit} timmar.",
+    stillTraining: "Ja, jag tränar fortfarande",
+    end: "Nej, avsluta",
+    ended: "Ditt pass har avslutats. Tiden är satt till {time}, som den var när du senast hade appen öppen.",
+    endedNotSeen: "Ditt pass har avslutats. FitVen vet inte när du senast hade appen öppen, så tiden är satt till gränsen på {limit} timmar.",
+  },
 };

@@ -108,6 +108,25 @@ export async function getWorkoutTimerState(db, workoutId) {
   );
 }
 
+// The workout "Are you still training?" is about, by id, whether its clock
+// runs or not (workoutCheckInService): what the question and the end need.
+export async function getCheckInWorkout(db, workoutId) {
+  return db.getFirstAsync(
+    `SELECT
+        workout_id,
+        workout_type,
+        label,
+        done,
+        original_start_time,
+        timer_start,
+        elapsed_time
+     FROM Workout_Type_Instance
+     WHERE workout_id = ?
+       AND deleted_at IS NULL;`,
+    [workoutId]
+  );
+}
+
 // What the centre match needs to know about a workout, and what it wrote.
 export async function getWorkoutGymMatch(db, workoutId) {
   return db.getFirstAsync(

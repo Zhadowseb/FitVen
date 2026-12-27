@@ -311,4 +311,16 @@ export default {
     reorderInvalidId: "Die Daten zur Übungsreihenfolge enthalten eine ungültige Übungs-ID.",
     reorderMismatch: "Die Daten zur Übungsreihenfolge passen nicht zu diesem Workout.",
   },
+  // "Trainierst du noch?" sechs Stunden nach Trainingsbeginn (workoutCheckInService).
+  checkIn: {
+    channelName: "Trainierst du noch?",
+    title: "Trainierst du noch?",
+    notificationBody: "Dein Training läuft seit {hours} Stunden. Tippe, um zu antworten.",
+    message: "Dein Training läuft seit {hours} Stunden. Wenn du Nein antwortest oder eine halbe Stunde lang gar nicht, beenden wir es. Die Zeit ist dann {time}, wie sie war, als du die App zuletzt geöffnet hattest.",
+    messageNotSeen: "Dein Training läuft seit {hours} Stunden. Wenn du Nein antwortest oder eine halbe Stunde lang gar nicht, beenden wir es. FitVen weiß nicht, wann du die App zuletzt geöffnet hattest. Die Zeit wird deshalb auf die Grenze von {limit} Stunden gesetzt.",
+    stillTraining: "Ja, ich trainiere noch",
+    end: "Nein, beenden",
+    ended: "Dein Training wurde beendet. Die Zeit ist auf {time} gesetzt, wie sie war, als du die App zuletzt geöffnet hattest.",
+    endedNotSeen: "Dein Training wurde beendet. FitVen weiß nicht, wann du die App zuletzt geöffnet hattest. Die Zeit ist deshalb auf die Grenze von {limit} Stunden gesetzt.",
+  },
 };

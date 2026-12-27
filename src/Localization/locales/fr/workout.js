@@ -325,4 +325,16 @@ export default {
     reorderInvalidId: "Les données de réorganisation des exercices contiennent un identifiant d'exercice invalide.",
     reorderMismatch: "Les données de réorganisation des exercices ne correspondent pas à cette séance.",
   },
+  // « Tu t'entraînes encore ? » six heures après le début (workoutCheckInService).
+  checkIn: {
+    channelName: "Tu t'entraînes encore ?",
+    title: "Tu t'entraînes encore ?",
+    notificationBody: "Ton entraînement tourne depuis {hours} heures. Touche pour répondre.",
+    message: "Ton entraînement tourne depuis {hours} heures. Si tu réponds non, ou ne réponds pas d'ici une demi-heure, nous le terminerons. Son temps sera de {time}, comme la dernière fois que l'app était ouverte.",
+    messageNotSeen: "Ton entraînement tourne depuis {hours} heures. Si tu réponds non, ou ne réponds pas d'ici une demi-heure, nous le terminerons. FitVen ne sait pas quand l'app était ouverte pour la dernière fois, donc son temps sera fixé à la limite de {limit} heures.",
+    stillTraining: "Oui, je m'entraîne encore",
+    end: "Non, terminer",
+    ended: "Ton entraînement a été terminé. Son temps est fixé à {time}, comme la dernière fois que l'app était ouverte.",
+    endedNotSeen: "Ton entraînement a été terminé. FitVen ne sait pas quand l'app était ouverte pour la dernière fois, donc son temps est fixé à la limite de {limit} heures.",
+  },
 };

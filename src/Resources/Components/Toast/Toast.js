@@ -20,13 +20,16 @@ const ABOVE_NAVIGATION = 92;
 let listener = null;
 let nextId = 1;
 
-/** Shows `message` for a moment. `tone`: "success" (a check) or "info". */
-export function showToast(message, { tone = "success", durationMs = DEFAULT_DURATION_MS } = {}) {
+/**
+ * Shows `message` for a moment. `tone`: "success" (a check) or "info".
+ * `maxLines` is for the rare message that has to be read in full: 0 is all of it.
+ */
+export function showToast(message, { tone = "success", durationMs = DEFAULT_DURATION_MS, maxLines = 2 } = {}) {
   if (typeof message !== "string" || message.trim() === "") {
     return;
   }
 
-  listener?.({ id: nextId++, message, tone, durationMs });
+  listener?.({ id: nextId++, message, tone, durationMs, maxLines });
 }
 
 export default function ToastHost() {
@@ -84,7 +87,7 @@ export default function ToastHost() {
             <Checkmark width={12} height={12} color={theme.inkOnSecondary} thickness={3} />
           </View>
         ) : null}
-        <ThemedText style={styles.message} setColor={theme.title} numberOfLines={2}>
+        <ThemedText style={styles.message} setColor={theme.title} numberOfLines={toast.maxLines}>
           {toast.message}
         </ThemedText>
       </Animated.View>

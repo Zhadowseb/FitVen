@@ -325,4 +325,16 @@ export default {
     reorderInvalidId: "Omordningen av øvelser inneholder en ugyldig øvelses-ID.",
     reorderMismatch: "Omordningen av øvelser stemmer ikke med denne økten.",
   },
+  // «Trener du fortsatt?» seks timer inn i en økt (workoutCheckInService).
+  checkIn: {
+    channelName: "Trener du fortsatt?",
+    title: "Trener du fortsatt?",
+    notificationBody: "Økten din har pågått i {hours} timer. Trykk for å svare.",
+    message: "Økten din har pågått i {hours} timer. Svarer du nei, eller ikke i det hele tatt innen en halvtime, avslutter vi den. Tiden blir {time}, som den var da du sist hadde appen åpen.",
+    messageNotSeen: "Økten din har pågått i {hours} timer. Svarer du nei, eller ikke i det hele tatt innen en halvtime, avslutter vi den. FitVen vet ikke når du sist hadde appen åpen, så tiden blir satt til grensen på {limit} timer.",
+    stillTraining: "Ja, jeg trener fortsatt",
+    end: "Nei, avslutt",
+    ended: "Økten din er avsluttet. Tiden er satt til {time}, som den var da du sist hadde appen åpen.",
+    endedNotSeen: "Økten din er avsluttet. FitVen vet ikke når du sist hadde appen åpen, så tiden er satt til grensen på {limit} timer.",
+  },
 };
