@@ -97,6 +97,7 @@ import WorkoutTypeCatalogSync from "./src/Sync/WorkoutTypeCatalogSync";
 import WorkoutTypeInstanceSync from "./src/Sync/WorkoutTypeInstanceSync";
 import WorkoutMusicSync from "./src/Sync/WorkoutMusicSync";
 import GymMatchSync from "./src/Sync/GymMatchSync";
+import WorkoutPostSync from "./src/Sync/WorkoutPostSync";
 import AppOpenSync from "./src/Sync/AppOpenSync";
 import DailyStepsSync from "./src/Sync/DailyStepsSync";
 import WatchWalkPrompt from "./src/Resources/Components/WatchWalkPrompt/WatchWalkPrompt";
@@ -552,6 +553,7 @@ function UserScopedDatabaseApp() {
       <PushNotificationRegistrationSync />
       <WorkoutMusicSync />
       <GymMatchSync />
+      <WorkoutPostSync />
       <AppOpenSync />
       <DailyStepsSync />
       <LiveWorkoutSync />
