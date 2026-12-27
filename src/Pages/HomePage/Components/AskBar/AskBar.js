@@ -5,7 +5,7 @@ import { useTranslation } from "@localization";
 import { Colors } from "@resources/GlobalStyling/colors";
 import { ThemedText } from "@resources/ThemedComponents";
 import Mic from "@resources/Icons/UI-icons/Mic";
-import Sparkle from "@resources/Icons/UI-icons/Sparkle";
+import AiIcon from "@resources/Icons/UI-icons/AiIcon";
 import styles from "./AskBarStyle";
 
 // The way into Ask FitVen: one quiet bar under the split cards and above the
@@ -26,7 +26,7 @@ export default function AskBar() {
       onPress={() => navigation.navigate("AskPage", { focusInput: false })}
       style={[styles.bar, { backgroundColor: theme.cardBackground, borderColor: theme.cardBorder }]}
     >
-      <Sparkle width={16} height={16} color={theme.aiBox.icon} thickness={2} />
+      <AiIcon width={24} height={24} />
 
       <ThemedText numberOfLines={1} style={styles.placeholder} setColor={theme.quietText}>
         {t("ask.placeholder")}

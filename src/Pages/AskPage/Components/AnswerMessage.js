@@ -4,7 +4,7 @@ import { useTranslation } from "@localization";
 import { Colors } from "@resources/GlobalStyling/colors";
 import { ThemedText } from "@resources/ThemedComponents";
 import Book from "@resources/Icons/UI-icons/Book";
-import Sparkle from "@resources/Icons/UI-icons/Sparkle";
+import AiIcon from "@resources/Icons/UI-icons/AiIcon";
 import ChartBlock from "./ChartBlock";
 import SuggestionBlock from "./SuggestionBlock";
 import styles from "../AskPageStyle";
@@ -51,7 +51,7 @@ function SourceLine({ sources, onOpen }) {
 }
 
 /**
- * One answer: the sparkle tile, the text, the blocks the function sent (a
+ * One answer: the AI icon's tile, the text, the blocks the function sent (a
  * chart, a suggested change) and the line saying what it rests on. Plain text
  * in 15/22; the whole answer is read in order, once it is complete (it is not
  * streamed in, so there is nothing that changes under a screen reader).
@@ -70,7 +70,7 @@ export default function AnswerMessage({
   return (
     <View style={styles.answerRow}>
       <View style={[styles.avatarTile, { backgroundColor: theme.aiBox.surface }]}>
-        <Sparkle width={15} height={15} color={theme.aiBox.icon} thickness={2} />
+        <AiIcon width={20} height={20} />
       </View>
 
       <View style={styles.answerBody}>

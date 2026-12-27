@@ -5,11 +5,11 @@ import { Colors } from "@resources/GlobalStyling/colors";
 import { ThemedText } from "@resources/ThemedComponents";
 import ChevronLeft from "@resources/Icons/UI-icons/ChevronLeft";
 import Lock from "@resources/Icons/UI-icons/Lock";
-import Sparkle from "@resources/Icons/UI-icons/Sparkle";
+import AiIcon from "@resources/Icons/UI-icons/AiIcon";
 import ThreeDots from "@resources/Icons/UI-icons/ThreeDots";
 import styles from "../AskPageStyle";
 
-// Back, the sparkle and "Ask FitVen", the green "Only your data" badge (it
+// Back, the AI icon and "Ask FitVen", the green "Only your data" badge (it
 // opens the explanation) and, once there is a chat, its menu.
 export default function AskHeader({ onBack, onOpenBadge, onOpenMenu, showMenu }) {
   const { t } = useTranslation();
@@ -29,7 +29,7 @@ export default function AskHeader({ onBack, onOpenBadge, onOpenMenu, showMenu })
       </TouchableOpacity>
 
       <View style={styles.headerTitle}>
-        <Sparkle width={18} height={18} color={theme.aiBox.icon} thickness={2} />
+        <AiIcon width={24} height={24} />
         <ThemedText
           accessibilityRole="header"
           numberOfLines={1}
