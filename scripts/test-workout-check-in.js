@@ -346,8 +346,8 @@ const running = (extra = {}) => ({
 
   const words = checkInWords(unseen, 9 * HOUR);
   assert.deepStrictEqual(words, {
-    message: "messageNotSeen",
-    ended: "endedNotSeen",
+    messageKey: "messageNotSeen",
+    endedKey: "endedNotSeen",
     limit: 6,
     endClock: 6 * HOUR,
   });
@@ -356,8 +356,8 @@ const running = (extra = {}) => ({
     { status: "end", endClock: words.endClock },
     "the time the words say is the one it ends with"
   );
-  assert.strictEqual(checkInWords({ ...unseen, lastSeenClock: 90 * MINUTE }, 9 * HOUR).message, "message");
-  assert.strictEqual(checkInWords({ ...unseen, lastSeenClock: 0 }, 9 * HOUR).ended, "ended", "seen at 0 is seen");
+  assert.strictEqual(checkInWords({ ...unseen, lastSeenClock: 90 * MINUTE }, 9 * HOUR).messageKey, "message");
+  assert.strictEqual(checkInWords({ ...unseen, lastSeenClock: 0 }, 9 * HOUR).endedKey, "ended", "seen at 0 is seen");
 
   // Why the time is what it is comes last, so two lines would cut it off.
   assert.match(

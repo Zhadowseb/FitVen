@@ -50,7 +50,7 @@ export default function WorkoutCheckIn() {
 
     const words = checkInWords(shown.record, shown.elapsedTime);
 
-    showToast(t(`workout.checkIn.${words.ended}`, { time: lengthText(shown.elapsedTime, t), limit: words.limit }), {
+    showToast(t(`workout.checkIn.${words.endedKey}`, { time: lengthText(shown.elapsedTime, t), limit: words.limit }), {
       tone: "info",
       durationMs: ENDED_TOAST_MS,
       maxLines: 0,
@@ -75,7 +75,7 @@ export default function WorkoutCheckIn() {
       style={styles.modal}
     >
       <ThemedText style={styles.message} setColor={theme.quietText}>
-        {t(`workout.checkIn.${words.message}`, {
+        {t(`workout.checkIn.${words.messageKey}`, {
           hours: shown.hours,
           time: lengthText(words.endClock, t),
           limit: words.limit,

@@ -93,8 +93,8 @@ export function checkInWords(record, clock) {
   const endClock = checkInEndClock(record, clock);
 
   return toSeconds(record?.lastSeenClock) === null
-    ? { message: "messageNotSeen", ended: "endedNotSeen", limit: checkInHours(endClock), endClock }
-    : { message: "message", ended: "ended", limit: null, endClock };
+    ? { messageKey: "messageNotSeen", endedKey: "endedNotSeen", limit: checkInHours(endClock), endClock }
+    : { messageKey: "message", endedKey: "ended", limit: null, endClock };
 }
 
 /** How many hours the question says the workout has run: whole hours. */
