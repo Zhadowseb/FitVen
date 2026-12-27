@@ -160,6 +160,81 @@ try {
   assert.strictEqual(checkedOut.status, 0, checkedOut.err);
   assert.strictEqual(git(repo, ["rev-parse", "production"]), c4);
 
+  /* ------------------------------------------------------- a test build -- */
+
+  // A release, a hotfix and a test build, told apart by where the commit comes from.
+  const { repo: guarded, remote: guardedRemote } = makeRepo("guarded");
+  const released = commit(guarded, "released");
+  const start = (branch, from) => git(guarded, ["checkout", "-q", "-b", branch, from]);
+  const dryRun = (sha) => cli(guarded, ["android", "3.0.0", sha, "--dry-run"]);
+  const passes = (sha, what) => {
+    const result = dryRun(sha);
+
+    assert.strictEqual(result.status, 0, `${what}: ${result.err}`);
+  };
+  const isRefused = (sha, reason, what) => {
+    // For real and with --push: a refusal has to stop before anything is made.
+    const result = cli(guarded, ["android", "3.0.0", sha, "--push"]);
+
+    assert.strictEqual(result.status, 1, what);
+    assert.match(result.err, /looks like a test build/);
+    assert.match(result.err, reason);
+    assert.match(result.err, /A test build is never marked/);
+    assert.match(result.err, /git fetch origin/);
+    assert.strictEqual(git(guarded, ["tag"]), "", `${what}: no tag`);
+    assert.strictEqual(git(guarded, ["rev-parse", "production"]), released, `${what}: production did not move`);
+    assert.strictEqual(remoteRef(guardedRemote, "refs/tags/android/3.0.0"), null, `${what}: nothing pushed`);
+  };
+
+  git(guarded, ["branch", "production", released]);
+  git(guarded, ["push", "-q", "origin", "master"]);
+
+  // master and production in the same place: a hotfix and a test start alike,
+  // and the build profile is what tells them apart.
+  start("hotfix/early", released);
+  passes(commit(guarded, "early hotfix"), "a hotfix right after a release");
+
+  start("integration/early-test", released);
+  fs.writeFileSync(
+    path.join(guarded, "eas.json"),
+    JSON.stringify({ build: { production: {}, "internal-test": { env: { EXPO_PUBLIC_NEW_HOME: "1" } } } })
+  );
+  git(guarded, ["add", "eas.json"]);
+  isRefused(commit(guarded, "early test"), /build profile "internal-test" turns the new Home on/, "a test right after a release");
+
+  // master has moved on.
+  git(guarded, ["checkout", "-q", "master"]);
+
+  const unreleased = commit(guarded, "unreleased");
+
+  git(guarded, ["push", "-q", "origin", "master"]);
+  passes(unreleased, "a normal release, from master");
+
+  start("hotfix/later", released);
+
+  const hotfix = commit(guarded, "hotfix");
+
+  passes(hotfix, "a hotfix from production that is not merged yet");
+
+  start("integration/test", unreleased);
+  isRefused(commit(guarded, "test version"), /not in master, and it holds work from master that is not released/, "a test from master");
+
+  // Started from production, with a work branch merged in: still a test.
+  start("integration/collected", released);
+  git(guarded, ["merge", "-q", "--no-ff", "-m", "collect", unreleased]);
+  isRefused(git(guarded, ["rev-parse", "HEAD"]), /not in master/, "a test that collects work branches");
+
+  // The hotfix is marked, and then merged back: marking it again, the next
+  // hotfix, and the next release are all allowed.
+  assert.strictEqual(cli(guarded, ["android", "2.9.1", hotfix]).status, 0);
+  passes(hotfix, "a hotfix that is marked already");
+  start("hotfix/next", hotfix);
+  passes(commit(guarded, "next hotfix"), "a hotfix on top of a hotfix");
+  git(guarded, ["checkout", "-q", "master"]);
+  git(guarded, ["merge", "-q", "--no-ff", "-m", "hotfix back", hotfix]);
+  git(guarded, ["push", "-q", "origin", "master"]);
+  passes(git(guarded, ["rev-parse", "HEAD"]), "the release after a hotfix");
+
   /* ----------------------------------------------- the remote moved on -- */
 
   // Somebody else moved production on the remote: the plain push fails rather than rewrites it.
@@ -186,7 +261,7 @@ try {
   assert.match(raced.out, /could not push production/);
   assert.strictEqual(remoteRef(second_remote, "refs/heads/production"), side, "the other line was not overwritten");
 
-  console.log("Marking a release: the tag, production following the newest submission by fast-forward, the other platform's older build, a dry run, a tag that is not moved, a commit that would drop work, a worktree, and a push that never forces.");
+  console.log("Marking a release: the tag, production following the newest submission by fast-forward, the other platform's older build, a dry run, a tag that is not moved, a commit that would drop work, a test build that is refused, a worktree, and a push that never forces.");
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }

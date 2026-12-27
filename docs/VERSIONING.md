@@ -87,7 +87,10 @@ npm run release:mark -- android 2.17.7 <commit> --push
 plain push, never a forced one. A build of the *other* platform that is older
 than `production` gets its tag and leaves `production` where it is. A commit
 that does not contain what `production` holds is refused, and the message says
-why. The commit is never guessed. If a submission was not marked at the time,
+why. The commit is never guessed. A test build is refused too: a commit that is
+not in `master`, and that either holds work from `master` users do not have yet
+or has a build profile that turns the new Home on (`EXPO_PUBLIC_NEW_HOME`). A
+release from `master` and a hotfix from `production` are not. If a submission was not marked at the time,
 the same command marks it afterwards from `gitCommitHash`.
 
 `production` is a pointer to the newest build, so no CI runs on it and no PR
