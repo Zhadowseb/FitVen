@@ -82,6 +82,39 @@ export function splitWorkoutName(name) {
   return match ? { title: match[1], subtitle: match[2] } : { title: text, subtitle: "" };
 }
 
+// A line on a split card holds about this many letters at full size; a name a
+// little longer still goes on one line, shrunk.
+const CARD_LINE_LETTERS = 10;
+
+/**
+ * A name for a split card, broken over two lines where they come out most
+ * alike in length: "Chest and triceps" is "Chest and" over "triceps". A short
+ * name, or one word, stays on one line. The break is written into the text, so
+ * that shrinking the text to two lines can never split a word instead.
+ */
+export function cardNameLines(name, lineLetters = CARD_LINE_LETTERS) {
+  const words = String(name ?? "").trim().split(/\s+/).filter(Boolean);
+  const text = words.join(" ");
+
+  if (words.length < 2 || text.length <= lineLetters) {
+    return { text, lines: 1 };
+  }
+
+  let best = null;
+
+  for (let index = 1; index < words.length; index += 1) {
+    const first = words.slice(0, index).join(" ");
+    const second = words.slice(index).join(" ");
+    const longest = Math.max(first.length, second.length);
+
+    if (!best || longest < best.longest) {
+      best = { longest, text: `${first}\n${second}` };
+    }
+  }
+
+  return { text: best.text, lines: 2 };
+}
+
 function regionKeys(entry, field) {
   return Array.isArray(entry?.[field]) ? entry[field] : [];
 }
