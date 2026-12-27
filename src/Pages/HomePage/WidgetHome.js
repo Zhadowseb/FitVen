@@ -225,7 +225,7 @@ export default function WidgetHome() {
     homeLayoutService
       .loadHomeLayout({ userId, width })
       // The tip first, so the page is drawn once.
-      .then((loaded) => chooseTip(loaded).then(() => loaded))
+      .then((loaded) => chooseTip(loaded).catch(() => {}).then(() => loaded))
       .then((loaded) => {
         if (active) {
           setKept({ userId, layout: loaded });
