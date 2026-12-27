@@ -276,4 +276,26 @@ assert.strictEqual(fanFrontIndex(-1, 3), 2, "turning left from the first reaches
   }
 }
 
+/* ------------------------- "Your recent workouts" beside its button -- */
+
+// On a small phone, with large text or in a long language the two do not fit
+// on one line. The button then goes under the title; neither is cut.
+{
+  const recent = read("src/Pages/HomePage/Components/RecentWorkouts/RecentWorkouts.js");
+
+  loadAppModule.stubModule("react-native", { StyleSheet: { create: (sheet) => sheet } });
+
+  const styles = loadAppModule(
+    "src/Pages/HomePage/Components/RecentWorkouts/RecentWorkoutsStyle.js"
+  ).default;
+
+  assert.strictEqual(styles.headerRow.flexWrap, "wrap");
+  assert.strictEqual(styles.firstCard.flexWrap, "wrap");
+  assert.match(
+    recent,
+    /flexBasis: title\.length \* TITLE_LETTER_WIDTH \* fontScale/,
+    "the title's length and the phone's text size decide, so every language does"
+  );
+}
+
 console.log("Home sections checks passed");
