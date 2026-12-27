@@ -4,3 +4,6 @@
 
 ### Fixed
 - **A screen reader now says what is on a day in the calendar.** It reads the workouts and whether they are done, along with today, sick days and program days, where it only read the date.
+
+### Removed
+- **The calendar's month arrows and its Block/Week menu.** Scrolling replaces the arrows, and the list of months is the only layout. Tap a day for its workouts' names and status.

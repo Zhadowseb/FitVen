@@ -10,11 +10,13 @@ export default StyleSheet.create({
     top: -215,
     right: -225,
   },
+  // Tight enough for the longest pair, "Septembre 2026" beside "Aujourd'hui",
+  // on a 360 px wide phone.
   titleRow: {
     minHeight: 40,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 10,
     marginTop: 14,
     paddingHorizontal: 16,
   },
@@ -40,8 +42,8 @@ export default StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    paddingLeft: 10,
-    paddingRight: 13,
+    paddingLeft: 8,
+    paddingRight: 11,
     flexShrink: 0,
   },
   todayText: {
