@@ -225,6 +225,38 @@ export function fanOffset(index, position, count) {
 }
 
 /**
+ * Where a card is drawn on the fan: `side`, how far it is from the middle and
+ * to which side, in card steps, and `depth`, how far back it is. They are the
+ * same distance, but for two cards.
+ *
+ * With two, the other card always waits to the right. The card that leaves to
+ * the left - or comes from there - has to change side, so it follows the
+ * finger for half a step and then goes round behind the card in front. By
+ * fanOffset alone it would be on the left one frame and on the right the next.
+ */
+export function fanPlace(index, position, count) {
+  "worklet";
+
+  const offset = fanOffset(index, position, count);
+  const depth = Math.abs(offset);
+
+  if (count !== 2 || offset >= -0.5) {
+    return { side: offset, depth };
+  }
+
+  // From 1, at rest on the right, to -0.5, where it follows the finger again:
+  // a curve that starts still and ends at the finger's own speed.
+  const way = (1 - depth) * 2;
+  const squared = way * way;
+  const cubed = squared * way;
+
+  return {
+    side: 1 - 1.5 * (3 * squared - 2 * cubed) + 0.5 * (cubed - squared),
+    depth,
+  };
+}
+
+/**
  * The card in front for a position on the fan.
  */
 export function fanFrontIndex(position, count) {

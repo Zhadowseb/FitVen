@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PanResponder, View } from "react-native";
 import {
   Easing,
+  ReduceMotion,
   runOnJS,
   useAnimatedReaction,
+  useReducedMotion,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
@@ -16,6 +18,10 @@ import styles, { CARD_STEP } from "./SplitFanStyle";
 // the fan takes it from the page's own scrolling.
 const DRAG_SLOP = 8;
 const SETTLE = { duration: 380, easing: Easing.bezier(0.2, 0.8, 0.2, 1) };
+// With the phone set to less motion a timing lands at once. Two cards let go
+// of halfway would then change places in one frame, so they finish the
+// finger's movement instead, only quickly.
+const SETTLE_TWO_REDUCED = { ...SETTLE, duration: 160, reduceMotion: ReduceMotion.Never };
 
 /**
  * The split as a fan of cards - at the bottom of Home, and at the top of
@@ -36,7 +42,12 @@ export default function SplitFan({ cards, startIndex = 0, isStarting = false, on
   const dragStart = useRef(startIndex);
   const countRef = useRef(count);
 
+  const isMotionReduced = useReducedMotion();
+  const settleRef = useRef(SETTLE);
+
   countRef.current = count;
+  // What a drag ends with. A tapped card has no finger to carry on from.
+  settleRef.current = isMotionReduced && count === 2 ? SETTLE_TWO_REDUCED : SETTLE;
 
   // A new split, or a different session due: the fan turns to it.
   useEffect(() => {
@@ -73,10 +84,10 @@ export default function SplitFan({ cards, startIndex = 0, isStarting = false, on
           // A flick carries a card further than the finger moved.
           const target = Math.round(dragStart.current - gesture.dx / CARD_STEP - gesture.vx * 0.35);
 
-          position.value = withTiming(target, SETTLE);
+          position.value = withTiming(target, settleRef.current);
         },
         onPanResponderTerminate: () => {
-          position.value = withTiming(Math.round(position.value), SETTLE);
+          position.value = withTiming(Math.round(position.value), settleRef.current);
         },
       }),
     [position]
@@ -91,6 +102,11 @@ export default function SplitFan({ cards, startIndex = 0, isStarting = false, on
       step -= count;
     } else if (step < -count / 2) {
       step += count;
+    }
+
+    // Of two, the one behind waits on the right and comes straight from there.
+    if (count === 2) {
+      step = Math.abs(step);
     }
 
     position.value = withTiming(Math.round(current) + step, SETTLE);

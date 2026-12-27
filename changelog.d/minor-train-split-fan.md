@@ -8,3 +8,4 @@
 - **The Train tab's icon is a small figure pressing a bar over its head** (`ShoulderPress`). It was a bar chart.
 - `scripts/test-home-sections.js` checks that Home and Train draw the same fan, that Train's front card repeats its session, that it gets the muscles, and the new icon. `scripts/test-split-card.js` checks the guessed sessions' set count.
 - **A long workout name takes two lines on the fan's cards**, in front and behind, instead of ending in "…". It breaks between words, where the two lines come out most alike (`cardNameLines` in `src/Utils/homeSections.js`), and the text shrinks if a line is still too wide.
+- **A split of two workouts turns without a hop.** The card behind still waits on the right. When it has to change side, it goes round behind the card in front instead of jumping there in the last frame, both ways and when the finger lets go too early (`fanPlace` in `src/Utils/homeSections.js`). With three or more workouts nothing moves differently.

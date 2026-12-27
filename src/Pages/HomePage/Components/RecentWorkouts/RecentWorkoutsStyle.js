@@ -1,13 +1,18 @@
 import { StyleSheet } from "react-native";
 
 export default StyleSheet.create({
+  // The button goes under the title when the two do not fit side by side: a
+  // small phone, large text, a long language.
   headerRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "flex-end",
-    paddingRight: 20,
+    paddingHorizontal: 20,
   },
   header: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    marginLeft: 0,
     marginRight: 10,
   },
   list: {
@@ -78,6 +83,7 @@ export default StyleSheet.create({
   },
   firstCard: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: 12,
     marginHorizontal: 20,
