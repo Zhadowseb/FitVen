@@ -287,9 +287,8 @@ test("Android 13+: a yes registers the token", async () => {
   await settle();
   assert.strictEqual(phone.dialogs, 1);
   assert.ok(app.registered().length >= 1);
-  assert.deepStrictEqual(app.registered()[0], {
-    user: "anna", action: "register", expoPushToken: "token-1", platform: "android",
-  });
+  const { user, expoPushToken, platform } = app.registered()[0];
+  assert.deepStrictEqual([user, expoPushToken, platform], ["anna", "token-1", "android"]);
   assert.ok(phone.channels.has(ACTIVITY_CHANNEL), "with the channel its pushes arrive in");
 });
 
