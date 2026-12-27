@@ -221,10 +221,9 @@ export async function getGymById(gymId) {
 /**
  * `lastKnownMaxAgeMs` falls back to the phone's last remembered fix when a
  * fresh one does not arrive in time - indoors, which is where a gym is, that
- * is common. How old a fix may be is the caller's call, because it means two
- * different things: telling which country you are in can live with one from
- * the last day, while matching a workout to a centre cannot, since the answer
- * is a place. Zero, the default, never falls back.
+ * is common. How old a fix may be is the caller's call: matching a workout to
+ * a centre needs a recent one, since the answer is a place. Zero, the default,
+ * never falls back.
  */
 export async function getCurrentPosition({
   requestPermission = true,

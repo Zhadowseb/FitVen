@@ -79,19 +79,16 @@
 //   that cannot be read is left out, and before the migration there is no
 //   region, so no popular centres.
 //
-// resolveStartCountry() -> { country, fromLocation }
-//   the country Centres opens on: from the phone's position (reverse
-//   geocoded; it may ask for location the way the old map did, through
-//   gymService.getCurrentPosition), else the country of your centre, else DK.
-//   Never throws.
+// resolveStartCountry({ countries }) -> "DK"
+//   the country Centres opens on: the country of your centre, else the phone's
+//   region setting if it is among `countries` (the world level's list), else
+//   DK. Never reads the position or asks for it, and never throws.
 //
 // A backend without the migration returns empty reads with `unavailable: true`.
 // Anything else that fails throws an Error whose message is translated
 // (categoryService.errors), with the original as `cause`.
-import * as Location from "expo-location";
-
 import { supabase } from "@database/supaBaseClient";
-import { getLanguage, t } from "@localization";
+import { detectSystemRegion, getLanguage, t } from "@localization";
 import {
   CALISTHENICS_FACTORS,
   DEFAULT_COUNTRY,
@@ -103,7 +100,7 @@ import {
 import { mergeGymSuggestions } from "@utils/gymUtils";
 
 import { attachAvatarUrls } from "./avatarUrls";
-import { buildGymSearchFilter, getCurrentPosition, getMyGyms, getMyHomeGym } from "./gymService";
+import { buildGymSearchFilter, getMyGyms, getMyHomeGym } from "./gymService";
 
 const GYM_TABLE = "gym";
 const SEARCH_FIELDS = "id, chain, name, short_name, city, image_url";
@@ -120,14 +117,6 @@ const MISSING_SCHEMA_CODES = new Set(["42883", "PGRST202", "PGRST204", "42P01", 
 // ...and a column a table read names (42703): gym.country_code, before it.
 const MISSING_COLUMN_CODES = new Set(["42703", "PGRST204"]);
 const OFFLINE_MESSAGES = ["network request failed", "failed to fetch", "networkerror", "load failed", "network error"];
-
-// A country does not move while the Centres screen is open, and a fix is a
-// few seconds of GPS: one answer from the position serves for half an hour.
-// A fix from the last day is good enough to tell a country by, when a fresh
-// one does not come.
-const START_COUNTRY_TTL_MS = 30 * 60 * 1000;
-const COUNTRY_FIX_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-const GEOCODE_TIMEOUT_MS = 8000;
 
 /* -------------------------------------------------------------- errors -- */
 
@@ -791,47 +780,6 @@ export async function getGymSuggestions({ limit = SUGGESTION_LIMIT } = {}) {
 
 /* ------------------------------------------------------ the start country -- */
 
-let startCountryFromPosition = null;
-let startCountryRequest = null;
-
-function withTimeout(promise, ms) {
-  let timer = null;
-
-  return Promise.race([
-    promise,
-    new Promise((resolve) => {
-      timer = setTimeout(() => resolve(null), ms);
-    }),
-  ]).finally(() => clearTimeout(timer));
-}
-
-async function countryFromPosition() {
-  try {
-    const position = await getCurrentPosition({ lastKnownMaxAgeMs: COUNTRY_FIX_MAX_AGE_MS });
-
-    if (!position) {
-      return null;
-    }
-
-    const places = await withTimeout(
-      Location.reverseGeocodeAsync({ latitude: position.latitude, longitude: position.longitude }),
-      GEOCODE_TIMEOUT_MS
-    );
-
-    for (const place of Array.isArray(places) ? places : []) {
-      const code = normalizeCountryCode(place?.isoCountryCode);
-
-      if (code) {
-        return code;
-      }
-    }
-  } catch (error) {
-    console.warn("Could not tell the country from the position:", error);
-  }
-
-  return null;
-}
-
 async function countryOfHomeGym() {
   try {
     const home = await getMyHomeGym();
@@ -863,37 +811,23 @@ async function countryOfHomeGym() {
   }
 }
 
-async function findStartCountry() {
-  const located = await countryFromPosition();
-
-  if (located) {
-    startCountryFromPosition = { country: located, at: Date.now() };
-    return { country: located, fromLocation: true };
-  }
-
-  return { country: (await countryOfHomeGym()) ?? DEFAULT_COUNTRY, fromLocation: false };
-}
-
 /**
- * The country Centres opens on: where the phone is, else where your centre
- * is, else Denmark. Asks for location the way the old map did. Never throws;
- * two screens asking at once share one answer.
+ * The country Centres opens on: where your centre is, else the phone's region
+ * setting when that country has lifts on the list, else Denmark. The position
+ * is never read for it. `countries` is the world level's list or a promise of
+ * it, null when it could not be read - a region nobody can vouch for is not
+ * used then.
+ * Never throws.
  */
-export async function resolveStartCountry() {
-  if (startCountryFromPosition && Date.now() - startCountryFromPosition.at < START_COUNTRY_TTL_MS) {
-    return { country: startCountryFromPosition.country, fromLocation: true };
+export async function resolveStartCountry({ countries = null } = {}) {
+  const home = await countryOfHomeGym();
+
+  if (home) {
+    return home;
   }
 
-  if (!startCountryRequest) {
-    startCountryRequest = findStartCountry()
-      .catch((error) => {
-        console.warn("Could not choose a start country:", error);
-        return { country: DEFAULT_COUNTRY, fromLocation: false };
-      })
-      .finally(() => {
-        startCountryRequest = null;
-      });
-  }
+  const region = detectSystemRegion();
+  const isListed = ((await countries) ?? []).some((entry) => entry.code === region);
 
-  return startCountryRequest;
+  return isListed ? region : DEFAULT_COUNTRY;
 }

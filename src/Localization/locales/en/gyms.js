@@ -24,7 +24,6 @@ export default {
     other: "{count} people train here · you follow {following} of them",
   },
   allCountries: "All countries",
-  fromLocation: "from your location",
   countriesWithLifts: "Countries with lifts",
   onlyWithLifts: "Only countries with logged lifts are shown.",
   regionsIn: "Regions {where}",
@@ -49,11 +48,8 @@ export default {
     lifters: { one: "{value} lifter", other: "{value} lifters" },
   },
 
-  // All countries: the country you are in, above the list.
-  location: {
-    title: "Your location",
-    noLifts: "No lifts logged here yet",
-  },
+  // All countries: the country your centre is in, above the list.
+  yourCountry: "Your country",
 
   // What a level says when it cannot show itself.
   levels: {

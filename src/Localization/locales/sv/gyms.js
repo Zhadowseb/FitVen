@@ -23,7 +23,6 @@ export default {
     other: "{count} personer tränar här · du följer {following} av dem",
   },
   allCountries: "Alla länder",
-  fromLocation: "utifrån din plats",
   countriesWithLifts: "Länder med lyft",
   onlyWithLifts: "Bara länder med loggade lyft visas.",
   regionsIn: "Regioner {where}",
@@ -48,11 +47,8 @@ export default {
     lifters: { one: "{value} lyftare", other: "{value} lyftare" },
   },
 
-  // All countries: the country you are in, above the list.
-  location: {
-    title: "Din plats",
-    noLifts: "Inga lyft loggade här än",
-  },
+  // All countries: the country your gym is in, above the list.
+  yourCountry: "Ditt land",
 
   // What a level says when it cannot show itself.
   levels: {

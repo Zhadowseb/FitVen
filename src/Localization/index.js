@@ -5,6 +5,7 @@ export {
   LANGUAGE_MODES,
   SUPPORTED_LANGUAGES,
   detectSystemLanguage,
+  detectSystemRegion,
   formatDate,
   formatNumber,
   formatTime,

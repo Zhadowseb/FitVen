@@ -18,7 +18,6 @@ export default {
     other: "{count} Personen trainieren hier · du folgst {following} davon",
   },
   allCountries: "Alle Länder",
-  fromLocation: "von deinem Standort",
   countriesWithLifts: "Länder mit Lifts",
   onlyWithLifts: "Es werden nur Länder mit geloggten Lifts angezeigt.",
   regionsIn: "Regionen {where}",
@@ -39,10 +38,7 @@ export default {
     lifters: { one: "{value} Lifter", other: "{value} Lifter" },
   },
 
-  location: {
-    title: "Dein Standort",
-    noLifts: "Hier wurden noch keine Lifts geloggt",
-  },
+  yourCountry: "Dein Land",
 
   levels: {
     loadFailed: "Gyms konnten nicht geladen werden.",

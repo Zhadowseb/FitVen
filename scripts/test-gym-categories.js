@@ -5,7 +5,7 @@
 //   2. the importer's region helper, held against the migration's own
 //      postal-code ranges for every four-digit code there is;
 //   3. the service, run for real against a fake Supabase and a fake
-//      expo-location: what it sends, and what it makes of every shape that
+//      expo-location nobody may touch: what it sends, and what it makes of every shape that
 //      comes back - and of the answers a database without the migration gives;
 //   4. the migrations read as text: the rules they promise, and who may call
 //      what - 20260929090000, and 20261004090000, which restates
@@ -91,34 +91,29 @@ const fakeSupabase = {
   },
 };
 
-const location = {
-  permission: { granted: false, canAskAgain: false },
-  position: null,
-  places: [],
-  geocodeError: null,
-  positionCalls: 0,
-  geocodeCalls: 0,
-};
+// Nothing here may touch the position: everything asked of expo-location is
+// written down, and it would answer - a fix in Norway - if it were.
+const locationCalls = [];
+const fakeLocation = new Proxy(
+  { __esModule: true, Accuracy: { Balanced: 3 } },
+  {
+    get: (target, name) => {
+      if (name in target || typeof name !== "string") return target[name];
+      return async () => {
+        locationCalls.push(name);
+        if (name === "reverseGeocodeAsync") return [{ isoCountryCode: "NO" }];
+        if (name === "hasServicesEnabledAsync") return true;
+        return { granted: true, coords: { latitude: 59.91, longitude: 10.75, accuracy: 20 } };
+      };
+    },
+  }
+);
 
-const fakeLocation = {
-  Accuracy: { Balanced: 3 },
-  getForegroundPermissionsAsync: async () => location.permission,
-  requestForegroundPermissionsAsync: async () => location.permission,
-  hasServicesEnabledAsync: async () => true,
-  getCurrentPositionAsync: async () => {
-    location.positionCalls += 1;
-    return location.position;
-  },
-  getLastKnownPositionAsync: async () => null,
-  reverseGeocodeAsync: async () => {
-    location.geocodeCalls += 1;
-    if (location.geocodeError) throw location.geocodeError;
-    return location.places;
-  },
-};
+// The phone's settings, as React Native hands them over.
+const phone = { localeIdentifier: undefined };
 
 loadAppModule.stubModule("@supabase/supabase-js", { createClient: () => fakeSupabase, processLock: () => {} });
-loadAppModule.stubModule("react-native", { Platform: { OS: "web" }, I18nManager: {}, NativeModules: {} });
+loadAppModule.stubModule("react-native", { Platform: { OS: "web" }, I18nManager: { getConstants: () => phone }, NativeModules: {} });
 loadAppModule.stubModule("react-native-url-polyfill/auto", {});
 loadAppModule.stubModule("expo-sqlite/localStorage/install", {});
 loadAppModule.stubModule("expo-secure-store", {});
@@ -878,7 +873,6 @@ async function testSuggestions() {
   fake.rpcs.my_gyms = () => ({ data: [gymRow(1, { workout_count: 9, is_home_gym: true }), gymRow(2, { workout_count: 4 })], error: null });
   regionGyms = [1, 3, 2, 4, 5].map((id) => gymRow(id, { lifter_count: 10 - id }));
 
-  const fixesBefore = location.positionCalls;
   const found = await service.getGymSuggestions({ limit: 2 });
   assert.strictEqual(found.yours.id, 1);
   assert.deepStrictEqual(found.trainedIn.map((gym) => [gym.id, gym.workoutCount]), [[2, 4]], "your centre is not listed twice");
@@ -889,7 +883,7 @@ async function testSuggestions() {
     [["gym", 1], ["region", "sjaelland"]],
     "your centre's region, found through its level"
   );
-  assert.strictEqual(location.positionCalls, fixesBefore, "nobody is asked for their position");
+  assert.deepStrictEqual(locationCalls, [], "nobody is asked for their position");
 
   // No centre at all: Denmark's region with the most lifters.
   summaries.length = 0;
@@ -933,58 +927,110 @@ async function testSuggestions() {
 }
 
 async function testStartCountry() {
+  const listed = [{ code: "DK" }, { code: "SE" }];
+  const start = (countries = listed) => service.resolveStartCountry({ countries });
+  const noCentre = () => ({ data: null, error: null });
+
   reset();
+  i18n.setLanguage("da");
 
-  // No position (the permission can no longer be asked for), no centre: Denmark.
-  fake.rpcs.my_home_gym = () => ({ data: null, error: null });
-  assert.deepStrictEqual(await service.resolveStartCountry(), { country: "DK", fromLocation: false });
-  assert.strictEqual(location.positionCalls, 0, "a permission that cannot be asked for is not asked for");
-
-  // Your centre's country.
+  // Your centre's country, whatever the phone is set to and whether or not
+  // the country is on the list.
+  phone.localeIdentifier = "da_DK";
   fake.rpcs.my_home_gym = () => ({ data: { id: 5, name: "Stockholm City", short_name: "Stockholm" }, error: null });
   fake.onQuery = (query) => (query.table === "gym" ? { data: { country_code: "se" }, error: null } : { data: null, error: null });
-  assert.deepStrictEqual(await service.resolveStartCountry(), { country: "SE", fromLocation: false });
+  assert.strictEqual(await start(), "SE");
   const lookup = fake.queries.pop();
   assert.deepStrictEqual(lookup.calls, [["select", "country_code"], ["eq", "id", 5]]);
   assert.strictEqual(lookup.mode, "maybe");
+  assert.strictEqual(await start([]), "SE");
 
-  // Before the migration the centre has no country column: Denmark, quietly.
+  // A centre without a country: the phone's region.
+  phone.localeIdentifier = "sv_SE";
+  fake.onQuery = () => ({ data: { country_code: null }, error: null });
+  assert.strictEqual(await start(), "SE");
+
+  // No centre: the region, not the language - neither the phone's nor the app's.
+  fake.rpcs.my_home_gym = noCentre;
+  phone.localeIdentifier = "en_SE";
+  assert.strictEqual(await start(), "SE");
+  assert.strictEqual(await start(Promise.resolve(listed)), "SE", "the list may still be on its way");
+  phone.localeIdentifier = "sv_DK";
+  i18n.setLanguage("sv");
+  assert.strictEqual(await start(), "DK");
+
+  // A region without lifts, or no list to hold it against: Denmark.
+  phone.localeIdentifier = "en_US";
+  assert.strictEqual(await start(), "DK");
+  phone.localeIdentifier = "sv_SE";
+  assert.strictEqual(await start([]), "DK");
+  assert.strictEqual(await start(null), "DK");
+  assert.strictEqual(await service.resolveStartCountry(), "DK");
+
+  // No network: my_home_gym and the list both fail, and it is still an answer.
+  fake.rpcs.my_home_gym = () => {
+    throw new TypeError("Network request failed");
+  };
+  assert.strictEqual(await start(null), "DK");
+
+  // Before the migration the centre has no country column: quietly on.
+  fake.rpcs.my_home_gym = () => ({ data: { id: 5 }, error: null });
   fake.onQuery = () => ({ data: null, error: { code: "42703", message: "column gym.country_code does not exist" } });
   warnings.length = 0;
-  assert.deepStrictEqual(await service.resolveStartCountry(), { country: "DK", fromLocation: false });
+  assert.strictEqual(await start(null), "DK");
   assert.strictEqual(warnings.length, 0);
 
-  // my_home_gym itself fails: still an answer.
-  fake.rpcs.my_home_gym = () => ({ data: null, error: { code: "PGRST202", message: "Could not find the function public.my_home_gym" } });
-  assert.deepStrictEqual(await service.resolveStartCountry(), { country: "DK", fromLocation: false });
+  // How the two systems write a region, and a region chosen apart from the
+  // language.
+  for (const [locale, region] of [
+    ["da_DK", "DK"],
+    ["da-DK", "DK"],
+    ["nb_NO", "NO"],
+    ["zh-Hant-TW", "TW"],
+    ["zh_TW_#Hant", "TW"],
+    ["en_US@rg=dkzzzz", "DK"],
+    ["en_US@calendar=gregorian;rg=dkzzzz", "DK"],
+    ["en-US-u-rg-dkzzzz", "DK"],
+    ["en-GB-u-ca-gregory", "GB"],
+  ]) {
+    phone.localeIdentifier = locale;
+    assert.strictEqual(i18n.detectSystemRegion(), region, locale);
+  }
 
-  // A position, but geocoding fails: the centre decides.
-  location.permission = { granted: true };
-  location.position = { coords: { latitude: 59.33, longitude: 18.06, accuracy: 20 } };
-  location.geocodeError = new Error("Geocoder is not available");
-  fake.rpcs.my_home_gym = () => ({ data: { id: 5 }, error: null });
-  fake.onQuery = () => ({ data: { country_code: "SE" }, error: null });
-  assert.deepStrictEqual(await service.resolveStartCountry(), { country: "SE", fromLocation: false });
-  assert.strictEqual(location.geocodeCalls, 1);
+  // A language alone names no country; what Intl says is all there is left.
+  const { DateTimeFormat } = Intl;
 
-  // A place without a usable code is no answer either.
-  location.geocodeError = null;
-  location.places = [{ isoCountryCode: null, country: "Sverige" }];
-  fake.rpcs.my_home_gym = () => ({ data: null, error: null });
-  assert.deepStrictEqual(await service.resolveStartCountry(), { country: "DK", fromLocation: false });
+  try {
+    for (const locale of ["da", "es-419", "en-u-ca-gregory", "", undefined]) {
+      phone.localeIdentifier = locale;
+      Intl.DateTimeFormat = () => ({ resolvedOptions: () => ({ locale: "da" }) });
+      assert.strictEqual(i18n.detectSystemRegion(), null, String(locale));
+      Intl.DateTimeFormat = () => ({ resolvedOptions: () => ({ locale: "da-DK" }) });
+      assert.strictEqual(i18n.detectSystemRegion(), "DK", String(locale));
+    }
+  } finally {
+    Intl.DateTimeFormat = DateTimeFormat;
+  }
 
-  // The position's country - once for both screens asking at once, and then
-  // from memory for the rest of the half hour.
-  location.places = [{ isoCountryCode: null }, { isoCountryCode: "no" }];
-  const before = location.positionCalls;
-  const [first, second] = await Promise.all([service.resolveStartCountry(), service.resolveStartCountry()]);
-  assert.deepStrictEqual(first, { country: "NO", fromLocation: true });
-  assert.deepStrictEqual(second, first);
-  assert.strictEqual(location.positionCalls, before + 1, "two callers share one fix");
+  // Centres does not ask for the position: not when it runs, and neither the
+  // page, its parts nor the service has a way to.
+  assert.deepStrictEqual(locationCalls, [], "Centres asked for the position");
 
-  location.places = [{ isoCountryCode: "DE" }];
-  assert.deepStrictEqual(await service.resolveStartCountry(), { country: "NO", fromLocation: true });
-  assert.strictEqual(location.positionCalls, before + 1, "the answer is remembered");
+  const pageFiles = ["", "Components/"].flatMap((dir) =>
+    fs
+      .readdirSync(path.join(root, "src/Pages/GymsPage", dir))
+      .filter((file) => file.endsWith(".js"))
+      .map((file) => `src/Pages/GymsPage/${dir}${file}`)
+  );
+
+  for (const file of [...pageFiles, "src/Services/categoryLeaderboardService.js"]) {
+    assert.ok(
+      !/expo-location|getCurrentPosition|locationService|LocationPermission|reverseGeocode|ACCESS_(FINE|COARSE)/.test(read(file)),
+      `${file} reads the position`
+    );
+  }
+
+  i18n.setLanguage("en");
 }
 
 /* ------------------------------------------------------ 4. the migrations -- */
@@ -1500,11 +1546,6 @@ async function run() {
 }
 
 run()
-  .then(() => {
-    // gymService.getCurrentPosition races the fix against a 12 s timer it
-    // never clears; that timer is all that would keep the process open.
-    process.exit(0);
-  })
   .catch((error) => {
     console.error(error);
     process.exit(1);
