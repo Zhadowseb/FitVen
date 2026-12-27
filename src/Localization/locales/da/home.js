@@ -205,7 +205,7 @@ export default {
   widgets: {
     centre: "Dit center",
     emptyTitle: "Her er tomt",
-    emptyBody: "Vælg de widgets, du vil se på Hjem.",
+    emptyBody: "Vælg de widgets, du vil se på din forside.",
     add: "Tilføj widget",
     // On a Home with only the friends on it.
     restTitle: "Byg resten selv",

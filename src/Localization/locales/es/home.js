@@ -273,7 +273,7 @@ export default {
     // Editing Home, and the page that adds widgets.
     edit: {
       title: "Editar inicio",
-      hint: "Arrastra una tarjeta para moverla",
+      hint: "Arrastra las tarjetas",
       done: "Listo",
       remove: "Quitar {name}",
       removed: "Se ha quitado: {name}",
@@ -291,7 +291,7 @@ export default {
       look: "Cambiar aspecto",
       add: "+ Añadir",
       addA11y: "Añadir {name}",
-      sizes: { S: "Pequeño", W: "Ancho", L: "Grande" },
+      sizes: { S: "Mini", W: "Ancho", L: "Grande" },
     },
     groups: { social: "Social", training: "Entreno", explore: "Explorar", you: "Tú" },
     // Beside a small card on that page.

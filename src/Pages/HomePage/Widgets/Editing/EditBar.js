@@ -68,11 +68,11 @@ export default function EditBar({ isOn, note, snap, onUndo, onSnap, onAdd }) {
             ]}
           >
             <Magnet width={17} height={17} color={snapColor} thickness={1.9} />
-            <ThemedText style={styles.snapText} setColor={snapColor}>
+            <ThemedText style={styles.snapText} setColor={snapColor} maxFontSizeMultiplier={1.3}>
               {t("home.widgets.edit.snapping")}
             </ThemedText>
             {snap ? <Checkmark width={14} height={14} color={snapColor} thickness={2.8} /> : null}
-            <ThemedText style={styles.snapText} setColor={snapColor}>
+            <ThemedText style={styles.snapText} setColor={snapColor} maxFontSizeMultiplier={1.3}>
               {t(snap ? "home.widgets.edit.on" : "home.widgets.edit.off")}
             </ThemedText>
           </TouchableOpacity>

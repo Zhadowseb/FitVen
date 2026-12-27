@@ -385,6 +385,8 @@ It uses `react-native-gesture-handler`, in the version Expo SDK 54 names. The
 uses the package: the settings sheet, the exercise list and the page that adds widgets have
 ordinary taps. **A gesture inside a modal needs its own root view there.** The package has
 native code, so a development build from before it stops at start and has to be built again.
+A worktree whose `node_modules` is a junction to another folder does not have the package
+before that folder does; the tests do not need it (`scripts/lib/drawTree.js` stands in).
 
 **The tips** (`src/Utils/homeTips.js`) are chosen when Home is opened and again on another
 day. The first is done when Home has been changed, or its × is tapped. Removing the card is
@@ -400,6 +402,8 @@ real finger, a real sheet or an old phone behaves:
 - Dragging, on both: that the card stays under the finger, that the page does not scroll with
   it, that it does near the edges, and that a call or a second finger puts everybody back.
 - The ×, the gear and the handle on Android, also where they reach outside the card.
+- The swipes that are the app's own and not the package's, once each: an exercise row, the
+  rows that are dragged into order, the carousel of reps, and a bottom sheet.
 - The split's fan on Home: a swipe sideways turns it, a hold edits, and never both.
 - The wobble with twelve cards on an old phone, also while one is dragged; that a removed card fades and the rest slide
   up, also after Done.
