@@ -171,6 +171,17 @@ server says is training, and the limit has to be on the server.
 
 The split's card leaves room for a workout name on two lines.
 
+**Missing: starting a workout without a split.** `quick` is the split's fan and has
+nothing to show somebody without one, and no other card starts a workout. Not
+drawn, and to be decided by the owner:
+
+- what `quick` is without a split. Home today shows "Recent workouts" with a "Free
+  workout" button there, or one card with that button before the first workout
+  (`Components/RecentWorkouts`). Neither is made for the fan's fixed height;
+- a card of its own that starts a workout, for a Home without the split's card.
+
+The start layout must not count on `quick` for this until the first is settled.
+
 ## Old or new
 
 `src/Pages/HomePage/HomeSwitch.js` draws the new Home or the old one
@@ -182,6 +193,11 @@ until the next version after two starts in a row that never got through. There i
 switch to choose with yet; `homeChoiceService.setHomeChoice` is what it calls.
 
 ## The page
+
+With no card drawn (`isEmptyHome` in `src/Utils/homeLayout.js`), Home shows the
+prototype's empty card with "Add widget". Otherwise the add button comes when a
+card is lifted, and an empty Home has none to lift. An empty layout is a choice
+that is kept, never a reason to show the start layout.
 
 The cards sit in one scroll container, in one file. It becomes `PageScrollView`
 when the floating workout bar arrives, so the bar never covers the last card.

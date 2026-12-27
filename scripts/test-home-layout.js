@@ -170,6 +170,21 @@ test("nothing kept is not the same as an emptied Home", () => {
   assert.deepEqual(K.toRects(empty.layout, 360), []);
 });
 
+test("an empty Home is a choice of its own, and always says how to add a widget", () => {
+  const empty = K.startLayout(360, "own", { ...S.START_LAYOUTS, own: { v: 1, width: 360, snap: true, items: [] } });
+
+  assert.deepEqual(empty.items, [], "an empty start layout is not swapped for the default");
+  assert.equal(K.readLayout(JSON.stringify(empty)).status, "ok");
+  assert.ok(K.isEmptyHome(empty));
+
+  const only = (kind) => ({ v: 1, width: 360, snap: true, items: [{ id: "a", kind, size: "W", col: "full", y: 16 }] });
+
+  assert.ok(!K.isEmptyHome(only("friends")));
+  assert.ok(!K.isEmptyHome(only("now")));
+  assert.ok(K.isEmptyHome(only("now"), ["now"]), "nothing is drawn, so there is nothing to lift");
+  assert.ok(K.isEmptyHome(only("from-a-newer-app")));
+});
+
 test("a newer layout is not used", () => {
   assert.deepEqual(K.readLayout('{"v":2,"items":[]}'), { status: "newer", layout: null });
   assert.deepEqual(K.readLayout('{"v":2,"cards":{}}'), { status: "newer", layout: null });

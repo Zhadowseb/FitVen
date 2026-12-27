@@ -98,6 +98,15 @@ export function shownItems(layout, away = []) {
   return layout.items.filter((item) => isKnownKind(item.kind) && !away.includes(item.kind));
 }
 
+/**
+ * Whether Home has to say that it is empty and offer to add a widget: there is no
+ * card to lift, and so no other way to the add button. It goes by what is drawn,
+ * so a Home with only cards that are away is not a blank page.
+ */
+export function isEmptyHome(layout, away = []) {
+  return shownItems(layout, away).length === 0;
+}
+
 function leftOf(item, w, width) {
   if (w >= width) {
     return 0;
