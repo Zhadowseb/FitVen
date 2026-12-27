@@ -26,15 +26,15 @@ const FINISHED_AFTER_MS = 4000;
 export default function HomeSwitch() {
   const { user } = useAuth();
   const userId = user?.id ?? null;
-  const [home, setHome] = useState(() => homeChoiceService.getDecidedHome({ userId }));
+  const [home, setHome] = useState(() => homeChoiceService.getOpenHome({ userId }));
   const timerRef = useRef(null);
 
   useEffect(() => {
     let active = true;
 
-    homeChoiceService.decideHome({ userId }).then((decided) => {
+    homeChoiceService.openHome({ userId }).then((opened) => {
       if (active) {
-        setHome(decided);
+        setHome(opened);
       }
     });
 

@@ -70,6 +70,25 @@ export function chooseStartLayout(name, { userId = null, replace = false } = {})
 }
 
 /**
+ * Whether somebody has changed Home's layout for this account on this phone: then
+ * chooseStartLayout answers "already". False when the phone cannot say. Changes
+ * nothing, and never throws.
+ */
+export async function hasOwnLayout({ userId = null } = {}) {
+  if (unkept.get(layoutKey(userId))?.layout) {
+    return true;
+  }
+
+  try {
+    const { status, layout } = await inTurn(userId, () => readKept(userId));
+
+    return status === "ok" && !layout.picked;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The layout to draw on a page this wide: the kept one, or the default start layout
  * when nothing (readable) is kept. Never throws. The default is not written down
  * before the first change, which writes all of it.
