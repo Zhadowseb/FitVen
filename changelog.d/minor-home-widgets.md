@@ -5,7 +5,7 @@
 - **One card that fails no longer has to take Home with it:** a quiet card of the same size stands in its place.
 
 ### Changed
-- **Friends training now are in order of name,** not of who started last, so the order does not tell when somebody began.
+- **Friends training now are in order of name.**
 
 ### Fixed
 - **A forgotten workout no longer says "Training now" all day.** A friend leaves the list after six hours of training, or six hours after the workout last changed.

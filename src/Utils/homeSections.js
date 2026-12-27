@@ -28,8 +28,7 @@ export const TRAINING_NOW_HOURS = 6;
  * Whether a running workout has been forgotten: that long has been trained, or
  * nothing has happened in it for that long - a workout paused and left has
  * minutes that stand still. A time in the future is somebody's clock being
- * wrong, and says nothing. With neither known, it is believed: the server
- * that keeps the times to itself has to draw the line itself.
+ * wrong, and says nothing. With neither known, it is shown.
  */
 export function isForgottenWorkout(person, { now = Date.now() } = {}) {
   const limit = TRAINING_NOW_HOURS * 60 * 60;
@@ -50,10 +49,7 @@ function compareNames(left, right) {
   );
 }
 
-/**
- * The friends training right now, by name. Not by who started last: an order
- * like that tells when somebody began, which followers are not to know.
- */
+/** The friends training right now, in order of name. */
 export function pickTrainingNow(people, { now = Date.now() } = {}) {
   return (people ?? [])
     .filter((person) => person?.activityState === "live" && !isForgottenWorkout(person, { now }))

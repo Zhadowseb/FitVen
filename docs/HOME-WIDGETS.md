@@ -165,9 +165,7 @@ half width for now.
 six hours have gone since the workout last changed, whichever comes first
 (`TRAINING_NOW_HOURS` in `src/Utils/homeSections.js`, not confirmed by the owner).
 The second is for a workout that was paused and forgotten: its minutes stand
-still. The coming server function gives no times for a running workout, so that
-nobody can work out when it began. With neither known, the app shows whoever the
-server says is training, and the limit has to be on the server.
+still. With neither known, the friend is shown. They stand in order of name.
 
 The split's card leaves room for a workout name on two lines.
 
@@ -191,6 +189,13 @@ then shown to somebody who chose it, to everybody when the server says `"old"`, 
 to a phone where the new one failed: at once when it throws while it is drawn, and
 until the next version after two starts in a row that never got through. There is no
 switch to choose with yet; `homeChoiceService.setHomeChoice` is what it calls.
+
+**Seeing the new one before launch.** Set `EXPO_PUBLIC_NEW_HOME=1` where the app is
+bundled: for the development server on the computer, or as `env` on a test profile
+in `eas.json`. It is written into that bundle only. The `production` profile must
+never have it (`scripts/test-home-choice.js` checks), and without it the app follows
+the line in the code. A `preview` build has the shop version's app id and takes its
+place on the phone.
 
 ## The page
 

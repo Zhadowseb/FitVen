@@ -37,7 +37,6 @@ const daysAgo = (days) => new Date(2026, 11, 20 - days, 9, 0).toISOString();
 /* ------------------------------------------------------ training now -- */
 
 {
-  // Without times, as the server function that keeps them to itself answers.
   const people = [
     { id: "a", displayName: "Sara", activityState: "live", gym: { id: 7 } },
     { id: "b", displayName: "Anna", activityState: "done" },
@@ -55,7 +54,6 @@ const daysAgo = (days) => new Date(2026, 11, 20 - days, 9, 0).toISOString();
   assert.strictEqual(countFriendsTrainingAt(people, "7"), 1, "a centre id as text is the same centre");
   assert.strictEqual(countFriendsTrainingAt(people, null), 0, "no centre, nobody there");
 
-  // The order says nothing about when anybody began.
   const live = (id, name, activityAt) => ({ id, displayName: name, activityState: "live", activityAt });
   const now = Date.parse("2026-12-20T17:30:00Z");
   const names = (list) => pickTrainingNow(list, { now }).map((person) => person.id);
@@ -114,7 +112,7 @@ const daysAgo = (days) => new Date(2026, 11, 20 - days, 9, 0).toISOString();
   assert.strictEqual(
     pickTrainingNow([{ id: "x", activityState: "live" }], { now }).length,
     1,
-    "no times at all: the server said so"
+    "with neither known, it is shown"
   );
 }
 

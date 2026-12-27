@@ -14,6 +14,10 @@ const path = require("node:path");
 const loadAppModule = require("./lib/loadAppModule");
 
 const root = path.resolve(__dirname, "..");
+
+// Whoever runs this may have it set for their own development server.
+delete process.env.EXPO_PUBLIC_NEW_HOME;
+
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8").replace(/\r\n/g, "\n");
 
 /* ---------------------------------------------------------------- the fakes -- */
@@ -135,9 +139,14 @@ function rules() {
     );
   }
 
-  assert.equal(pickHome({ release: "off", choice: "new", isDev: true }), "new");
-  assert.equal(pickHome({ release: "off", isDev: true }), "old");
-  assert.equal(pickHome({ release: "off", server: "old", choice: "new", isDev: true }), "old");
+  // A test build says so where it is bundled; the shop's never does.
+  const choiceCode = read("src/Utils/homeChoice.js");
+  const { build } = JSON.parse(read("eas.json"));
+
+  assert.ok(/^const SHOP_RELEASE = "off";$/m.test(choiceCode));
+  assert.ok(choiceCode.includes('process.env.EXPO_PUBLIC_NEW_HOME === "1" ? "on" : SHOP_RELEASE'));
+  assert.equal(build.production.env?.EXPO_PUBLIC_NEW_HOME, undefined);
+  assert.equal(build.production.extends, undefined, "a profile it extends could carry the test's setting");
 
   assert.equal(readStarts(writeStarts(1, "3.0.0"), "3.0.0"), 1);
   assert.equal(readStarts(writeStarts(2, "3.0.0"), "3.0.1"), 0, "an update tries again");

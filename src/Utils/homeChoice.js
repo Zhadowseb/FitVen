@@ -9,7 +9,11 @@
  *
  * The one line to change at launch.
  */
-export const HOME_RELEASE = "off";
+const SHOP_RELEASE = "off";
+
+// A test build shows the new Home without that line being touched. The name has
+// to be written out like this for Expo to put the value into the bundle.
+export const HOME_RELEASE = process.env.EXPO_PUBLIC_NEW_HOME === "1" ? "on" : SHOP_RELEASE;
 
 // This many starts in a row that never finished drawing the new Home, and the
 // old one is shown until the app is updated or the new one is chosen again.
@@ -23,19 +27,17 @@ const known = (value) => (value === NEW_HOME || value === OLD_HOME ? value : nul
 /**
  * `server` and `choice` are "new", "old" or anything else for no answer. The
  * server's "old" beats the person's own choice: it is there for the day the new
- * Home does not work. In a development build choosing "new" is enough.
+ * Home does not work.
  */
 export function pickHome({
   release = HOME_RELEASE,
   server = null,
   choice = null,
   unfinishedStarts = 0,
-  isDev = false,
 } = {}) {
   const wants = known(choice);
   const says = known(server);
-  const isOut =
-    release === "on" || (release === "server" && says === NEW_HOME) || (isDev && wants === NEW_HOME);
+  const isOut = release === "on" || (release === "server" && says === NEW_HOME);
 
   if (!isOut || says === OLD_HOME || wants === OLD_HOME) {
     return OLD_HOME;

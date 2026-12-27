@@ -19,7 +19,6 @@ const startsKey = (userId) => `fitven.home.starts.${userId ?? "anonymous"}`;
 // this, the old Home, rather than an empty screen.
 const READ_TIMEOUT_MS = 2000;
 
-const isDev = typeof __DEV__ !== "undefined" && __DEV__;
 // What was decided since the app started, by account.
 const decided = new Map();
 const deciding = new Map();
@@ -29,7 +28,7 @@ const keyOf = (userId) => userId ?? "anonymous";
 /** The Home already decided, or null when decideHome has to be asked. */
 export function getDecidedHome({ userId = null } = {}, release = HOME_RELEASE) {
   // Off for everybody: nothing to read, so the old Home is drawn at once.
-  if (release === "off" && !isDev) {
+  if (release === "off") {
     return OLD_HOME;
   }
 
@@ -45,7 +44,7 @@ async function decide(userId, release) {
     AsyncStorage.getItem(startsKey(userId)),
   ]);
   const unfinishedStarts = readStarts(storedStarts, version);
-  const home = pickHome({ release, server, choice, unfinishedStarts, isDev });
+  const home = pickHome({ release, server, choice, unfinishedStarts });
 
   if (home === NEW_HOME) {
     // Before the new Home is drawn, or a crash while drawing it leaves no trace.
@@ -98,9 +97,7 @@ export function decideHome({ userId = null } = {}, release = HOME_RELEASE) {
 
     deciding.set(key, answer);
 
-    if (release !== "off") {
-      refreshServerHome();
-    }
+    refreshServerHome();
   }
 
   return deciding.get(key);
