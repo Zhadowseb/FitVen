@@ -14,6 +14,7 @@
 // A record that was deleted on another phone, after its cloud row had been taken
 // over, comes back this way: the cloud no longer knows it was deleted. Chosen on
 // purpose - one delete too many to do again, rather than a workout lost.
+import { supabase } from "@database/supaBaseClient";
 import { cloudRowRepository } from "@repository";
 import {
   isInheritedCloudDelete,
@@ -114,13 +115,39 @@ export function acceptNumberMatch(localRow, cloudRow, tableName) {
   return !syncId || syncId === normalizeSyncId(cloudRow?.sync_id) ? localRow : null;
 }
 
+/** Whether an exercise here has sets, and the cloud's has every one of them, saying the same. */
+async function haveTheSameSets(db, { tableName, localRow, cloudRow }) {
+  const { localId } = cloudRowRepository.readCloudLink(tableName, localRow);
+  const localSets = await cloudRowRepository.getChildren(db, tableName, localId);
+
+  if (!localSets.length) {
+    return false;
+  }
+
+  const { data, error } = await supabase
+    .from("set")
+    .select("*")
+    .eq("cloud_exercise_instance_id", cloudRow.id);
+
+  if (error) {
+    throw error;
+  }
+
+  const cloudSets = new Map((data ?? []).map((set) => [normalizeSyncId(set.sync_id), set]));
+
+  return localSets.every((localSet) => {
+    const cloudSet = cloudSets.get(normalizeSyncId(localSet.sync_id));
+    return cloudSet && saysTheSame({ tableName: "set", localRow: localSet, cloudRow: cloudSet });
+  });
+}
+
 /**
  * Whether two rows with the same sync id are two records all the same. An older
  * build gave a new row the sync id of the old one it took over, so an equal id
  * does not settle it. A day or a workout outside the programs never changes its
  * date, and an exercise never its name, so with two of those they are two. (Moving
  * a program does move its days. A name corrected in the catalogue reaches the
- * cloud's rows without a new version, so on the same version they are one.)
+ * cloud's rows without a new version, so then it is the sets that tell.)
  */
 async function sharesSyncIdOnly(db, { tableName, localRow, cloudRow }) {
   const { entity, fixedKey } = IDENTITY[tableName];
@@ -139,7 +166,8 @@ async function sharesSyncIdOnly(db, { tableName, localRow, cloudRow }) {
   if (fixedKey !== "date") {
     return (
       normalizeSyncVersion(localRow.sync_version, 0) !==
-      normalizeSyncVersion(cloudRow.sync_version, 0)
+        normalizeSyncVersion(cloudRow.sync_version, 0) ||
+      !(await haveTheSameSets(db, { tableName, localRow, cloudRow }))
     );
   }
 
@@ -205,6 +233,98 @@ function keepsAgainstRows({ tableName, localRow, sharing, cloudRow = null }) {
 }
 
 /**
+ * What lies under a phone's row that turned out to be another record than its
+ * cloud row. A child can have the same sync id as the other's child, and then
+ * its next upload would write that one over and take it along. So one that is
+ * not just as the cloud has it gets a sync id of its own, with what lies under
+ * it. Edited here it may really have been the same, and is there twice then.
+ */
+async function separateChildren(db, { tableName, localRow, cloudRow }) {
+  const child = cloudRowRepository.getChildTable(tableName);
+  const { localId } = cloudRowRepository.readCloudLink(tableName, localRow);
+  const localChildren = child ? await cloudRowRepository.getChildren(db, tableName, localId) : [];
+
+  if (!localChildren.length) {
+    return;
+  }
+
+  const { data, error } = await supabase
+    .from(child.tableName)
+    .select("id, sync_id, sync_version")
+    .eq(child.parentColumn, cloudRow.id);
+
+  if (error) {
+    throw error;
+  }
+
+  const cloudChildren = new Map((data ?? []).map((row) => [normalizeSyncId(row.sync_id), row]));
+
+  for (const localChild of localChildren) {
+    const syncId = normalizeSyncId(localChild.sync_id);
+    const cloudChild = syncId ? cloudChildren.get(syncId) : null;
+
+    if (
+      !cloudChild ||
+      (Number(localChild.needs_sync) !== 1 &&
+        normalizeSyncVersion(localChild.sync_version, 0) ===
+          normalizeSyncVersion(cloudChild.sync_version, 0))
+    ) {
+      continue;
+    }
+
+    const link = { tableName: child.tableName, localRow: localChild };
+    await separateChildren(db, { ...link, cloudRow: cloudChild });
+    await cloudRowRepository.letGoOfCloudRow(
+      db,
+      child.tableName,
+      cloudRowRepository.readCloudLink(child.tableName, localChild).localId,
+      { newSyncId: true }
+    );
+  }
+}
+
+/**
+ * An exercise is about to go up, or a set in it, and its workout is not: then
+ * nothing has looked at whether the workout's cloud row is still its own. If
+ * not, the two are taken apart now. -> the exercise as it is after that.
+ */
+async function settleWorkoutOf(db, { localRow, cloudRow }) {
+  const tableName = "workout_type_instance";
+  const { localId } = cloudRowRepository.readCloudLink("exercise_instance", localRow);
+  const exercise = await cloudRowRepository.getRow(db, "exercise_instance", localId);
+  const workout =
+    exercise && (await cloudRowRepository.getRow(db, tableName, exercise.workout_type_instance_id));
+  const { cloudId } = cloudRowRepository.readCloudLink(tableName, workout);
+  const workoutCloudId = normalizeOptionalInteger(cloudId, null);
+
+  // One that is waiting itself goes up, and is looked at, before its exercises.
+  if (
+    !workout ||
+    Number(workout.needs_sync) === 1 ||
+    workoutCloudId === null ||
+    workoutCloudId !== normalizeOptionalInteger(cloudRow.cloud_workout_type_instance_id, null)
+  ) {
+    return exercise;
+  }
+
+  const { data, error } = await supabase
+    .from(tableName)
+    .select("*")
+    .eq("id", workoutCloudId)
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+
+  if (data) {
+    await keepsCloudRow(db, { tableName, localRow: workout, cloudRow: data });
+  }
+
+  return cloudRowRepository.getRow(db, "exercise_instance", localId);
+}
+
+/**
  * Before an upload uses the cloud row a phone's row points at, or one with its
  * sync id. -> { keeps, syncId }. When it may not be used, the phone's row has
  * let go of it, and `syncId` is what the row is called now. `sharing`: the rows
@@ -218,11 +338,24 @@ export async function keepsCloudRow(db, { tableName, localRow, cloudRow, sharing
     const rows =
       sharing ?? (await cloudRowRepository.getRowsSharingLink(db, tableName, localId));
 
-    if (
-      !(await sharesSyncIdOnly(db, { tableName, localRow, cloudRow })) &&
-      keepsAgainstRows({ tableName, localRow, sharing: rows, cloudRow })
-    ) {
+    // A pull has the workouts settled before it comes to their exercises.
+    if (!sharing && tableName === "exercise_instance") {
+      const exercise = await settleWorkoutOf(db, { localRow, cloudRow });
+      const syncIdNow = normalizeSyncId(exercise?.sync_id);
+
+      if (exercise && syncIdNow !== syncId) {
+        return { keeps: false, syncId: syncIdNow };
+      }
+    }
+
+    const isAnother = await sharesSyncIdOnly(db, { tableName, localRow, cloudRow });
+
+    if (!isAnother && keepsAgainstRows({ tableName, localRow, sharing: rows, cloudRow })) {
       return { keeps: true, syncId };
+    }
+
+    if (isAnother) {
+      await separateChildren(db, { tableName, localRow, cloudRow });
     }
 
     const newSyncId = await cloudRowRepository.letGoOfCloudRow(db, tableName, localId, {
@@ -240,6 +373,7 @@ export async function keepsCloudRow(db, { tableName, localRow, cloudRow, sharing
     return { keeps: true, syncId: normalizeSyncId(cloudRow.sync_id) };
   }
 
+  await separateChildren(db, { tableName, localRow, cloudRow });
   await cloudRowRepository.letGoOfCloudRow(db, tableName, localId);
   return { keeps: false, syncId };
 }

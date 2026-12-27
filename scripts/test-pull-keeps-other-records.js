@@ -446,8 +446,8 @@ cases["a new workout gets the numbers of an old one the cloud holds without sync
 
 // An older build put a new exercise in an old one's row and place, and gave it the
 // old one's sync id. Nothing renames an exercise, so two names are two exercises.
-for (const edited of [false, true]) {
-  cases[`an exercise with the sync id of this one but another name is another, ${edited ? "also when this one is edited" : "this one untouched"}`] = async () => {
+for (const [edited, sameVersion] of [[false, false], [true, false], [false, true], [true, true]]) {
+  cases[`an exercise with the sync id of this one but another name is another, ${edited ? "also when this one is edited" : "this one untouched"}${sameVersion ? ", at the same version" : ""}`] = async () => {
     const { A, B } = await twoPhones();
     const level = LEVELS[5];
     const row = pick(B, level);
@@ -458,6 +458,20 @@ for (const edited of [false, true]) {
     Object.assign(taken, { exercise_name: "Exercise F", sync_version: version });
     run(A, "UPDATE Exercise_Instance SET exercise_name = 'Exercise F', sync_version = ? WHERE sync_id = ?", version, row.sync_id);
     if (edited) editOn(B, level, row);
+    // Its set too: with the same sync id, but another weight.
+    const [set] = local(B, 'SELECT * FROM "Set" WHERE exercise_instance_id = ?', row.exercise_instance_id);
+    Object.assign(cloudRow("set", set.cloud_id), { weight: 77, sync_version: version });
+    run(A, 'UPDATE "Set" SET weight = 77, sync_version = ? WHERE sync_id = ?', version, set.sync_id);
+    if (sameVersion) {
+      const [{ sync_version: mine }] = local(B, "SELECT sync_version FROM Exercise_Instance WHERE exercise_instance_id = ?", row.exercise_instance_id);
+      taken.sync_version = mine;
+      run(A, "UPDATE Exercise_Instance SET sync_version = ? WHERE sync_id = ?", mine, row.sync_id);
+      cloudRow("set", set.cloud_id).sync_version = set.sync_version;
+      run(A, 'UPDATE "Set" SET sync_version = ? WHERE sync_id = ?', set.sync_version, set.sync_id);
+    }
+    if (!sameVersion) {
+      for (const each of [taken, cloudRow("set", set.cloud_id)]) each.last_updated = new Date(version * 1000).toISOString();
+    }
     await sync("B", B, 2);
     await sync("A", A, 2);
     await sync("B", B, 2);
@@ -465,6 +479,9 @@ for (const edited of [false, true]) {
       const [workout] = local(db, "SELECT workout_id AS id FROM Workout_Type_Instance WHERE label = 'Workout X'");
       const found = localNames(db, workout.id).map((each) => each.replace(/ [^ ]*$/, ""));
       for (const name of [...names.map((each) => each.replace(/ [^ ]*$/, "")), "Exercise F"]) assert.ok(found.includes(name), `${name} is lost`);
+      const setsOf = (name) => local(db, 'SELECT s.weight FROM "Set" s JOIN Exercise_Instance e USING (exercise_instance_id) WHERE e.workout_type_instance_id = ? AND e.exercise_name = ?', workout.id, name).map((each) => each.weight);
+      assert.deepStrictEqual(setsOf("Exercise F"), [77], "the other one's set");
+      assert.deepStrictEqual(setsOf("Exercise A"), [set.weight], "this one's set");
       assertInCloud(db, "two names");
     }
     await assertAtRest({ A, B }, "two names");
@@ -515,13 +532,15 @@ for (const [level, remove] of Object.entries(DELETES)) {
   for (const first of ["a push", "a full sync"]) {
     cases[`a ${level} is deleted here whose ids are a newer workout's in the cloud, then ${first}: the newer one stays whole`] = async () => {
       const { B, id, cloudIds } = await sharedWorkout();
-      const stamp = () => ({ sync_version: now(), last_updated: new Date(clock * 1000).toISOString() });
+      // Handed out by the app's own counter, so the delete after it has a higher one.
+      const stamp = () => {
+        const version = load("src/Utils/syncUtils.js").createNextSyncVersion();
+        return { sync_version: version, last_updated: new Date(version * 1000).toISOString() };
+      };
       usePhone("B");
       Object.assign(cloudRow("workout_type_instance", cloudIds.workout), { ...stamp(), date: "2031-05-05", label: "Newer" });
       Object.assign(cloudRow("exercise_instance", cloudIds.exercise), stamp());
       Object.assign(cloudRow("set", cloudIds.set), { ...stamp(), weight: 77 });
-      // Deleted after that, so the delete has the higher version.
-      for (const each of LEVELS.slice(4)) run(B, `UPDATE "${each.local}" SET sync_version = ?`, now());
       if (first === "a push") watchRequests((table, query) => query.op !== "select");
       await remove(B, id);
       await settle();
@@ -562,6 +581,35 @@ for (const [level, remove] of Object.entries(DELETES)) {
         assert.strictEqual(local(B, "SELECT 1 FROM Sync_Outbox").length, 0, "a note was left behind");
       };
     }
+  }
+}
+
+for (const first of ["a push", "a full sync"]) {
+  for (const edited of ["exercise", "set", "exercise and set"]) {
+    cases[`the ${edited} of an old workout is edited here, and all its ids are a newer workout's, then ${first}: both stay whole`] = async () => {
+      const { A, B, id, cloudIds } = await sharedWorkout();
+      const { createNextSyncVersion } = load("src/Utils/syncUtils.js");
+      const stamp = () => {
+        const version = createNextSyncVersion();
+        return { sync_version: version, last_updated: new Date(version * 1000).toISOString() };
+      };
+      Object.assign(cloudRow("workout_type_instance", cloudIds.workout), { ...stamp(), date: "2031-05-05", label: "Newer" });
+      Object.assign(cloudRow("exercise_instance", cloudIds.exercise), stamp());
+      Object.assign(cloudRow("set", cloudIds.set), { ...stamp(), weight: 77 });
+      if (edited.includes("exercise")) run(B, "UPDATE Exercise_Instance SET note = 'Mine', needs_sync = 1, last_updated = 0, sync_version = ? WHERE workout_type_instance_id = ?", createNextSyncVersion(), id);
+      if (edited.includes("set")) run(B, 'UPDATE "Set" SET weight = 55, needs_sync = 1, last_updated = 0, sync_version = ? WHERE exercise_instance_id IN (SELECT exercise_instance_id FROM Exercise_Instance WHERE workout_type_instance_id = ?)', createNextSyncVersion(), id);
+      const mine = localNames(B, id);
+      if (first === "a push") await pushOn("B", B);
+      await sync("B", B, 3);
+      await sync("A", A, 2);
+      const C = await startPhone();
+      await sync("C", C, 2);
+      for (const db of [B, C]) {
+        const names = (label) => local(db, "SELECT workout_id AS id FROM Workout_Type_Instance WHERE label = ?", label).flatMap((row) => localNames(db, row.id));
+        assert.ok(names("Newer").some((name) => name.endsWith(" 77")), "the newer one lost its set");
+        for (const name of mine) assert.ok(names("Loose").includes(name), "the old one is not whole");
+      }
+    };
   }
 }
 
