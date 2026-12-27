@@ -15,12 +15,18 @@ const ENDED_TOAST_MS = 7000;
 const noop = () => {};
 
 // The time as a length, "1 h 12 min": "1:12:00" could be read as a time of day.
+// Its spaces do not break, so a length is never split over two lines.
 function lengthText(seconds, t) {
   const { hours, minutes } = checkInLength(seconds);
+  let key = "statistics.units.duration";
 
-  return hours > 0
-    ? t("statistics.units.duration", { hours, minutes })
-    : t("statistics.units.minutes", { minutes });
+  if (hours === 0) {
+    key = "statistics.units.minutes";
+  } else if (minutes === 0) {
+    key = "statistics.units.hours";
+  }
+
+  return t(key, { hours, minutes }).replace(/ /g, "\u00a0");
 }
 
 // "Are you still training?" over every screen, six hours into a workout
