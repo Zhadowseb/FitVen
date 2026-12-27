@@ -252,10 +252,22 @@ const cases = {
     const body = app.slice(app.indexOf("function UserScopedDatabaseApp"));
     const ask = body.indexOf("prepareDatabaseExport()");
     const screen = body.indexOf("<DatabaseExportScreen");
-    const wait = body.indexOf("if (isExportShown || isAuthLoading");
+    const wait = body.indexOf("<RestoringSession");
     const provider = body.indexOf("<SQLiteProvider");
 
     assert.ok(ask > 0 && ask < screen && screen < wait && wait < provider);
+
+    // The two early returns, tried with every combination of the flags: while
+    // the export is shown, one of them is always taken before the provider.
+    const conditions = [...body.slice(ask, provider).matchAll(/\n  if \(([^\n]+)\) \{\n    return </g)].map((match) => match[1]);
+    const flags = ["isExportShown", "isAuthLoading", "isThemeLoading", "isLanguageLoading"];
+    const reachesProvider = new Function(...flags, `return !(${conditions.map((text) => `(${text})`).join(" || ")});`);
+
+    assert.strictEqual(conditions.length, 2);
+    for (let bits = 0; bits < 16; bits += 1) {
+      const values = flags.map((_, index) => Boolean(bits & (1 << index)));
+      assert.strictEqual(reachesProvider(...values), bits === 0, `a database is mounted with ${flags.filter((_, index) => values[index])}`);
+    }
     assert.ok(!/isAuthLoading|isAuthenticated/.test(body.slice(body.indexOf("if (isExportShown &&"), screen)), "no login needed");
     for (const page of ["src/Pages/LoginPage/LoginPage.js", "src/Pages/ProfilePage/ProfilePage.js"]) {
       assert.ok(read(page).includes("<DatabaseExportCard db={db}"), page);
@@ -465,7 +477,7 @@ const cases = {
     const client = read("src/Database/supaBaseClient.js");
     const fetchBody = client.slice(client.indexOf("async function retryingFetch"));
     assert.ok(fetchBody.indexOf("isRequestHeld(input)") < fetchBody.indexOf("fetchWithTimeout("));
-    assert.ok(/fetch: retryingFetch/.test(client));
+    assert.ok(/fetch: (watchConnection\()?retryingFetch/.test(client));
   },
 
   "offline with a login that has run out: every account's file comes out, and no file is made": async () => {
