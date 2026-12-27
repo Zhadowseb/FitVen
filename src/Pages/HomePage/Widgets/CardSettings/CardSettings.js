@@ -11,10 +11,11 @@ import ChooseExercise from "./ChooseExercise";
 import LookPicker from "./LookPicker";
 
 // iOS drops a modal shown while another is still leaving, so the sheet and the
-// list take turns: "leaving" is the sheet on its way out.
+// list take turns, with a step for each on its way out.
 const SHEET = "sheet";
-const LEAVING = "leaving";
+const SHEET_LEAVING = "sheetLeaving";
 const LIST = "list";
+const LIST_LEAVING = "listLeaving";
 
 const sameName = (name) => name;
 const NO_CARDS = [];
@@ -56,7 +57,7 @@ export default function CardSettings({
       <ThemedBottomSheet
         visible={isOpen && step === SHEET}
         onClose={onClose}
-        onDismiss={() => setStep((now) => (now === LEAVING ? LIST : now))}
+        onDismiss={() => setStep((now) => (now === SHEET_LEAVING ? LIST : now))}
         onLayout={(event) => onHeight?.(event.nativeEvent.layout.height)}
         edgeToEdge
       >
@@ -72,7 +73,7 @@ export default function CardSettings({
             {HOME_WIDGETS[item.kind].exercise ? (
               <Pressable
                 accessibilityRole="button"
-                onPress={() => setStep(LEAVING)}
+                onPress={() => setStep(SHEET_LEAVING)}
                 style={({ pressed }) => [
                   styles.exercise,
                   { backgroundColor: theme.background },
@@ -113,9 +114,10 @@ export default function CardSettings({
         isChange
         onPick={(exercise) => {
           onChange({ exercise });
-          setStep(SHEET);
+          setStep(LIST_LEAVING);
         }}
-        onClose={() => setStep(SHEET)}
+        onClose={() => setStep(LIST_LEAVING)}
+        onDismiss={() => setStep((now) => (now === LIST_LEAVING ? SHEET : now))}
       />
     </>
   );

@@ -1,5 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Modal, Pressable, SectionList, TextInput, View, useColorScheme } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Modal,
+  Platform,
+  Pressable,
+  SectionList,
+  TextInput,
+  View,
+  useColorScheme,
+} from "react-native";
 import { useSQLiteContext } from "expo-sqlite";
 import { formatNumber, useTranslation } from "@localization";
 
@@ -87,7 +95,8 @@ function ExerciseRow({ row, kind, isChange, theme, onPick }) {
 /**
  * The exercises a card can be about, over the whole screen: the same list when
  * a card is added and when its exercise is changed (`isChange`). `onPick` gets
- * the stored name.
+ * the stored name. `onDismiss` comes when the list is gone from the screen: wait
+ * for it before opening a sheet, or iOS drops the sheet.
  */
 export default function ChooseExercise({
   visible,
@@ -99,6 +108,7 @@ export default function ChooseExercise({
   isChange = false,
   onPick,
   onClose,
+  onDismiss,
 }) {
   const db = useSQLiteContext();
   const { t } = useTranslation();
@@ -107,6 +117,19 @@ export default function ChooseExercise({
   const [catalog, setCatalog] = useState([]);
   const [query, setQuery] = useState("");
   const exercises = numbers?.exercises ?? null;
+  const wasVisibleRef = useRef(visible);
+  const onDismissRef = useRef(onDismiss);
+
+  onDismissRef.current = onDismiss;
+
+  // Modal's own onDismiss only comes on iOS, and only there is it needed.
+  useEffect(() => {
+    const wasVisible = wasVisibleRef.current;
+
+    wasVisibleRef.current = visible;
+
+    if (wasVisible && !visible && Platform.OS !== "ios") onDismissRef.current?.();
+  }, [visible]);
 
   useEffect(() => {
     if (!visible) return undefined;
@@ -154,7 +177,12 @@ export default function ChooseExercise({
   );
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      onRequestClose={onClose}
+      onDismiss={Platform.OS === "ios" ? onDismiss : undefined}
+    >
       <ThemedView safe={["top", "left", "right"]}>
         <View style={styles.header}>
           <Pressable

@@ -31,7 +31,7 @@ export default function LookPicker({ kind, look, state, data, onPick }) {
           <Pressable
             key={one}
             accessibilityRole="radio"
-            accessibilityState={{ checked: isChosen }}
+            accessibilityState={{ selected: isChosen }}
             accessibilityLabel={t("smallCards.settings.lookA11y", {
               name: t(`smallCards.looks.${kind}.${one}`),
               position: index + 1,

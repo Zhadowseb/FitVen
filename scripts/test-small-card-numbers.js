@@ -263,7 +263,7 @@ async function compareWithTheApp(what) {
     .prepare("INSERT INTO Sickness (start_date, end_date) VALUES (?, ?)")
     .run(daysAgo(50).iso, daysAgo(48).iso);
   numbers = await compareWithTheApp("a sick week in between");
-  assert(numbers.streak.weeks >= 7, "a sick week broke the run");
+  assert.strictEqual(numbers.streak.weeks, 8, "a sick week broke the run, or counted in it");
 
   /* ------------------------------------------------- choosing an exercise -- */
   const catalog = ["Squat", "Bench Press", "Biceps Curl", "Deadlift"].map((exercise_name) => ({

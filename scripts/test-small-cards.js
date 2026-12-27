@@ -275,6 +275,28 @@ for (const look of LOOKS) {
   );
 }
 
+// Somebody who never trained is told what comes, not that they stopped.
+for (const language of ["en", "da"]) {
+  i18n.setLanguage(language);
+
+  for (const look of LOOKS) {
+    const said = textsOf("orm", look, "empty", EMPTY.orm[0]);
+
+    assert(!said.includes(i18n.t("smallCards.noRecentSet")), `${language}: 1RM ${look} for a new person`);
+    assert(
+      said.includes(i18n.t("smallCards.afterFirstSet")) ||
+        said.includes(i18n.t("smallCards.oneRepMaxAfterFirstSet")),
+      `${language}: 1RM ${look} does not say what a new person gets`
+    );
+  }
+}
+
+i18n.setLanguage("en");
+
+for (const look of LOOKS) {
+  assert(textsOf("pr", look, "empty", EMPTY.pr[0]).includes(i18n.t("smallCards.noRecord")));
+}
+
 for (const look of ["B", "C", "D"]) {
   assert(textsOf("total", look, "ready", { count: 191 }).includes("191"), `total ${look}`);
 }
