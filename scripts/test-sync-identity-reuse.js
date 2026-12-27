@@ -336,11 +336,25 @@ async function run() {
     assert.strictEqual(result.cloudRecord.weight, 102.5);
   }
 
-  // A row from before sync ids still matches by its local id, as it always did.
+  // An old row in the cloud without a sync id is not known to be this one, since
+  // every phone counts from one. This expected the opposite until a phone that
+  // started over wrote new sets over the old ones that way.
   cloud.reset();
   cloud.seed("set", { ...OLD_SET, sync_id: null });
   {
     const result = await uploadNewSet();
+    const old = cloud.rows("set").find((entry) => entry.id === OLD_SET.id);
+
+    assert.strictEqual(cloud.rows("set").length, 2, "a new set took over an old one without a sync id");
+    assert.notStrictEqual(result.cloudRecord.id, OLD_SET.id);
+    assert.strictEqual(old.weight, 92.5);
+  }
+
+  // Only when this phone's own row has none either is the number all there is.
+  cloud.reset();
+  cloud.seed("set", { ...OLD_SET, sync_id: null });
+  {
+    const result = await uploadNewSet({ syncId: null });
 
     assert.strictEqual(cloud.rows("set").length, 1, "a row from before sync ids was not matched by its local id");
     assert.strictEqual(result.cloudRecord.id, OLD_SET.id);
