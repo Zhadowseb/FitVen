@@ -13,19 +13,31 @@ import {
   tidy,
 } from "./homeBoard";
 import { DEFAULT_START_LAYOUT, START_LAYOUTS } from "./homeStartLayouts";
-import { boxOf, isKnownKind } from "./homeWidgets";
+import { boxOf, cardTextScale, isKnownKind } from "./homeWidgets";
 
 export const LAYOUT_VERSION = 1;
 
+
 const isObject = (value) =>
   value !== null && typeof value === "object" && !Array.isArray(value);
+
+const startOf = (name, layouts) =>
+  Object.hasOwn(layouts, name) ? layouts[name] : layouts[DEFAULT_START_LAYOUT];
+
+/**
+ * What is kept when somebody picks a start layout: all of it. `picked` is that it has
+ * not been changed since, so picking again may take its place; nothing else reads it.
+ */
+export function pickedStart(name, layouts = START_LAYOUTS) {
+  return { ...startOf(name, layouts), picked: true };
+}
 
 /**
  * One of the start layouts (Utils/homeStartLayouts.js) fitted to a page this
  * wide. A name that is not there gives the default one.
  */
 export function startLayout(width, name = DEFAULT_START_LAYOUT, layouts = START_LAYOUTS) {
-  const layout = Object.hasOwn(layouts, name) ? layouts[name] : layouts[DEFAULT_START_LAYOUT];
+  const layout = startOf(name, layouts);
 
   return withPlaces(layout, toRects(layout, width), width);
 }
@@ -91,20 +103,11 @@ export function readLayout(stored) {
 }
 
 /**
- * The cards that are drawn: the kinds the app knows, without the ones in `away`
- * - nobody training now, no step count on this phone.
+ * The cards that can be drawn: the kinds the app knows, without the ones in `away`
+ * - no step count on this phone. A card that hides itself is one of them (`closeUp`).
  */
 export function shownItems(layout, away = []) {
   return layout.items.filter((item) => isKnownKind(item.kind) && !away.includes(item.kind));
-}
-
-/**
- * Whether Home has to say that it is empty and offer to add a widget: there is no
- * card to lift, and so no other way to the add button. It goes by what is drawn,
- * so a Home with only cards that are away is not a blank page.
- */
-export function isEmptyHome(layout, away = []) {
-  return shownItems(layout, away).length === 0;
 }
 
 function leftOf(item, w, width) {
@@ -141,12 +144,12 @@ function placeAt(rect, width) {
   return { col: "free", x: (rect.x - EDGE) / (width - 2 * EDGE - rect.w) };
 }
 
-function rectsAt(items, width) {
+function rectsAt(items, width, text) {
   const rects = [];
   const lost = [];
 
   for (const item of items) {
-    const { w, h } = boxOf(item, width);
+    const { w, h } = boxOf(item, width, text);
     const rect = { id: item.id, x: leftOf(item, w, width), y: item.y, w, h };
 
     if (Number.isFinite(item.y)) {
@@ -165,9 +168,9 @@ function rectsAt(items, width) {
 }
 
 /**
- * The same layout on another width: every card follows the ones above it, which
- * can have become taller or shorter. Cards side by side have the same ones above
- * them, so they stay level.
+ * The same layout on another width or with text of another size: every card follows
+ * the ones above it, which can have become taller or shorter. Cards side by side
+ * have the same ones above them, so they stay level.
  */
 function followHeights(before, after) {
   const height = new Map(after.map((rect) => [rect.id, rect]));
@@ -196,20 +199,54 @@ function followHeights(before, after) {
   return after;
 }
 
-/** Where the shown cards stand on a page this wide. */
-export function toRects(layout, width, away = []) {
+/** Where the shown cards stand on a page this wide, with text this large. */
+export function toRects(layout, width, away = [], text = 1) {
   const items = shownItems(layout, away);
-  let rects = rectsAt(items, width);
+  const keptWidth = Number.isFinite(layout.width) && layout.width > 0 ? layout.width : width;
+  const keptText = cardTextScale(layout.text);
+  let rects = rectsAt(items, width, text);
 
-  if (Number.isFinite(layout.width) && layout.width > 0 && layout.width !== width) {
-    rects = followHeights(rectsAt(items, layout.width), rects);
+  if (keptWidth !== width || keptText !== text) {
+    rects = followHeights(rectsAt(items, keptWidth, keptText), rects);
   }
 
   return layout.snap ? tidy(rects, width) : clearOverlaps(rects, null);
 }
 
+/**
+ * The places on Home when it is not being edited: the cards with these ids hide
+ * themselves for now, and what stands under one moves up into its place. Only for
+ * drawing. The layout is always kept from the places of all the cards, so a card
+ * that comes back has the place it had.
+ */
+export function closeUp(rects, hidden) {
+  const left = rects.filter((rect) => !hidden.includes(rect.id));
+  const gone = rects.filter((rect) => hidden.includes(rect.id)).sort((a, b) => b.y - a.y);
+
+  // From the bottom, so each is measured against places that still hold.
+  return gone.reduce((places, { y, h }) => {
+    const beside = places.some((rect) => rect.y < y + h && rect.y + rect.h > y);
+    const under = places.filter((rect) => rect.y >= y + h);
+
+    if (beside || under.length === 0) {
+      return places;
+    }
+
+    const up = Math.min(...under.map((rect) => rect.y)) - y;
+
+    return places.map((rect) => (rect.y >= y + h ? { ...rect, y: rect.y - up } : rect));
+  }, left);
+}
+
+/** Whether Home holds nothing but the friends: then it says how to add the rest. */
+export function hasOnlyFriends(layout, away = []) {
+  const items = shownItems(layout, away);
+
+  return items.length === 1 && items[0].kind === "friends";
+}
+
 /** The layout with the cards where `rects` has them, in reading order. */
-export function withPlaces(layout, rects, width) {
+export function withPlaces(layout, rects, width, text = 1) {
   const places = new Map(rects.map((rect) => [rect.id, rect]));
   const items = layout.items.map((item) => {
     const rect = isKnownKind(item.kind) ? places.get(item.id) : null;
@@ -232,5 +269,5 @@ export function withPlaces(layout, rects, width) {
     return ya === yb ? (at(a)?.x ?? 0) - (at(b)?.x ?? 0) : ya - yb;
   });
 
-  return { ...layout, v: LAYOUT_VERSION, width, items };
+  return { ...layout, v: LAYOUT_VERSION, width, text, items };
 }

@@ -5,6 +5,8 @@ export const CARD_WIDTH = 200;
 // Every card on the rail is this tall - the cards, your centre and the
 // placeholders - so the rail is one even row (design: the "M" Explore card).
 export const CARD_HEIGHT = 96;
+// Inside Home's cards the text follows the phone up to a limit, and this with it.
+export const cardHeightFor = (textScale) => CARD_HEIGHT + Math.round(60 * (textScale - 1));
 
 // Layout only. Colours are read from `theme` in the component body:
 // applyAccentTheme() mutates Colors at runtime, and StyleSheet.create runs once.

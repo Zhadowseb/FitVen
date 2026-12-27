@@ -667,6 +667,9 @@ const PATHS = {
   // "Tom træning" / "Første træning" opens the start sheet, which makes the
   // empty workout (see SHEET_OPENERS).
   "src/Pages/HomePage/HomePage.js": [["copyWorkoutToStandaloneDate", "RECENT"]],
+  "src/Pages/HomePage/OldHome.js": [["copyWorkoutToStandaloneDate", "RECENT"]],
+  // The same card on the Home made of widgets.
+  "src/Pages/HomePage/useStartSplitWorkout.js": [["copyWorkoutToStandaloneDate", "RECENT"]],
   // The Train tab: repeat today, plan into the program, plan on a date.
   "src/Pages/ExerciseLibraryPage/ExerciseLibraryPage.js": [
     ["repeatWorkoutToday", "RECENT"],
@@ -755,7 +758,7 @@ const SHEET_OPENERS = {
   // The empty feed opens it as the centre button does, and so does Home's
   // "Tom træning" / "Første træning".
   "src/Pages/FeedPage/FeedPage.js": [null],
-  "src/Pages/HomePage/HomePage.js": [null],
+  "src/Pages/HomePage/OldHome.js": [null],
 };
 
 for (const file of SRC_FILES) {

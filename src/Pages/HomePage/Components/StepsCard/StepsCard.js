@@ -10,6 +10,7 @@ import StepZoneBar from "../../../../Resources/Components/StepZoneBar";
 import ChevronRight from "../../../../Resources/Icons/UI-icons/ChevronRight";
 import Footsteps from "../../../../Resources/Icons/UI-icons/Footsteps";
 import { stepsService } from "../../../../Services";
+import { useCardTextScale } from "@contexts/CardTextContext";
 import styles from "./StepsCardStyle";
 
 // Today's steps on Home: the walked steps (the phone's own count), the steps
@@ -27,6 +28,8 @@ export default function StepsCard({ refreshKey = 0 }) {
   const navigation = useNavigation();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
+  // With larger text the numbers and the zone need the word's room.
+  const hasRoomForUnit = useCardTextScale() < 1.15;
   const [data, setData] = useState(null);
   const [isAsking, setIsAsking] = useState(false);
 
@@ -161,12 +164,20 @@ export default function StepsCard({ refreshKey = 0 }) {
             {`+${formatNumber(training)}`}
           </ThemedText>
         ) : null}
-        <ThemedText style={styles.unit} setColor={theme.quietText}>
-          {t("steps.card.steps")}
-        </ThemedText>
+        {hasRoomForUnit ? (
+          <ThemedText style={styles.unit} setColor={theme.quietText} numberOfLines={1}>
+            {t("steps.card.steps")}
+          </ThemedText>
+        ) : null}
         <View style={styles.spacer} />
         <View style={[styles.pill, { backgroundColor: withAlpha(zone.color, 0.14) }]}>
-          <ThemedText style={styles.pillText} setColor={zone.color}>
+          <ThemedText
+            style={styles.pillText}
+            setColor={zone.color}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+          >
             {zoneName}
           </ThemedText>
         </View>

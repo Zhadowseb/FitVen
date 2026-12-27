@@ -1352,7 +1352,9 @@ export async function getCirclePreview({ user, limit = 12, date = null }) {
 
   // The viewer's own centre is what marks a friend's centre line orange. It
   // is fetched alongside the rest and is allowed to fail: without it every
-  // centre simply reads as somebody else's.
+  // centre simply reads as somebody else's. `homeGymFailed` tells that from
+  // having none.
+  let homeGymFailed = false;
   const [currentUserProfile, followingProfiles, homeGym] = await Promise.all([
     ensureOwnProfile(user),
     getFollowing({
@@ -1360,7 +1362,10 @@ export async function getCirclePreview({ user, limit = 12, date = null }) {
       currentUserId: user.id,
       limit,
     }),
-    gymService.getMyHomeGym().catch(() => null),
+    gymService.getMyHomeGym().catch(() => {
+      homeGymFailed = true;
+      return null;
+    }),
   ]);
   const activityPreviewByUserId = await fetchActivityPreviewByUserId({
     userIds: followingProfiles.map((profile) => profile.id),
@@ -1386,6 +1391,7 @@ export async function getCirclePreview({ user, limit = 12, date = null }) {
     currentUser: currentUserProfile
       ? { ...currentUserProfile, homeGymId, homeGym }
       : currentUserProfile,
+    homeGymFailed,
     // Unordered: FriendsActivity sorts, because the order is what the strip
     // wants rather than what the request produced.
     people,

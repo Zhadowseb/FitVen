@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, View } from "react-native";
 
-import HomePage from "./HomePage";
 import OldHome from "./OldHome";
+import WidgetHome from "./WidgetHome";
 import styles from "./HomeSwitchStyle";
 import { useAuth } from "@contexts/AuthContext";
 import ErrorGuard from "@resources/Components/ErrorGuard";
@@ -95,7 +95,7 @@ export default function HomeSwitch() {
   return (
     <ErrorGuard fallback={<OldHome />} onError={handleError}>
       <View style={styles.page} onLayout={handleLayout}>
-        <HomePage />
+        <WidgetHome />
       </View>
     </ErrorGuard>
   );

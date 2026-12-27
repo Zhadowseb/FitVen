@@ -203,8 +203,9 @@ function describeCard(card, { t, theme, navigation }) {
  *
  * With a home centre, the rail starts with it (HomeGymCard): `people` are
  * the friends Home has loaded, for how many of them are training there now.
+ * `showHomeGym` is false when Home has a card of its own for the centre.
  */
-export default function ExploreCarousel({ refreshKey = 0, people = [] }) {
+export default function ExploreCarousel({ refreshKey = 0, people = [], showHomeGym = true }) {
   const { t } = useTranslation();
   const navigation = useNavigation();
   const colorScheme = useColorScheme();
@@ -316,7 +317,7 @@ export default function ExploreCarousel({ refreshKey = 0, people = [] }) {
         contentContainerStyle={styles.rail}
       >
         {/* Your centre first: its name and who is there, before its records. */}
-        {feed?.homeGym?.id ? (
+        {showHomeGym && feed?.homeGym?.id ? (
           <HomeGymCard
             gym={feed.homeGym}
             friendsTrainingNow={countFriendsTrainingAt(people, feed.homeGym.id)}

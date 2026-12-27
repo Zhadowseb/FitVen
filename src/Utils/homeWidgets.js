@@ -17,21 +17,42 @@ export function smallCardHeight(width) {
 
 const HALF = { key: "S", room: "half", height: smallCardHeight };
 const WIDE = { key: "W", room: "full", height: smallCardHeight };
-const full = (height, key = "W") => ({ key, room: "full", height });
+// `grows` is how much taller a card gets for each whole step of larger text.
+const tall = (height, grows) => (_width, text) => height + Math.round(grows * (text - 1));
+const full = (height, key = "W", grows = 0) => ({ key, room: "full", height: tall(height, grows) });
+
+// Text in the cards follows the phone's text size up to here, and the cards that
+// need it grow with it. Above it both stay: a known limit, since a row of faces or
+// a rail breaks sideways where more height does not help.
+export const MAX_CARD_TEXT = 1.3;
+
+/** The text size cards are laid out for. Smaller text leaves them as they are. */
+export function cardTextScale(fontScale) {
+  const scale = Number.isFinite(fontScale) ? fontScale : 1;
+
+  return Math.round(Math.min(MAX_CARD_TEXT, Math.max(1, scale)) * 100) / 100;
+}
 
 // `room`: half of the width, full, or edge (to both sides of the screen). The
 // first size is the one a new card gets, unless `startSize` says otherwise. More
 // than one size gives the lifted card a handle. `many`: Home can hold several,
 // each about its own `exercise`.
 export const HOME_WIDGETS = {
-  friends: { sizes: [full(132)] },
+  friends: { sizes: [full(140, "W", 60)] },
+  // Not drawn yet: its look and height (two friends need 168) are not settled.
   now: { sizes: [full(132)] },
+  // Start a workout, or go back to the one in progress.
+  start: {
+    sizes: [full(88, "W", 30), { key: "S", room: "half", height: tall(104, 40) }],
+  },
   // The split's fan, with room for a name on two lines.
   quick: { sizes: [{ key: "X", room: "edge", height: 240 }] },
-  center: { sizes: [full(54, "S"), full(124, "L")], startSize: "L" },
-  explore: { sizes: [{ key: "X", room: "edge", height: 132 }] },
-  days: { sizes: [HALF, WIDE] },
-  steps: { sizes: [full(92)] },
+  center: { sizes: [full(54, "S", 20), full(124, "L", 40)], startSize: "L" },
+  explore: { sizes: [{ key: "X", room: "edge", height: tall(132, 80) }] },
+  // One short tip at a time (Utils/homeTips.js). It hides itself without one.
+  tip: { sizes: [full(72, "W", 77)] },
+  days: { sizes: [full(72, "W", 24)] },
+  steps: { sizes: [full(92, "W", 40)] },
   // Its height is `lines`, not a size.
   note: { sizes: [], startLines: 4 },
   pr: { sizes: [HALF, WIDE], startLook: "E", exercise: true, many: true },
@@ -61,8 +82,8 @@ export function lookOf(item) {
   return LOOKS.includes(item.look) ? item.look : "A";
 }
 
-/** A card's width and height on a page this wide. */
-export function boxOf(item, pageWidth) {
+/** A card's width and height on a page this wide, with text this large. */
+export function boxOf(item, pageWidth, text = 1) {
   const inside = pageWidth - 2 * MARGIN;
 
   if (item.kind === "note") {
@@ -73,7 +94,7 @@ export function boxOf(item, pageWidth) {
   const w =
     size.room === "edge" ? pageWidth : size.room === "full" ? inside : (inside - COLUMN_GAP) / 2;
 
-  return { w, h: typeof size.height === "function" ? size.height(w) : size.height };
+  return { w, h: typeof size.height === "function" ? size.height(w, text) : size.height };
 }
 
 /** A new card, before it has a place. The start look is written here and only here. */
@@ -127,6 +148,10 @@ export const HOME_WIDGET_TAPS = {
   streak: () => ({ screen: "StatisticsPage" }),
   total: () => ({ screen: "WorkoutCalendarPage" }),
   followers: () => ({ screen: "SocialPage", params: { open: "followers" } }),
+  start: (_item, data) =>
+    data?.workout
+      ? { screen: "WorkoutPage", params: data.workout.params }
+      : { screen: "NewWorkoutPage" },
   center: (_item, data) =>
     data?.gymId ? { screen: "GymLeaderboardPage", params: { gym_id: data.gymId } } : null,
 };

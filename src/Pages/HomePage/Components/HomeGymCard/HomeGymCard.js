@@ -4,6 +4,8 @@ import { formatNumber, useTranslation } from "@localization";
 import { Colors } from "@resources/GlobalStyling/colors";
 import { ThemedText } from "@resources/ThemedComponents";
 import styles from "./HomeGymCardStyle";
+import { cardHeightFor } from "../ExploreCarousel/ExploreCarouselCardStyle";
+import { useCardTextScale } from "@contexts/CardTextContext";
 
 /**
  * Your centre, first on the Explore rail: its name, how many of the people
@@ -18,6 +20,7 @@ export default function HomeGymCard({ gym, friendsTrainingNow = 0, onPress }) {
   const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
+  const height = cardHeightFor(useCardTextScale());
   const name = gym.shortName || gym.name || "";
   const members = Number(gym.memberCount);
   const stats = [
@@ -47,7 +50,7 @@ export default function HomeGymCard({ gym, friendsTrainingNow = 0, onPress }) {
       })}
       activeOpacity={0.88}
       onPress={onPress}
-      style={[styles.card, { backgroundColor: theme.cardBackground, borderColor: theme.cardBorder }]}
+      style={[styles.card, { height, backgroundColor: theme.cardBackground, borderColor: theme.cardBorder }]}
     >
       <ThemedText style={styles.kicker} setColor={theme.quietText} numberOfLines={1}>
         {t("homeExplore.kickers.gymRecords")}

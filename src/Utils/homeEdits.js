@@ -2,8 +2,9 @@
 // snapping on and off, and move a card a step without dragging it. Pure: each
 // takes a board and gives a new one back, or null when there is nothing to do.
 //
-// A board is { layout, rects, width }: the layout as it is kept, and where the
-// shown cards stand right now. After every edit the layout has the new places.
+// A board is { layout, rects, width, text }: the layout as it is kept, where the
+// shown cards stand right now, and the page's width and text size (1 when left
+// out). After every edit the layout has the new places.
 import {
   MARGIN,
   MAX_LINES,
@@ -19,7 +20,12 @@ import { HOME_WIDGETS, boxOf, isOnHome, newItem } from "./homeWidgets";
 
 const find = (list, id) => list.find((one) => one.id === id) ?? null;
 const neat = (rects, { layout, width }) => (layout.snap ? tidy(rects, width) : rects);
-const place = (layout, rects, width) => ({ layout: withPlaces(layout, rects, width), rects, width });
+const place = (layout, rects, { width, text = 1 }) => ({
+  layout: withPlaces(layout, rects, width, text),
+  rects,
+  width,
+  text,
+});
 const samePlace = (a, b) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 
 function without(layout, id) {
@@ -37,7 +43,7 @@ export function removeCard(board, id) {
   const rects = neat(board.rects.filter((rect) => rect.id !== id), board);
 
   return {
-    board: place(without(board.layout, id), rects, board.width),
+    board: place(without(board.layout, id), rects, board),
     undo: { type: "remove", item, before: board.rects, after: rects },
   };
 }
@@ -66,7 +72,7 @@ function undoRemove(board, { item, before, after }) {
   );
   const layout = { ...board.layout, items: [...board.layout.items, item] };
 
-  return place(layout, rects, board.width);
+  return place(layout, rects, board);
 }
 
 /** Turns snapping on or off. On tidies the layout, which can be undone. -> { board, undo } */
@@ -78,7 +84,7 @@ export function setSnapping(board, on) {
   }
 
   return {
-    board: place(layout, tidy(board.rects, board.width), board.width),
+    board: place(layout, tidy(board.rects, board.width), board),
     undo: { type: "snap", before: board.rects },
   };
 }
@@ -95,7 +101,7 @@ function undoSnap(board, { before }) {
       return then !== null && then.w === rect.w && then.h === rect.h;
     });
 
-  return sameCards ? place(layout, before, board.width) : { ...board, layout };
+  return sameCards ? place(layout, before, board) : { ...board, layout };
 }
 
 /** Undoes what `undo` came from. Null when there is nothing left to undo. */
@@ -114,12 +120,12 @@ export function addCard(board, { kind, exercise = null, id }) {
   }
 
   const item = newItem(kind, { id, exercise });
-  const box = boxOf(item, board.width);
+  const box = boxOf(item, board.width, board.text);
   const spot = firstFree(board.rects, box.w, box.h, board.width);
   const rects = neat([...board.rects, { id, ...spot, ...box }], board);
   const layout = { ...board.layout, items: [...board.layout.items, item] };
 
-  return { board: place(layout, rects, board.width), id };
+  return { board: place(layout, rects, board), id };
 }
 
 /**
@@ -147,7 +153,7 @@ export function resizeCard(board, id, step, { lift = null, narrowX = null } = {}
   const next = size
     ? { ...item, size: size.key }
     : { ...item, lines: Math.min(MAX_LINES, Math.max(MIN_LINES, step)) };
-  const box = boxOf(next, width);
+  const box = boxOf(next, width, board.text);
   const wasWide = was.w > width * 0.7;
   const isWide = box.w > width * 0.7;
   let x = was.x;
@@ -169,7 +175,7 @@ export function resizeCard(board, id, step, { lift = null, narrowX = null } = {}
     items: board.layout.items.map((one) => (one.id === id ? next : one)),
   };
 
-  return { board: place(layout, rects, width), narrowX: keptX };
+  return { board: place(layout, rects, board), narrowX: keptX };
 }
 
 /** A card's look or exercise. Its place, size and other fields stay. */
@@ -223,5 +229,5 @@ export function stepCard(board, id, direction) {
     board.layout.snap
   );
 
-  return place(board.layout, rects, width);
+  return place(board.layout, rects, board);
 }

@@ -36,6 +36,9 @@ export default StyleSheet.create({
     // scroll under the last block. 28 is what the feed uses.
     paddingBottom: 28,
   },
+  fill: {
+    flexGrow: 1,
+  },
   // Ask FitVen's bar in the top row, where the header places it.
   askBar: {
     marginTop: 0,

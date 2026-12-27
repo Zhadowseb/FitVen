@@ -181,11 +181,14 @@ export default {
     friends: "Amigos",
     // Under a face in the friends row: when they last trained.
     days: { one: "{count} día", other: "{count} días" },
-    followFriends: "Sigue a tus amigos",
     followFriendsSub: "Mira cuándo entrenan.",
     followMore: "Seguir a más",
     followMoreFriends: "Sigue a más amigos",
     findFriends: "Buscar amigos",
+    // Under the face of a friend who is training; as short as the others there.
+    now: "Entrenando",
+    // Under four empty places, with nobody followed yet.
+    nobodyYet: "Sigue a tus amigos y mira cuándo entrenan.",
     find: "Buscar",
     openFriend: "Abrir el perfil de {name}, {when}",
     // Under the numbers on your centre's card. The first counts only the
@@ -210,6 +213,68 @@ export default {
   },
   // The cards on Home (docs/HOME-WIDGETS.md).
   widgets: {
+    centre: "Tu gimnasio",
+    emptyTitle: "Aquí no hay nada",
+    emptyBody: "Elige los widgets que quieres ver en Inicio.",
+    add: "Añadir widget",
+    // On a Home with only the friends on it.
+    restTitle: "Crea el resto a tu gusto",
+    restBody: "Elige los widgets que quieres ver en Inicio.",
+    start: {
+      title: "Empezar a entrenar",
+      first: "Empieza tu primer entreno",
+      ways: "Fuerza o caminata",
+      waysTreadmill: "Fuerza, caminata o cinta",
+      running: "Entreno en curso",
+      paused: "En pausa",
+      open: "Abre tu entreno",
+    },
+    // The number is beside it, larger.
+    days: {
+      name: "Días desde el último",
+      since: { one: "día desde el último", other: "días desde el último" },
+      never: "Cuenta desde tu primer entreno",
+    },
+    // For a screen reader, on the picture of Home in the first start.
+    preview: "Una imagen de Inicio con: {cards}",
+    // What each card is called where it is added, moved and removed.
+    names: {
+      friends: "Amigos",
+      now: "Entrenando ahora",
+      start: "Empezar a entrenar",
+      quick: "Tu split",
+      center: "Tu gimnasio",
+      explore: "Explorar",
+      days: "Días desde el último",
+      steps: "Pasos",
+      tip: "Consejos",
+    },
+    tips: {
+      // While Home is edited and there is no tip to show.
+      none: "Un consejo corto cada vez",
+      close: "Cerrar consejo",
+      edit: {
+        title: "Edita tu Inicio",
+        body: "Mantén pulsado un widget para editar",
+      },
+      record: {
+        title: "Muestra aquí tu récord",
+        body: "Añade una tarjeta con tu mejor marca",
+      },
+      look: {
+        title: "Cambia el aspecto de una tarjeta",
+        body: "Mantenla pulsada y toca el engranaje",
+      },
+      split: {
+        title: "Muestra aquí tu split",
+        body: "Tus próximos entrenos en abanico",
+      },
+    },
+    noCentre: {
+      title: "¿Dónde entrenas?",
+      body: "Mira cuántos usan FitVen en tu gimnasio.",
+      choose: "Elegir gimnasio",
+    },
     // In place of a card that failed; the rest of Home is still there.
     cardFailed: "Esta tarjeta no se puede mostrar ahora.",
   },
