@@ -80,6 +80,7 @@ const smallCards = loadAppModule("src/Services/smallCardsService.js");
 const trainService = loadAppModule("src/Services/trainService.js");
 const weightliftingService = loadAppModule("src/Services/weightliftingService.js");
 const { buildRepLadder, normalizeRecordRows } = loadAppModule("src/Utils/recordsInsights.js");
+const { buildExerciseChoices } = loadAppModule("src/Utils/exerciseChoices.js");
 const { bestOneRepMaxExercise, countFreshFollowers, smallCardContent } = loadAppModule(
   "src/Utils/smallCardNumbers.js"
 );
@@ -263,6 +264,55 @@ async function compareWithTheApp(what) {
     .run(daysAgo(50).iso, daysAgo(48).iso);
   numbers = await compareWithTheApp("a sick week in between");
   assert(numbers.streak.weeks >= 7, "a sick week broke the run");
+
+  /* ------------------------------------------------- choosing an exercise -- */
+  const catalog = ["Squat", "Bench Press", "Biceps Curl", "Deadlift"].map((exercise_name) => ({
+    exercise_name,
+  }));
+  const choose = (more) =>
+    buildExerciseChoices({ kind: "pr", exercises: numbers.exercises, catalog, ...more });
+  const statuses = ({ withRecord }) =>
+    Object.fromEntries(withRecord.map((row) => [row.name, row.status]));
+  const all = choose({
+    chosen: "bench press",
+    onHome: [
+      { kind: "pr", exercise: "Bench Press" },
+      { kind: "pr", exercise: "Squat" },
+      { kind: "orm", exercise: "Deadlift" },
+    ],
+  });
+
+  assert.deepStrictEqual(statuses(all), {
+    "Bench Press": "chosen",
+    Deadlift: "free",
+    // Trained, but not in the catalog: still there to choose.
+    "Overhead Press": "free",
+    Squat: "onHome",
+  });
+  assert.deepStrictEqual(
+    all.withoutRecord.map((row) => [row.name, row.status]),
+    [["Biceps Curl", "noRecord"]]
+  );
+  // Home holds one estimated 1RM, so a record there takes nothing from it.
+  assert.strictEqual(
+    statuses(choose({ kind: "orm", onHome: [{ kind: "pr", exercise: "Squat" }] })).Squat,
+    "free"
+  );
+  // Found by the name shown and by the stored one, which is the one handed on.
+  const nameOf = (name) => (name === "Bench Press" ? "Bænkpres" : name);
+
+  for (const query of ["bænk", " BENCH "]) {
+    const found = choose({ query, nameOf });
+
+    assert.deepStrictEqual(
+      [found.withRecord.map((row) => [row.name, row.label]), found.withoutRecord],
+      [[["Bench Press", "Bænkpres"]], []]
+    );
+  }
+
+  // Nothing trained, or the numbers not read yet: everything waits for a record.
+  assert.strictEqual(choose({ exercises: null }).withRecord.length, 0);
+  assert.strictEqual(choose({ exercises: null }).withoutRecord.length, 4);
 
   /* ---------------------------------------------------- one part fails -- */
   const broken = {

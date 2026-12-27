@@ -32,6 +32,11 @@ const ThemedBottomSheet = ({
   onDismiss,
   children,
   footer = null,
+  // For content that draws a little outside its own edge, like a ring around
+  // the chosen one: the scroll area then reaches the sheet's sides, and the
+  // content stands where it otherwise would.
+  edgeToEdge = false,
+  onLayout,
 }) => {
   const scheme = useColorScheme();
   const theme = Colors[scheme] ?? Colors.light;
@@ -124,6 +129,7 @@ const ThemedBottomSheet = ({
 
       {/* Bottom Sheet */}
       <Animated.View
+        onLayout={onLayout}
         style={[
           styles.sheet,
           {
@@ -141,7 +147,11 @@ const ThemedBottomSheet = ({
         </View>
 
         {/* Scrollable content */}
-        <ThemedKeyboardSheet footer={footer} style={styles.sheetBody}>
+        <ThemedKeyboardSheet
+          footer={footer}
+          style={[styles.sheetBody, edgeToEdge ? styles.edgeToEdge : null]}
+          contentContainerStyle={edgeToEdge ? styles.edgeToEdgeContent : null}
+        >
           {children}
         </ThemedKeyboardSheet>
       </Animated.View>
@@ -157,6 +167,14 @@ const styles = StyleSheet.create({
     // its content.
     flexShrink: 1,
     minHeight: 0,
+  },
+
+  edgeToEdge: {
+    marginHorizontal: -16,
+  },
+
+  edgeToEdgeContent: {
+    paddingHorizontal: 16,
   },
 
   overlay: {

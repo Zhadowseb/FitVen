@@ -37,4 +37,34 @@ export default {
     choose: "{title}, choisis un exercice",
     offline: "{title}, visible une fois en ligne",
   },
+
+  // The gear on a card and the sheet it opens.
+  settings: {
+    open: "Réglages de {title}",
+    onlyThisCard: "Pour cette carte uniquement",
+    exercise: "Exercice",
+    look: "Apparence",
+    lookA11y: "{name}, {position} sur {count}",
+  },
+  looks: {
+    pr: { A: "Disque", B: "Médaille", C: "Règle", D: "Haltérophile", E: "Rayons" },
+    orm: { A: "Bloc", B: "Points", C: "Arc", D: "Montagne", E: "Chiffre rempli" },
+    streak: { A: "Chaîne", B: "Vague", C: "Plante", D: "Feu de camp", E: "Route" },
+    total: { A: "Compteur", B: "Prochain objectif", C: "Carte à poinçonner", D: "Dossard", E: "Tableau lumineux" },
+    followers: { A: "Visages", B: "Anneaux", C: "Public", D: "Photos", E: "Mur" },
+  },
+  exercises: {
+    title: "Choisir un exercice",
+    search: "Rechercher un exercice",
+    withRecord: "Avec un record",
+    withoutRecord: "Pas encore de record",
+    afterFirstRecord: "Disponible après ton premier record",
+    choose: "Choisir",
+    add: "+ Ajouter",
+    chosen: "Choisi",
+    onHome: "Sur l’accueil",
+    none: "Aucun exercice ne correspond à ta recherche",
+    chooseA11y: "Choisir {name}",
+    addA11y: "Ajouter {name}",
+  },
 };

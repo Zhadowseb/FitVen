@@ -37,4 +37,34 @@ export default {
     choose: "{title}, wähle eine Übung",
     offline: "{title}, sichtbar, sobald du online bist",
   },
+
+  // The gear on a card and the sheet it opens.
+  settings: {
+    open: "Einstellungen für {title}",
+    onlyThisCard: "Gilt nur für diese Karte",
+    exercise: "Übung",
+    look: "Aussehen",
+    lookA11y: "{name}, {position} von {count}",
+  },
+  looks: {
+    pr: { A: "Hantelscheibe", B: "Medaille", C: "Lineal", D: "Heber", E: "Strahlen" },
+    orm: { A: "Block", B: "Punkte", C: "Bogen", D: "Berg", E: "Gefüllte Zahl" },
+    streak: { A: "Kette", B: "Welle", C: "Pflanze", D: "Lagerfeuer", E: "Straße" },
+    total: { A: "Zählwerk", B: "Nächstes Ziel", C: "Stempelkarte", D: "Startnummer", E: "Leuchttafel" },
+    followers: { A: "Gesichter", B: "Ringe", C: "Publikum", D: "Fotos", E: "Wand" },
+  },
+  exercises: {
+    title: "Übung wählen",
+    search: "Nach einer Übung suchen",
+    withRecord: "Mit Rekord",
+    withoutRecord: "Noch kein Rekord",
+    afterFirstRecord: "Wählbar nach deinem ersten Rekord",
+    choose: "Wählen",
+    add: "+ Hinzufügen",
+    chosen: "Gewählt",
+    onHome: "Auf Home",
+    none: "Keine Übung passt zu deiner Suche",
+    chooseA11y: "{name} wählen",
+    addA11y: "{name} hinzufügen",
+  },
 };

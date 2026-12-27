@@ -37,4 +37,34 @@ export default {
     choose: "{title}, välj en övning",
     offline: "{title}, visas när du är online",
   },
+
+  // The gear on a card and the sheet it opens.
+  settings: {
+    open: "Inställningar för {title}",
+    onlyThisCard: "Gäller bara det här kortet",
+    exercise: "Övning",
+    look: "Utseende",
+    lookA11y: "{name}, {position} av {count}",
+  },
+  looks: {
+    pr: { A: "Viktskiva", B: "Medalj", C: "Linjal", D: "Lyftare", E: "Strålar" },
+    orm: { A: "Block", B: "Prickar", C: "Båge", D: "Berg", E: "Fylld siffra" },
+    streak: { A: "Kedja", B: "Våg", C: "Planta", D: "Lägereld", E: "Väg" },
+    total: { A: "Räkneverk", B: "Nästa mål", C: "Klippkort", D: "Startnummer", E: "Ljustavla" },
+    followers: { A: "Ansikten", B: "Ringar", C: "Publik", D: "Foton", E: "Vägg" },
+  },
+  exercises: {
+    title: "Välj övning",
+    search: "Sök efter en övning",
+    withRecord: "Med rekord",
+    withoutRecord: "Inget rekord än",
+    afterFirstRecord: "Kan väljas efter ditt första rekord",
+    choose: "Välj",
+    add: "+ Lägg till",
+    chosen: "Vald",
+    onHome: "På Hem",
+    none: "Inga övningar matchar din sökning",
+    chooseA11y: "Välj {name}",
+    addA11y: "Lägg till {name}",
+  },
 };

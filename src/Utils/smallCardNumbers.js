@@ -45,14 +45,16 @@ export function buildExerciseBests(setRows = [], { now }) {
     let record = null;
 
     for (const set of sets) {
-      if (record === null || set.weight > record) record = set.weight;
+      // Oldest first, so a tie stays with the day it was first lifted.
+      if (record === null || set.weight > record.weight) record = set;
     }
 
     const best = buildBestOneRepMax(sets, { now });
 
     bests.set(key, {
       name: sets[sets.length - 1].name,
-      record,
+      record: record.weight,
+      recordAt: record.at,
       oneRepMax: best && { value: best.value, set: { weight: best.weight, reps: best.reps } },
     });
   }

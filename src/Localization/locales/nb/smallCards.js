@@ -37,4 +37,34 @@ export default {
     choose: "{title}, velg en øvelse",
     offline: "{title}, vises når du er på nett",
   },
+
+  // The gear on a card and the sheet it opens.
+  settings: {
+    open: "Innstillinger for {title}",
+    onlyThisCard: "Gjelder bare dette kortet",
+    exercise: "Øvelse",
+    look: "Utseende",
+    lookA11y: "{name}, {position} av {count}",
+  },
+  looks: {
+    pr: { A: "Vektskive", B: "Medalje", C: "Linjal", D: "Løfter", E: "Stråler" },
+    orm: { A: "Blokk", B: "Prikker", C: "Bue", D: "Fjell", E: "Fylt tall" },
+    streak: { A: "Kjede", B: "Bølge", C: "Plante", D: "Bål", E: "Vei" },
+    total: { A: "Telleverk", B: "Neste mål", C: "Klippekort", D: "Startnummer", E: "Lystavle" },
+    followers: { A: "Ansikter", B: "Ringer", C: "Publikum", D: "Bilder", E: "Vegg" },
+  },
+  exercises: {
+    title: "Velg øvelse",
+    search: "Søk etter en øvelse",
+    withRecord: "Med rekord",
+    withoutRecord: "Ingen rekord ennå",
+    afterFirstRecord: "Kan velges etter din første rekord",
+    choose: "Velg",
+    add: "+ Legg til",
+    chosen: "Valgt",
+    onHome: "På Hjem",
+    none: "Ingen øvelser passer til søket ditt",
+    chooseA11y: "Velg {name}",
+    addA11y: "Legg til {name}",
+  },
 };
