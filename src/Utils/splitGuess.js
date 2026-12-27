@@ -26,6 +26,8 @@ const JOIN_OVERLAP = 0.35;
 // upper body days that share the bench and the row are two sessions. Squared,
 // so a session whose accessories change a lot is held to less.
 const JOIN_TO_WITHIN = 0.65;
+// Enough for two groups that have no exercises of their own (ownExercises).
+const FELL_IN_TWO_OVERLAP = 0.25;
 // A name that covers this much of the history ("Workout 12", "Gym") says
 // nothing about which session it is.
 const CATCH_ALL_SHARE = 0.8;
@@ -112,6 +114,17 @@ function overlapWithin(workouts) {
   return pairs.length > 0 ? average(pairs) : 1;
 }
 
+// How many exercises are nearly always in `workouts` and nearly never in
+// `others`. Two real sessions have some each; one session that fell in two
+// because of an accessory that takes turns ("Biceps Curl", "Hammer Curl") has not.
+function ownExercises(workouts, others) {
+  const share = (list, id) => list.filter((workout) => workout.exerciseIds.includes(id)).length / list.length;
+
+  return [...new Set(workouts.flatMap((workout) => workout.exerciseIds))].filter(
+    (id) => share(workouts, id) >= 0.8 && share(others, id) <= 0.2
+  ).length;
+}
+
 function groupBy(items, keyOf) {
   const groups = new Map();
 
@@ -151,13 +164,17 @@ function joinByExercises(start) {
         const overlap = j > i ? overlaps[i][j] : 0;
         const [a, b] = [groups[i], groups[j]];
 
-        if (overlap < JOIN_OVERLAP || (best && overlap <= best.overlap) || (a.name && b.name && a.name !== b.name)) {
+        if (overlap < FELL_IN_TWO_OVERLAP || (best && overlap <= best.overlap) || (a.name && b.name && a.name !== b.name)) {
           continue;
         }
 
         const both = Math.min(a.workouts.length, b.workouts.length) >= SPLIT_MIN_OCCURRENCES;
 
-        if (!both || overlap >= JOIN_TO_WITHIN * Math.min(a.within, b.within) ** 2) {
+        const alike = overlap >= JOIN_OVERLAP && (!both || overlap >= JOIN_TO_WITHIN * Math.min(a.within, b.within) ** 2);
+        const fellInTwo =
+          both && Math.min(ownExercises(a.workouts, b.workouts), ownExercises(b.workouts, a.workouts)) < 2;
+
+        if (alike || fellInTwo) {
           best = { i, j, overlap };
         }
       }

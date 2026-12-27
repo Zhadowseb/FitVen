@@ -7,8 +7,8 @@
 // is a workout that belongs to no session of the current split.
 //
 // `tuning` may be looked at while the guess is being changed. `heldOut` may
-// not: only its total is printed, so it still says something about histories
-// nobody tuned for.
+// not: only its total is printed. It had been seen, and had a floor set on it,
+// before the AI was measured; splitHistoriesFresh.js is the set for that.
 const DAY_MS = 86400000;
 const NOW = new Date(2026, 5, 30, 12, 0, 0).getTime();
 const WEEKS = 8;
@@ -220,4 +220,4 @@ function total(scores) {
   };
 }
 
-module.exports = { tuning, heldOut, score, total, NOW };
+module.exports = { tuning, heldOut, score, total, NOW, build, ex, extras, light, session };

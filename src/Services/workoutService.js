@@ -1,5 +1,6 @@
 import { weightliftingRepository, workoutRepository } from "../Repository";
 import { guessSplitGroups } from "@utils/splitGuess";
+import { HEAVY_LIGHT_DAYS } from "@utils/heavyLight";
 import * as gymService from "./gymService";
 import * as notificationService from "./notificationService";
 import * as restCountUpService from "./restCountUpService";
@@ -504,10 +505,9 @@ export async function resetWorkoutState(db, workoutId) {
 
 /* ------------------------------------------------------ home, at a glance -- */
 
-// The split is read out of the last sixty days: far enough back that a holiday
-// does not erase it, close enough that a split somebody has moved on from
-// stops counting.
-const SPLIT_GUESS_DAYS = 60;
+// The split is read out of the last sixty days, the same days heavy is told
+// from light over (Utils/heavyLight.js).
+const SPLIT_GUESS_DAYS = HEAVY_LIGHT_DAYS;
 const SPLIT_GUESS_WORKOUT_LIMIT = 200;
 
 // The types that are strength training. The same set weightliftingService
