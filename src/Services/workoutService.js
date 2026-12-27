@@ -1,6 +1,7 @@
 import { weightliftingRepository, workoutRepository } from "../Repository";
 import { guessSplitGroups } from "@utils/splitGuess";
 import { HEAVY_LIGHT_DAYS } from "@utils/heavyLight";
+import { withLoads } from "@utils/splitRequest";
 import * as gymService from "./gymService";
 import * as notificationService from "./notificationService";
 import * as restCountUpService from "./restCountUpService";
@@ -615,13 +616,8 @@ export async function getFirstWorkoutAt(db) {
   return startOfLocalDay(await weightliftingRepository.getFirstCompletedWorkoutDate(db));
 }
 
-/**
- * The split the person is actually running, as far as their history shows one.
- *
- * Empty when there is no recognisable split - Home then offers the empty
- * workout, and shows the split still taking shape rather than a guess.
- */
-export async function getSplitGroups(db, { now = Date.now() } = {}) {
+// The finished strength workouts the split is read out of, newest first.
+async function getSplitWorkouts(db, now) {
   const rows = await weightliftingRepository.getCompletedStrengthWorkoutsWithExercises(
     db,
     {
@@ -631,7 +627,7 @@ export async function getSplitGroups(db, { now = Date.now() } = {}) {
     }
   );
 
-  const workouts = rows
+  return rows
     .map((row) => {
       const at = startOfLocalDay(row?.performed_date_sort);
 
@@ -655,6 +651,29 @@ export async function getSplitGroups(db, { now = Date.now() } = {}) {
       };
     })
     .filter(Boolean);
+}
 
-  return guessSplitGroups(workouts, { now });
+/**
+ * The same workouts with what was lifted in them (`exercises`), for telling a
+ * heavy day from a light one and for the AI (splitSuggestionService). Not what
+ * Home reads: it loads on every focus, and this is every set of sixty days.
+ */
+export async function getSplitHistory(db, { now = Date.now() } = {}) {
+  const workouts = await getSplitWorkouts(db, now);
+  const rows = await weightliftingRepository.getWorkingSetsOfWorkouts(
+    db,
+    workouts.map((workout) => workout.workoutId)
+  );
+
+  return withLoads(workouts, rows);
+}
+
+/**
+ * The split the person is actually running, as far as their history shows one.
+ *
+ * Empty when there is no recognisable split - Home then offers the empty
+ * workout, and shows the split still taking shape rather than a guess.
+ */
+export async function getSplitGroups(db, { now = Date.now() } = {}) {
+  return guessSplitGroups(await getSplitWorkouts(db, now), { now });
 }

@@ -28,6 +28,7 @@ export * as stepCounterService from "./stepCounterService";
 export * as socialPostService from "./socialPostService";
 export * as socialService from "./socialService";
 export * as splitService from "./splitService";
+export * as splitSuggestionService from "./splitSuggestionService";
 export * as stepsService from "./stepsService";
 export * as healthStepsService from "./healthStepsService";
 export * as healthWorkoutsService from "./healthWorkoutsService";

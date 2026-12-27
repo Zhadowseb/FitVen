@@ -3054,6 +3054,37 @@ export async function getCompletedStrengthWorkoutsWithExercises(
 }
 
 /**
+ * The sets of these workouts that say something about the training: done, not
+ * failed, not a warm-up. In the order they were done, with how the exercise's
+ * weights are written that day.
+ */
+export async function getWorkingSetsOfWorkouts(db, workoutIds = []) {
+  if (!workoutIds.length) {
+    return [];
+  }
+
+  return db.getAllAsync(
+    `SELECT
+        e.workout_type_instance_id AS workout_id,
+        e.exercise_instance_id,
+        trim(e.exercise_name) AS exercise_name,
+        COALESCE(e.weight_mode, 'total') AS weight_mode,
+        s.reps,
+        s.weight
+     FROM Exercise_Instance e
+     LEFT JOIN "Set" s ON s.exercise_instance_id = e.exercise_instance_id
+       AND COALESCE(s.done, 0) = 1
+       AND COALESCE(s.failed, 0) <> 1
+       AND COALESCE(s.set_type, 'working') <> 'warmup'
+       AND COALESCE(s.deleted_at, '') = ''
+     WHERE e.workout_type_instance_id IN (${workoutIds.map(() => "?").join(", ")})
+       AND COALESCE(e.deleted_at, '') = ''
+     ORDER BY e.workout_type_instance_id, e.exercise_order, e.exercise_instance_id, s.set_number, s.sets_id;`,
+    workoutIds
+  );
+}
+
+/**
  * How many personal records were set on one day (`isoDate`, yyyy-mm-dd), in
  * sets that were done and not failed. The day is read in both spellings the
  * schema holds, dd.mm.yyyy and ISO, from the workout's day where it has one.

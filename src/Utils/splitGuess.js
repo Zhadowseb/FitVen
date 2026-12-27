@@ -343,6 +343,46 @@ function pickWeekdays(group, now) {
 }
 
 /**
+ * Groups `{ workouts, load?, label? }`, each oldest first, as Home and the
+ * Train tab draw them. `label` is a name somebody else gave the session (the
+ * AI, Utils/splitRequest.js); otherwise it is the name used most.
+ */
+export function describeGroups(groups, { now = Date.now() } = {}) {
+  const described = groups.map((group, index) => {
+    const latest = group.workouts[group.workouts.length - 1];
+
+    return {
+      name: group.label ?? pickGroupName(group),
+      // The latest occurrence, not an average: it is the one she reopens.
+      lastWorkoutId: latest.workoutId,
+      lastTrainedAt: latest.at,
+      daysSince: Math.floor((now - latest.at) / DAY_MS),
+      exerciseCount: latest.exerciseCount ?? latest.exerciseIds?.length ?? 0,
+      setCount: latest.setCount ?? 0,
+      weekdays: pickWeekdays(group, now),
+      occurrences: group.workouts.length,
+      workoutIds: group.workouts.map((workout) => workout.workoutId),
+      load: group.load ?? null,
+      historyOrder: index,
+    };
+  });
+
+  // Whose turn: longest since. On a tie the one that comes first in the
+  // history, so the order does not shuffle between two sessions done the same
+  // day.
+  const upNext = [...described].sort((left, right) => {
+    const byDays = right.daysSince - left.daysSince;
+
+    return byDays !== 0 ? byDays : left.historyOrder - right.historyOrder;
+  })[0];
+
+  return described.map((group) => ({
+    ...group,
+    isUpNext: group === upNext,
+  }));
+}
+
+/**
  * The split, as far as it can be read out of the history.
  *
  * `workouts` are finished strength workouts, newest first, each
@@ -395,36 +435,5 @@ export function guessSplitGroups(workouts = [], { now = Date.now() } = {}) {
     return [];
   }
 
-  const described = repeating.map((group, index) => {
-    const latest = group.workouts[group.workouts.length - 1];
-
-    return {
-      name: pickGroupName(group),
-      // The latest occurrence, not an average: it is the one she reopens.
-      lastWorkoutId: latest.workoutId,
-      lastTrainedAt: latest.at,
-      daysSince: Math.floor((now - latest.at) / DAY_MS),
-      exerciseCount: latest.exerciseCount ?? latest.exerciseIds?.length ?? 0,
-      setCount: latest.setCount ?? 0,
-      weekdays: pickWeekdays(group, now),
-      occurrences: group.workouts.length,
-      workoutIds: group.workouts.map((workout) => workout.workoutId),
-      load: group.load ?? null,
-      historyOrder: index,
-    };
-  });
-
-  // Whose turn: longest since. On a tie the one that comes first in the
-  // history, so the order does not shuffle between two sessions done the same
-  // day.
-  const upNext = [...described].sort((left, right) => {
-    const byDays = right.daysSince - left.daysSince;
-
-    return byDays !== 0 ? byDays : left.historyOrder - right.historyOrder;
-  })[0];
-
-  return described.map((group) => ({
-    ...group,
-    isUpNext: group === upNext,
-  }));
+  return describeGroups(repeating, { now });
 }
