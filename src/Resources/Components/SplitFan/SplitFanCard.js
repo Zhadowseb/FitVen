@@ -100,7 +100,7 @@ export default function SplitFanCard({ card, index, count, position, isFront, is
           setColor={quiet}
           numberOfLines={1}
           adjustsFontSizeToFit
-          minimumFontScale={0.7}
+          minimumFontScale={0.5}
         >
           {t("home.hero.quickStart")}
         </ThemedText>
