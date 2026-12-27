@@ -169,21 +169,30 @@ still. With neither known, the friend is shown. They stand in order of name.
 
 The split's card leaves room for a workout name on two lines.
 
-**Missing: starting a workout without a split.** `quick` is the split's fan and has
-nothing to show somebody without one, and no other card starts a workout. Not
-drawn, and to be decided by the owner:
+**`start` (Start a workout): reserved, not drawn yet.** A card of its own that
+starts a workout: without a split, before the first workout, and while one runs. A
+tap opens the way to start a workout, or the one in progress. Until it is drawn the
+app does not know the kind, so nobody can add it. What it is to get:
 
-- what `quick` is without a split. Home today shows "Recent workouts" with a "Free
-  workout" button there, or one card with that button before the first workout
-  (`Components/RecentWorkouts`). Neither is made for the fan's fixed height;
-- a card of its own that starts a workout, for a Home without the split's card.
+| `data.workout` | |
+|---|---|
+| `null` | No workout in progress. |
+| `{ id, name, status, elapsedTime, timerStart }` | `status` is `running` or `paused`. `elapsedTime` is the seconds banked, `timerStart` when the clock was last started, `null` when paused; `getWorkoutClockSeconds` (`src/Utils/workoutClock.js`) makes them the time to show. |
 
-The start layout must not count on `quick` for this until the first is settled.
+The bar over the menu already asks for this workout
+(`workoutService.getWorkoutInProgress` in `ThemedBottomNavigation.js`) and keeps the
+answer to itself. The card must get that one, not ask again: two answers could
+disagree about the same clock. The smallest way is a context the bar fills in, like
+`WorkoutBarInsetContext` on the branch that lets the bar float.
+
+**`quick` without a split** has nothing to show. Home today shows "Recent workouts"
+there, or one card before the first workout (`Components/RecentWorkouts`); neither
+is made for the fan's fixed height. Not decided.
 
 ## Old or new
 
 `src/Pages/HomePage/HomeSwitch.js` draws the new Home or the old one
-(`OldHome.js`). `HOME_RELEASE` in `src/Utils/homeChoice.js` is `"off"`: everybody has the
+(`OldHome.js`). `SHOP_RELEASE` in `src/Utils/homeChoice.js` is `"off"`: everybody has the
 old one, and the server is not asked. At launch it becomes `"on"`. The old one is
 then shown to somebody who chose it, to everybody when the server says `"old"`, and
 to a phone where the new one failed: at once when it throws while it is drawn, and

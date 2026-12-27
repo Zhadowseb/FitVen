@@ -19,7 +19,7 @@
 --   the app decides for itself again:
 --     update public.app_setting set value = 'auto' where key = 'home';
 --   the new Home for everybody, only in a version built to ask for it
---   (HOME_RELEASE = "server" in src/Utils/homeChoice.js):
+--   (SHOP_RELEASE = "server" in src/Utils/homeChoice.js):
 --     update public.app_setting set value = 'new' where key = 'home';
 --
 -- To undo the whole file: drop table public.app_setting;

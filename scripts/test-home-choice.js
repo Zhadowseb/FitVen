@@ -215,6 +215,17 @@ async function choosing() {
   assert.equal(await app.decideHome(me, "on"), "old");
   assert.equal(JSON.parse(startsOf(me)).count, 1);
 
+  // It fails long after it was drawn, start after start.
+  phone.clear();
+  for (const expected of ["new", "new", "old"]) {
+    app = startApp();
+    assert.equal(await app.decideHome(me, "on"), expected);
+    if (expected === "new") {
+      await app.noteHomeFinished(me);
+      await app.noteHomeFailed(me);
+    }
+  }
+
   // Somebody's own choice, per account.
   phone.clear();
   app = startApp();
