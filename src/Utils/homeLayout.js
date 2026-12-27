@@ -1,0 +1,220 @@
+// Home's layout as it is kept (docs/HOME-WIDGETS.md), and the way between it and
+// the places on a page of a given width. What the app does not know - a kind, a
+// look, a field - goes through all of this untouched.
+import {
+  EDGE,
+  GAP,
+  MARGIN,
+  MAX_LINES,
+  MIN_LINES,
+  TOP,
+  clearOverlaps,
+  maxBottom,
+  tidy,
+} from "./homeBoard";
+import { boxOf, isKnownKind, startItems } from "./homeWidgets";
+
+export const LAYOUT_VERSION = 1;
+
+const isObject = (value) =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+export function startLayout(width) {
+  return { v: LAYOUT_VERSION, width, snap: true, items: startItems(width) };
+}
+
+function readItem(item) {
+  if (item.kind !== "note") {
+    return item;
+  }
+
+  const lines = Number.isFinite(item.lines) ? Math.round(item.lines) : MIN_LINES;
+
+  return { ...item, lines: Math.min(MAX_LINES, Math.max(MIN_LINES, lines)) };
+}
+
+/**
+ * What was kept, read back. `status` is
+ * - "none": nothing, or nothing that can be read: Home shows the start layout;
+ * - "newer": written by a later version of the app. It is not used and must not
+ *   be written over;
+ * - "ok", with the `layout`. No items is a Home somebody emptied, not "none".
+ */
+export function readLayout(stored) {
+  let layout = stored;
+
+  if (typeof stored === "string") {
+    try {
+      layout = JSON.parse(stored);
+    } catch {
+      return { status: "none", layout: null };
+    }
+  }
+
+  if (!isObject(layout) || !Number.isInteger(layout.v) || layout.v < 1) {
+    return { status: "none", layout: null };
+  }
+
+  if (layout.v > LAYOUT_VERSION) {
+    return { status: "newer", layout: null };
+  }
+
+  if (!Array.isArray(layout.items)) {
+    return { status: "none", layout: null };
+  }
+
+  const ids = new Set();
+  const items = layout.items.filter(isObject).map((item) => {
+    if (!isKnownKind(item.kind)) {
+      return item;
+    }
+
+    // Two cards with one id would move as one.
+    let id = typeof item.id === "string" && item.id ? item.id : item.kind;
+
+    while (ids.has(id)) {
+      id = `${id}-2`;
+    }
+
+    ids.add(id);
+    return readItem(id === item.id ? item : { ...item, id });
+  });
+
+  return { status: "ok", layout: { ...layout, snap: layout.snap !== false, items } };
+}
+
+/**
+ * The cards that are drawn: the kinds the app knows, without the ones in `away`
+ * - nobody training now, no step count on this phone.
+ */
+export function shownItems(layout, away = []) {
+  return layout.items.filter((item) => isKnownKind(item.kind) && !away.includes(item.kind));
+}
+
+function leftOf(item, w, width) {
+  if (w >= width) {
+    return 0;
+  }
+
+  if (w >= width * 0.7 || item.col === "left") {
+    return MARGIN;
+  }
+
+  if (item.col === "right") {
+    return width - MARGIN - w;
+  }
+
+  const share = Number.isFinite(item.x) ? Math.min(1, Math.max(0, item.x)) : null;
+
+  return share === null ? MARGIN : EDGE + share * (width - 2 * EDGE - w);
+}
+
+function placeAt(rect, width) {
+  if (rect.w >= width * 0.7) {
+    return { col: "full" };
+  }
+
+  if (Math.abs(rect.x - MARGIN) < 0.01) {
+    return { col: "left" };
+  }
+
+  if (Math.abs(rect.x - (width - MARGIN - rect.w)) < 0.01) {
+    return { col: "right" };
+  }
+
+  return { col: "free", x: (rect.x - EDGE) / (width - 2 * EDGE - rect.w) };
+}
+
+function rectsAt(items, width) {
+  const rects = [];
+  const lost = [];
+
+  for (const item of items) {
+    const { w, h } = boxOf(item, width);
+    const rect = { id: item.id, x: leftOf(item, w, width), y: item.y, w, h };
+
+    if (Number.isFinite(item.y)) {
+      rects.push({ ...rect, y: Math.max(TOP, item.y) });
+    } else {
+      lost.push(rect);
+    }
+  }
+
+  // A card without a height it can stand at goes last rather than away.
+  for (const rect of lost) {
+    rects.push({ ...rect, y: maxBottom(rects) + GAP });
+  }
+
+  return rects;
+}
+
+/**
+ * The same layout on another width: every card follows the ones above it, which
+ * can have become taller or shorter. Cards side by side have the same ones above
+ * them, so they stay level.
+ */
+function followHeights(before, after) {
+  const height = new Map(after.map((rect) => [rect.id, rect]));
+  const done = [];
+
+  for (const rect of [...before].sort((a, b) => a.y - b.y || a.x - b.x)) {
+    const next = height.get(rect.id);
+    let above = null;
+
+    for (const other of done) {
+      const bottom = other.y + other.h;
+
+      if (bottom > rect.y + 0.5) {
+        continue;
+      }
+
+      if (!above || bottom > above.bottom || (bottom === above.bottom && other.end > above.end)) {
+        above = { bottom, end: other.end };
+      }
+    }
+
+    next.y = above ? above.end + (rect.y - above.bottom) : rect.y;
+    done.push({ y: rect.y, h: rect.h, end: next.y + next.h });
+  }
+
+  return after;
+}
+
+/** Where the shown cards stand on a page this wide. */
+export function toRects(layout, width, away = []) {
+  const items = shownItems(layout, away);
+  let rects = rectsAt(items, width);
+
+  if (Number.isFinite(layout.width) && layout.width > 0 && layout.width !== width) {
+    rects = followHeights(rectsAt(items, layout.width), rects);
+  }
+
+  return layout.snap ? tidy(rects, width) : clearOverlaps(rects, null);
+}
+
+/** The layout with the cards where `rects` has them, in reading order. */
+export function withPlaces(layout, rects, width) {
+  const places = new Map(rects.map((rect) => [rect.id, rect]));
+  const items = layout.items.map((item) => {
+    const rect = isKnownKind(item.kind) ? places.get(item.id) : null;
+
+    if (!rect) {
+      return item;
+    }
+
+    const { x: _x, col: _col, ...rest } = item;
+
+    return { ...rest, ...placeAt(rect, width), y: rect.y };
+  });
+  // By the points on the page: two free cards on one line are read left to right.
+  const at = (item) => places.get(item.id);
+  const yOf = (item) => (Number.isFinite(item.y) ? item.y : Infinity);
+
+  items.sort((a, b) => {
+    const [ya, yb] = [yOf(a), yOf(b)];
+
+    return ya === yb ? (at(a)?.x ?? 0) - (at(b)?.x ?? 0) : ya - yb;
+  });
+
+  return { ...layout, v: LAYOUT_VERSION, width, items };
+}

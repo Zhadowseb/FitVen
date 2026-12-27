@@ -53,7 +53,10 @@ comes back exactly as it stood.
 - A missing `look` is always `"A"`, never the start look. The start look is
   written when the card is made.
 - Unknown fields, on the layout or on a card, are saved again untouched.
-- A layout with a higher `v` is neither shown nor overwritten.
+- A layout with a higher `v` is not used and never written over. The person sees
+  the start layout and can change everything as usual; those changes are kept
+  beside the newer layout, and come back the next time this app opens. The app
+  that wrote the newer one finds it as it left it.
 
 **Where it is kept.** On the phone, under a key with the account's id: another
 account on the same phone has its own, logging out leaves it, and deleting the
@@ -131,8 +134,12 @@ Weights are kilos, as numbers. A list of people is newest first.
   there are older sets, only none in the last 30 days.
 - `streak` and `total` when `empty`: the counts are 0. `goal` is always there.
 - `followers`: `people` holds at most 35 and can be shorter than `count`; draw the
-  rest as grey people. `fresh` is how many of the first ones are new. A missing
-  `avatarUrl` is a grey person too.
+  rest as grey people. A missing `avatarUrl` is a grey person too. Without a
+  connection a kept count is `ready` with no `people`; `offline` is only for when
+  nothing is kept.
+- `fresh` is how many of the first ones are new: followed within the last 7 days,
+  one constant the owner has not confirmed. `null` or missing is "not known":
+  nobody is dimmed and nothing is said. 0 is "none are new".
 
 `streak` and `total` are drawn at both widths by their looks, but can only be
 half width for now.
@@ -147,6 +154,14 @@ half width for now.
   the dragging has been measured, and written here then.
 - `now`, and `steps` on a phone without a step count, can be **away**: not shown and
   taking no room, but kept in the layout like an unknown kind.
+
+**Who is training now.** A friend is shown until six hours have been trained, or
+six hours have gone since the workout last changed, whichever comes first
+(`TRAINING_NOW_HOURS` in `src/Utils/homeSections.js`, not confirmed by the owner).
+The second is for a workout that was paused and forgotten: its minutes stand
+still. The coming server function gives no times for a running workout, so that
+nobody can work out when it began. With neither known, the app shows whoever the
+server says is training, and the limit has to be on the server.
 
 The split's card leaves room for a workout name on two lines.
 
