@@ -1,4 +1,4 @@
-import { TouchableOpacity, View, useColorScheme } from "react-native";
+import { TouchableOpacity, View, useColorScheme, useWindowDimensions } from "react-native";
 import { useTranslation } from "@localization";
 
 import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
@@ -9,6 +9,14 @@ import { formatRelativeDay } from "@utils/dateUtils";
 import { workoutDisplayName } from "@utils/workoutTypeLabel";
 import HomeSectionHeader from "../HomeSectionHeader/HomeSectionHeader";
 import styles from "./RecentWorkoutsStyle";
+
+// About how wide a letter of the title is once it has been made as small as
+// still looks right beside the button. Less room than that for all of them,
+// and the button goes under the title, which then has the whole line.
+const TITLE_LETTER_WIDTH = 8;
+// The same for the words on the first card: less than this beside the button,
+// and it goes under them.
+const FIRST_CARD_COPY_WIDTH = 150;
 
 /**
  * Home without a split: the last few different workouts, each one tap from
@@ -21,6 +29,8 @@ export default function RecentWorkouts({ workouts, isStarting = false, onRepeat,
   const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
+  const { fontScale } = useWindowDimensions();
+  const title = t("home.sections.recentWorkouts");
   const hasHistory = workouts.length > 0;
   const freeButton = (
     <TouchableOpacity
@@ -51,11 +61,11 @@ export default function RecentWorkouts({ workouts, isStarting = false, onRepeat,
             { backgroundColor: theme.cardBackground, borderColor: withAlpha(theme.title, 0.2) },
           ]}
         >
-          <View style={styles.copy}>
-            <ThemedText style={styles.name} setColor={theme.title} numberOfLines={1}>
+          <View style={[styles.copy, { flexBasis: FIRST_CARD_COPY_WIDTH * fontScale }]}>
+            <ThemedText style={styles.name} setColor={theme.title}>
               {t("home.sections.noWorkoutsYet")}
             </ThemedText>
-            <ThemedText style={styles.meta} setColor={theme.quietText} numberOfLines={3}>
+            <ThemedText style={styles.meta} setColor={theme.quietText}>
               {t("home.sections.noWorkoutsYetSub")}
             </ThemedText>
           </View>
@@ -68,7 +78,10 @@ export default function RecentWorkouts({ workouts, isStarting = false, onRepeat,
   return (
     <View>
       <View style={styles.headerRow}>
-        <HomeSectionHeader title={t("home.sections.recentWorkouts")} style={styles.header} />
+        <HomeSectionHeader
+          title={title}
+          style={[styles.header, { flexBasis: title.length * TITLE_LETTER_WIDTH * fontScale }]}
+        />
         {freeButton}
       </View>
 
@@ -89,7 +102,7 @@ export default function RecentWorkouts({ workouts, isStarting = false, onRepeat,
                 <ThemedText style={styles.name} setColor={theme.title} numberOfLines={1}>
                   {name}
                 </ThemedText>
-                <ThemedText style={styles.meta} setColor={theme.quietText} numberOfLines={1}>
+                <ThemedText style={styles.meta} setColor={theme.quietText} numberOfLines={2}>
                   {exerciseCount > 0
                     ? t("home.sections.recentMeta", {
                         exercises: t("common.exercises", { count: exerciseCount }),

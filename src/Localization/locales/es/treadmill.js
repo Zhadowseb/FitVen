@@ -25,7 +25,7 @@ export default {
     columns: {
       set: "Serie",
       distance: "Distancia",
-      speed: "Vel.",
+      speed: "Velocidad",
       time: "Tiempo",
     },
     addInterval: "Añadir intervalo",
