@@ -152,16 +152,40 @@ export default function TreadmillPlan({ workoutId, title, timeline, hasStarted, 
           </ThemedText>
 
           <View style={[styles.tableRow, styles.tableHead, { borderBottomColor: theme.hairline }]}>
-            <ThemedText style={[styles.colSet, styles.headCell]} setColor={theme.quietText}>
+            <ThemedText
+              style={[styles.colSet, styles.headCell]}
+              setColor={theme.quietText}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
+            >
               {t("treadmill.plan.columns.set")}
             </ThemedText>
-            <ThemedText style={[styles.colDistance, styles.headCell]} setColor={theme.quietText}>
+            <ThemedText
+              style={[styles.colDistance, styles.headCell]}
+              setColor={theme.quietText}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
+            >
               {t("treadmill.plan.columns.distance")}
             </ThemedText>
-            <ThemedText style={[styles.colSpeed, styles.headCell]} setColor={theme.quietText}>
+            <ThemedText
+              style={[styles.colSpeed, styles.headCell]}
+              setColor={theme.quietText}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
+            >
               {t("treadmill.plan.columns.speed")}
             </ThemedText>
-            <ThemedText style={[styles.colTime, styles.headCell]} setColor={theme.quietText}>
+            <ThemedText
+              style={[styles.colTime, styles.headCell]}
+              setColor={theme.quietText}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
+            >
               {t("treadmill.plan.columns.time")}
             </ThemedText>
             <View style={styles.colDone} />

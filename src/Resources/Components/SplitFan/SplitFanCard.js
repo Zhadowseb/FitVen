@@ -5,7 +5,7 @@ import { useTranslation } from "@localization";
 import BodyMapPreview from "@resources/Components/BodyMapPreview/BodyMapPreview";
 import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
 import { ThemedText } from "@resources/ThemedComponents";
-import { fanOffset, splitWorkoutName } from "@utils/homeSections";
+import { cardNameLines, fanOffset, splitWorkoutName } from "@utils/homeSections";
 import { workoutDisplayName } from "@utils/workoutTypeLabel";
 import styles, { CARD_STEP } from "./SplitFanStyle";
 
@@ -27,7 +27,11 @@ export default function SplitFanCard({ card, index, count, position, isFront, is
   // A name the app wrote is drawn in the app's language; a typed one as typed.
   const fullName =
     workoutDisplayName(group.name, t, group.workoutType) ?? t("home.split.unnamed", { number: index + 1 });
-  const { title, subtitle } = splitWorkoutName(fullName);
+  const name = splitWorkoutName(fullName);
+  const title = cardNameLines(name.title);
+  // The card has room for three lines of name: under a title on two lines, what
+  // it is about keeps to one.
+  const subtitle = title.lines === 1 ? cardNameLines(name.subtitle, 14) : { text: name.subtitle, lines: 1 };
   const exerciseCount = Number(group.exerciseCount) || 0;
   const exercises = exerciseCount > 0 ? t("common.exercises", { count: exerciseCount }) : null;
   const setCount = Number(group.setCount) || 0;
@@ -91,27 +95,33 @@ export default function SplitFanCard({ card, index, count, position, isFront, is
       </View>
 
       <View style={styles.copy}>
-        <ThemedText style={[styles.kicker, !isFront && styles.hidden]} setColor={quiet} numberOfLines={1}>
+        <ThemedText
+          style={[styles.kicker, !isFront && styles.hidden]}
+          setColor={quiet}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.5}
+        >
           {t("home.hero.quickStart")}
         </ThemedText>
         <ThemedText
           style={styles.title}
           setColor={ink}
-          numberOfLines={1}
+          numberOfLines={title.lines}
           adjustsFontSizeToFit
-          minimumFontScale={0.7}
+          minimumFontScale={0.4}
         >
-          {title}
+          {title.text}
         </ThemedText>
-        {subtitle ? (
+        {subtitle.text ? (
           <ThemedText
             style={styles.subtitle}
             setColor={ink}
-            numberOfLines={1}
+            numberOfLines={subtitle.lines}
             adjustsFontSizeToFit
-            minimumFontScale={0.8}
+            minimumFontScale={0.45}
           >
-            {subtitle}
+            {subtitle.text}
           </ThemedText>
         ) : null}
 

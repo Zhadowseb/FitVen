@@ -104,7 +104,7 @@ export default StyleSheet.create({
   headCell: {
     fontSize: 10,
     fontWeight: "800",
-    letterSpacing: 1.2,
+    letterSpacing: 0.6,
     textTransform: "uppercase",
     textAlign: "center",
   },
