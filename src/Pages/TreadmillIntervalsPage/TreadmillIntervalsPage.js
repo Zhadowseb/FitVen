@@ -61,7 +61,6 @@ export default function TreadmillIntervalsPage() {
     <ChoiceScreen
       backLabel={t("treadmill.presets.back")}
       title={t("treadmill.presets.title")}
-      intro={t("treadmill.presets.intro")}
     >
       <ChoiceCard
         title={t("treadmill.presets.custom")}

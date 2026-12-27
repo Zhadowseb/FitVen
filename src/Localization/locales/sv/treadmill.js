@@ -2,14 +2,12 @@
 export default {
   kinds: {
     title: "Löpband",
-    intro: "Välj vilken sorts löpning du vill göra.",
     back: "Träningstyper",
     intervals: "Intervaller",
     intervalsDetail: "Snabba sträckor med vila emellan",
   },
   presets: {
     title: "Intervaller",
-    intro: "Välj ett färdigt program eller bygg ditt eget.",
     back: "Löpband",
     custom: "Bygg ditt eget",
     customDetail: "Välj själv set, fart och vila",
@@ -26,7 +24,7 @@ export default {
     intervals: "Intervaller",
     columns: {
       set: "Set",
-      distance: "Dist",
+      distance: "Distans",
       speed: "Fart",
       time: "Tid",
     },
