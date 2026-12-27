@@ -17,7 +17,7 @@ const { DatabaseSync } = require("node:sqlite");
 const load = require("./lib/loadAppModule");
 
 const root = path.resolve(__dirname, "..");
-const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
+const read = (file) => fs.readFileSync(path.join(root, file), "utf8").replace(/\r\n/g, "\n");
 const FLAG = "EXPO_PUBLIC_TEST_BUILD";
 
 console.warn = () => {};
