@@ -301,6 +301,8 @@ export function sessionsFromGuess(groups = [], { now }) {
     lastTrainedAt: group.lastTrainedAt ?? null,
     daysSince: group.daysSince ?? null,
     exerciseCount: group.exerciseCount ?? 0,
+    // How long it takes, on its card.
+    setCount: group.setCount ?? 0,
     doneThisWeek: Number.isFinite(group.lastTrainedAt) && group.lastTrainedAt >= weekStart,
     isUpNext: Boolean(group.isUpNext),
   }));

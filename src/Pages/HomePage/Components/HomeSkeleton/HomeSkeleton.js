@@ -1,7 +1,7 @@
 import { StyleSheet, View, useColorScheme } from "react-native";
 
 import { Colors, withAlpha } from "../../../../Resources/GlobalStyling/colors";
-import { CARD_HEIGHT, CARD_STEP, CARD_WIDTH } from "../SplitFan/SplitFanStyle";
+import { CARD_HEIGHT, CARD_STEP, CARD_WIDTH } from "@resources/Components/SplitFan/SplitFanStyle";
 
 // Where the split fan will be, while the first load runs: the card in front
 // and one behind on each side, still - a shimmer would be one more thing

@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PanResponder, View } from "react-native";
 import {
   Easing,
+  ReduceMotion,
   runOnJS,
   useAnimatedReaction,
+  useReducedMotion,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
@@ -16,17 +18,22 @@ import styles, { CARD_STEP } from "./SplitFanStyle";
 // the fan takes it from the page's own scrolling.
 const DRAG_SLOP = 8;
 const SETTLE = { duration: 380, easing: Easing.bezier(0.2, 0.8, 0.2, 1) };
+// With the phone set to less motion a timing lands at once. Two or four cards
+// let go of halfway would then change sides in one frame (fanPlace), so they
+// finish the finger's movement instead, only quickly.
+const SETTLE_REDUCED = { ...SETTLE, duration: 160, reduceMotion: ReduceMotion.Never };
 
 /**
- * The split as a fan of cards at the bottom of Home: the session that is due
- * in front, in the accent colour, the others fanned out behind it on both
+ * The split as a fan of cards - at the bottom of Home, and at the top of
+ * Train without a program: the session that is due in front, in the accent colour, the others fanned out behind it on both
  * sides. Drag sideways to turn the fan - it goes round, so the last card
  * waits to the left of the first - or tap a card behind to bring it forward.
  * The card in front starts its session. Only the split's sessions: an empty
  * workout is the New workout button's, not a card on the fan.
  *
- * `cards` is [{ key, group, muscles }]: `group` is a split group with a
- * workout to repeat (splitService.getHomeSplitGroups).
+ * `cards` is [{ key, group, muscles }]: `group` is a split session with a
+ * workout to repeat (splitService.getHomeSplitGroups, or a session of
+ * splitService.getSplitCard).
  */
 export default function SplitFan({ cards, startIndex = 0, isStarting = false, onStart }) {
   const count = cards.length;
@@ -35,7 +42,12 @@ export default function SplitFan({ cards, startIndex = 0, isStarting = false, on
   const dragStart = useRef(startIndex);
   const countRef = useRef(count);
 
+  const isMotionReduced = useReducedMotion();
+  const settleRef = useRef(SETTLE);
+
   countRef.current = count;
+  // What a drag ends with. A tapped card has no finger to carry on from.
+  settleRef.current = isMotionReduced && (count === 2 || count === 4) ? SETTLE_REDUCED : SETTLE;
 
   // A new split, or a different session due: the fan turns to it.
   useEffect(() => {
@@ -72,10 +84,10 @@ export default function SplitFan({ cards, startIndex = 0, isStarting = false, on
           // A flick carries a card further than the finger moved.
           const target = Math.round(dragStart.current - gesture.dx / CARD_STEP - gesture.vx * 0.35);
 
-          position.value = withTiming(target, SETTLE);
+          position.value = withTiming(target, settleRef.current);
         },
         onPanResponderTerminate: () => {
-          position.value = withTiming(Math.round(position.value), SETTLE);
+          position.value = withTiming(Math.round(position.value), settleRef.current);
         },
       }),
     [position]
@@ -88,7 +100,8 @@ export default function SplitFan({ cards, startIndex = 0, isStarting = false, on
 
     if (step > count / 2) {
       step -= count;
-    } else if (step < -count / 2) {
+    } else if (step <= -count / 2) {
+      // As far either way: that card waits on the right and comes from there.
       step += count;
     }
 

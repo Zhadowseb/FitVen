@@ -1,5 +1,3 @@
-import { EXERCISE_MUSCLE_GROUPS } from "./exerciseMuscleGroups";
-
 // What Home shows in each of its sections, worked out without React so the
 // rules can be tested on their own (scripts/test-home-sections.js). The screen
 // is one page in many situations - nobody training or several, a split or
@@ -7,13 +5,6 @@ import { EXERCISE_MUSCLE_GROUPS } from "./exerciseMuscleGroups";
 
 // Four faces fit across the friends row; more scroll sideways.
 export const FRIENDS_ROW_SIZE = 4;
-// A split card names this many muscles.
-export const SPLIT_CARD_MUSCLE_COUNT = 3;
-// The same estimate as the program cards (programService): two and a half
-// minutes a set, rounded to five.
-const MINUTES_PER_SET = 2.5;
-// A secondary muscle counts half as much as a primary one.
-const SECONDARY_WEIGHT = 0.5;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function toTime(value) {
@@ -91,36 +82,38 @@ export function splitWorkoutName(name) {
   return match ? { title: match[1], subtitle: match[2] } : { title: text, subtitle: "" };
 }
 
-/**
- * Roughly how long a workout of this many sets takes, in minutes.
- */
-export function estimateWorkoutMinutes(setCount) {
-  const sets = Number(setCount);
+// A line on a split card holds about this many letters at full size; a name a
+// little longer still goes on one line, shrunk.
+const CARD_LINE_LETTERS = 10;
 
-  if (!Number.isFinite(sets) || sets <= 0) {
-    return null;
+/**
+ * A name for a split card, broken over two lines where they come out most
+ * alike in length: "Chest and triceps" is "Chest and" over "triceps". A short
+ * name, or one word, stays on one line. The break is written into the text, so
+ * that shrinking the text to two lines can never split a word instead.
+ */
+export function cardNameLines(name, lineLetters = CARD_LINE_LETTERS) {
+  const words = String(name ?? "").trim().split(/\s+/).filter(Boolean);
+  const text = words.join(" ");
+
+  if (words.length < 2 || text.length <= lineLetters) {
+    return { text, lines: 1 };
   }
 
-  return Math.max(5, Math.round((sets * MINUTES_PER_SET) / 5) * 5);
-}
+  let best = null;
 
-const GROUP_KEYS_BY_REGION = (() => {
-  const map = new Map();
+  for (let index = 1; index < words.length; index += 1) {
+    const first = words.slice(0, index).join(" ");
+    const second = words.slice(index).join(" ");
+    const longest = Math.max(first.length, second.length);
 
-  for (const group of EXERCISE_MUSCLE_GROUPS) {
-    for (const region of group.regions) {
-      const keys = map.get(region.key) ?? [];
-
-      if (!keys.includes(group.key)) {
-        keys.push(group.key);
-      }
-
-      map.set(region.key, keys);
+    if (!best || longest < best.longest) {
+      best = { longest, text: `${first}\n${second}` };
     }
   }
 
-  return map;
-})();
+  return { text: best.text, lines: 2 };
+}
 
 function regionKeys(entry, field) {
   return Array.isArray(entry?.[field]) ? entry[field] : [];
@@ -131,13 +124,10 @@ function regionKeys(entry, field) {
  *
  * `exercises` is [{ name, sets }]; `catalogByName` maps a lower-cased
  * exercise name to its catalog entry with the body-map region keys. Every set
- * counts: a muscle a workout hits for twelve sets is named before one it hits
- * for three. Returns the top muscle groups (group keys, for
- * muscleGroupLabel), the side of the body that carries the most, and the
- * regions to colour on that side.
+ * counts. Returns the side of the body that carries the most, and the regions
+ * to colour on that side.
  */
 export function summarizeWorkoutMuscles(exercises, catalogByName) {
-  const groupScores = new Map();
   const regionScores = { front: new Map(), back: new Map() };
   const secondaryRegions = { front: new Set(), back: new Set() };
   const addRegion = (view, key, weight, isPrimary) => {
@@ -145,10 +135,6 @@ export function summarizeWorkoutMuscles(exercises, catalogByName) {
       regionScores[view].set(key, (regionScores[view].get(key) ?? 0) + weight);
     } else {
       secondaryRegions[view].add(key);
-    }
-
-    for (const groupKey of GROUP_KEYS_BY_REGION.get(key) ?? []) {
-      groupScores.set(groupKey, (groupScores.get(groupKey) ?? 0) + weight);
     }
   };
 
@@ -162,14 +148,12 @@ export function summarizeWorkoutMuscles(exercises, catalogByName) {
     const weight = Math.max(1, Number(exercise.sets) || 0);
 
     for (const view of ["front", "back"]) {
-      // A region shared by both sides of the body (side delts) scores once
-      // for the muscle group, from whichever side lists it first.
       for (const key of regionKeys(entry, `primary_${view}_body_map_region_keys`)) {
         addRegion(view, key, weight, true);
       }
 
       for (const key of regionKeys(entry, `secondary_${view}_body_map_region_keys`)) {
-        addRegion(view, key, weight * SECONDARY_WEIGHT, false);
+        addRegion(view, key, weight, false);
       }
     }
   }
@@ -179,10 +163,6 @@ export function summarizeWorkoutMuscles(exercises, catalogByName) {
   const primaryKeys = [...regionScores[view].keys()];
 
   return {
-    groupKeys: [...groupScores.entries()]
-      .sort((left, right) => right[1] - left[1])
-      .slice(0, SPLIT_CARD_MUSCLE_COUNT)
-      .map(([key]) => key),
     view,
     primaryKeys,
     secondaryKeys: [...secondaryRegions[view]].filter((key) => !primaryKeys.includes(key)),
@@ -208,6 +188,45 @@ export function fanOffset(index, position, count) {
   }
 
   return offset;
+}
+
+/**
+ * Where a card is drawn on the fan: `side`, how far it is from the middle and
+ * to which side, in card steps, and `depth`, how far back it is. They are the
+ * same distance, but for two cards and four.
+ *
+ * With two or four, one card is as far from the front one way round as the
+ * other, and always waits to the right. The card that leaves to the left - or
+ * comes from there - has to change side, so it goes round behind the others:
+ * of two, after following the finger for half a step; of four, the card
+ * furthest back, over a whole one, since it has further to go. By fanOffset
+ * alone it would be on the left one frame and on the right the next. (Of six
+ * that card is too far back to be seen.)
+ */
+export function fanPlace(index, position, count) {
+  "worklet";
+
+  const offset = fanOffset(index, position, count);
+  const depth = Math.abs(offset);
+  const sweep = count === 2 ? 0.5 : 1;
+  const furthest = count / 2;
+  const turn = furthest - sweep;
+
+  if ((count !== 2 && count !== 4) || offset >= -turn) {
+    return { side: offset, depth };
+  }
+
+  // From where it rests on the right to where it is on its way on the left: a
+  // curve that starts still and ends at the finger's own speed.
+  const way = (furthest - depth) / sweep;
+  const squared = way * way;
+  const cubed = squared * way;
+
+  return {
+    side:
+      furthest - (furthest + turn) * (3 * squared - 2 * cubed) + sweep * (cubed - squared),
+    depth,
+  };
 }
 
 /**

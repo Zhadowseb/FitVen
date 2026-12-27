@@ -22,12 +22,6 @@ export default {
   split: {
     eyebrow: "Splitten din",
     edit: "Rediger",
-    next: "Neste",
-    doneThisWeek: "Ferdig denne uken",
-    notYet: "Ikke ennå",
-    unnamed: "Økt {number}",
-    repeat: "Gjenta {name}",
-    repeatExercises: { one: "· {count} øvelse", other: "· {count} øvelser" },
     emptyTitle: "Splitten din dukker opp her",
     emptyBody: "Gjenta de samme få øktene i et par uker, så dukker de opp her - eller velg dem selv.",
     choose: "Velg splitten din",

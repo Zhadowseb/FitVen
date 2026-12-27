@@ -22,12 +22,6 @@ export default {
   split: {
     eyebrow: "Dein Split",
     edit: "Bearbeiten",
-    next: "Als Nächstes",
-    doneThisWeek: "Diese Woche erledigt",
-    notYet: "Noch nicht",
-    unnamed: "Einheit {number}",
-    repeat: "{name} wiederholen",
-    repeatExercises: { one: "· {count} Übung", other: "· {count} Übungen" },
     emptyTitle: "Dein Split erscheint hier",
     emptyBody: "Wiederhole ein paar Wochen lang dieselben Workouts, dann erscheinen sie hier – oder wähle sie selbst.",
     choose: "Split wählen",

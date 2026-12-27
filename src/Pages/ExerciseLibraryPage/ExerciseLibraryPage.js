@@ -16,7 +16,7 @@ import {
   ThemedTitle,
   ThemedView,
 } from "../../Resources/ThemedComponents";
-import { programService, splitService } from "../../Services";
+import { programService, splitService, weightliftingService } from "../../Services";
 import { getTodaysDate } from "../../Utils/dateUtils";
 import { STARTED_FROM } from "@utils/startedFrom";
 import { workoutDisplayName } from "@utils/workoutTypeLabel";
@@ -36,7 +36,8 @@ const FALLBACK_WORKOUT_TYPE = "Resistance";
  *
  * With an active program the top is that program - its block, its week and
  * today's workout to start (2a). Without one it is your split - the sessions
- * you rotate through, the next one to repeat, and what else to repeat (3a).
+ * you rotate through, as Home's fan of cards with the next one in front, and
+ * what else to repeat (3a).
  * Which of the two is decided again on every visit, so starting or finishing
  * a program shows on the next one without a restart.
  */
@@ -49,6 +50,8 @@ export default function ExerciseLibraryPage() {
   const { user } = useAuth();
   const [programCard, setProgramCard] = useState(null);
   const [split, setSplit] = useState(null);
+  // What each split session trains, by its last workout's id.
+  const [splitMuscles, setSplitMuscles] = useState({});
   const [loaded, setLoaded] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [isRepeating, setIsRepeating] = useState(false);
@@ -85,6 +88,23 @@ export default function ExerciseLibraryPage() {
       setProgramCard(card);
       setSplit(nextSplit);
       setLoaded(true);
+    }
+
+    const workoutIds = (nextSplit?.sessions ?? []).map((session) => session.lastWorkoutId).filter(Boolean);
+
+    if (workoutIds.length > 0) {
+      // The muscles on the cards come from the catalog, which may have to ask
+      // the cloud. The cards are drawn without them meanwhile.
+      weightliftingService
+        .getWorkoutMuscleSummaries(db, workoutIds)
+        .then((muscles) => {
+          if (loadId === loadIdRef.current) {
+            setSplitMuscles(muscles);
+          }
+        })
+        .catch((error) => {
+          console.warn("Could not work out the split's muscles:", error);
+        });
     }
   }, [db, user?.id]);
 
@@ -284,6 +304,7 @@ export default function ExerciseLibraryPage() {
         ) : (
           <SplitCard
             split={split}
+            muscles={splitMuscles}
             isRepeating={isRepeating}
             onEdit={() => setIsEditorOpen(true)}
             onRepeat={(session) =>
