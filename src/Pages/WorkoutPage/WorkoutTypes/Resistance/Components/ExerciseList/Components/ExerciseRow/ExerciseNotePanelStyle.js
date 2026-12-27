@@ -1,24 +1,10 @@
 import { StyleSheet } from "react-native";
 
 export default StyleSheet.create({
-  panel: {
-    marginTop: 8,
-    padding: 10,
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 8,
-  },
-  box: {
-    borderRadius: 8,
-    borderWidth: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    gap: 6,
-  },
-  // Dashed and unfilled: it is read, not written, and it is not this session.
-  previousBox: {
-    borderStyle: "dashed",
-    backgroundColor: "transparent",
+  // The space down to what comes next is the text's own, so it is tapped too:
+  // 44 in all on one line, with the 12 above it.
+  note: {
+    paddingBottom: 12,
   },
   overlineRow: {
     flexDirection: "row",
@@ -51,14 +37,20 @@ export default StyleSheet.create({
     fontWeight: "600",
     lineHeight: 20,
   },
+  // Laid out as the text it takes the place of, so no word moves as it opens.
   input: {
-    minHeight: 96,
+    minHeight: 32,
     fontSize: 14,
     fontWeight: "600",
     lineHeight: 20,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingTop: 10,
+    borderWidth: 0,
+    borderRadius: 0,
+    paddingHorizontal: 0,
+    paddingTop: 0,
+    paddingBottom: 12,
+  },
+  previous: {
+    paddingBottom: 12,
   },
   previousDate: {
     fontSize: 10.5,

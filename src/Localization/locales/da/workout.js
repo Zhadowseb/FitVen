@@ -41,6 +41,7 @@ export default {
   },
   note: {
     title: "Note",
+    titleWritten: "Note, har tekst",
     done: "Færdig",
     placeholder: "Tilføj note",
     edit: "Rediger note",
@@ -49,7 +50,6 @@ export default {
   setType: {
     overline: "Sæt {label} · {exercise}",
     title: "Type",
-    delete: "Slet",
     deleteSet: "Slet sæt {label}",
     badge: "Sæt {label}. Hold for at skifte type",
     types: {
@@ -73,7 +73,8 @@ export default {
     amrapTarget: "Mål for reps",
     amrapTargetDetail: "Vises ved siden af reps, som 9/6+",
     amrapTargetPlaceholder: "fx 6",
-    note: "Note",
+    noteFor: "Note til sæt {label}",
+    noteForWritten: "Note til sæt {label}, har tekst",
     notePlaceholder: "Tilføj note",
     deleted: "Sæt {label} slettet",
     undo: "Fortryd",
@@ -165,6 +166,9 @@ export default {
   exercise: {
     addFirstSet: "Tilføj første sæt",
     expand: "Fold øvelsen ud",
+    collapse: "Fold øvelsen sammen",
+    showFullName: "Vis hele navnet",
+    shortenName: "Viser navnet på én linje",
     deleteTitle: "Slet øvelse?",
     deleteMessage: "Øvelsen og alle sæt i den bliver slettet.",
     deleteConfirm: "Slet øvelse",

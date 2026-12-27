@@ -35,6 +35,7 @@ export default {
   },
   note: {
     title: "Notiz",
+    titleWritten: "Notiz, mit Text",
     done: "Fertig",
     placeholder: "Notiz hinzufügen",
     edit: "Notiz bearbeiten",
@@ -43,7 +44,6 @@ export default {
   setType: {
     overline: "Satz {label} · {exercise}",
     title: "Typ",
-    delete: "Löschen",
     deleteSet: "Satz {label} löschen",
     badge: "Satz {label}. Halten, um den Typ zu ändern",
     types: {
@@ -67,7 +67,8 @@ export default {
     amrapTarget: "Ziel-Wdh.",
     amrapTargetDetail: "Wird neben den Wdh. angezeigt, etwa als 9/6+",
     amrapTargetPlaceholder: "z. B. 6",
-    note: "Notiz",
+    noteFor: "Notiz zu Satz {label}",
+    noteForWritten: "Notiz zu Satz {label}, mit Text",
     notePlaceholder: "Notiz hinzufügen",
     deleted: "Satz {label} gelöscht",
     undo: "Rückgängig",
@@ -158,6 +159,9 @@ export default {
   exercise: {
     addFirstSet: "Ersten Satz hinzufügen",
     expand: "Übung ausklappen",
+    collapse: "Übung einklappen",
+    showFullName: "Ganzen Namen anzeigen",
+    shortenName: "Zeigt den Namen in einer Zeile",
     deleteTitle: "Übung löschen?",
     deleteMessage: "Das entfernt die Übung und alle darin gespeicherten Sätze.",
     deleteConfirm: "Übung löschen",

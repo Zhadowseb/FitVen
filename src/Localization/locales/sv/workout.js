@@ -40,6 +40,7 @@ export default {
   },
   note: {
     title: "Notis",
+    titleWritten: "Notis, har text",
     done: "Klar",
     placeholder: "Lägg till notis",
     edit: "Redigera notis",
@@ -48,7 +49,6 @@ export default {
   setType: {
     overline: "Set {label} · {exercise}",
     title: "Typ",
-    delete: "Ta bort",
     deleteSet: "Ta bort set {label}",
     badge: "Set {label}. Håll ned för att ändra typ",
     types: {
@@ -72,7 +72,8 @@ export default {
     amrapTarget: "Mål-reps",
     amrapTargetDetail: "Visas bredvid reps, som 9/6+",
     amrapTargetPlaceholder: "t.ex. 6",
-    note: "Notis",
+    noteFor: "Notis till set {label}",
+    noteForWritten: "Notis till set {label}, har text",
     notePlaceholder: "Lägg till notis",
     deleted: "Set {label} borttaget",
     undo: "Ångra",
@@ -164,6 +165,9 @@ export default {
   exercise: {
     addFirstSet: "Lägg till första setet",
     expand: "Fäll ut övningen",
+    collapse: "Fäll ihop övningen",
+    showFullName: "Visa hela namnet",
+    shortenName: "Visar namnet på en rad",
     deleteTitle: "Ta bort övningen?",
     deleteMessage: "Övningen och alla set som sparats i den tas bort.",
     deleteConfirm: "Ta bort övning",

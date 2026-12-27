@@ -40,6 +40,7 @@ export default {
   },
   note: {
     title: "Nota",
+    titleWritten: "Nota, con texto",
     done: "Listo",
     placeholder: "Añadir nota",
     edit: "Editar nota",
@@ -48,7 +49,6 @@ export default {
   setType: {
     overline: "Serie {label} · {exercise}",
     title: "Tipo",
-    delete: "Eliminar",
     deleteSet: "Eliminar serie {label}",
     badge: "Serie {label}. Mantén pulsado para cambiar su tipo",
     types: {
@@ -72,7 +72,8 @@ export default {
     amrapTarget: "Reps objetivo",
     amrapTargetDetail: "Se muestra junto a las reps, como 9/6+",
     amrapTargetPlaceholder: "p. ej., 6",
-    note: "Nota",
+    noteFor: "Nota de la serie {label}",
+    noteForWritten: "Nota de la serie {label}, con texto",
     notePlaceholder: "Añadir nota",
     deleted: "Serie {label} eliminada",
     undo: "Deshacer",
@@ -164,6 +165,9 @@ export default {
   exercise: {
     addFirstSet: "Añadir primera serie",
     expand: "Expandir ejercicio",
+    collapse: "Contraer ejercicio",
+    showFullName: "Mostrar el nombre completo",
+    shortenName: "Muestra el nombre en una línea",
     deleteTitle: "¿Eliminar ejercicio?",
     deleteMessage: "Esto elimina el ejercicio y todas las series guardadas en él.",
     deleteConfirm: "Eliminar ejercicio",

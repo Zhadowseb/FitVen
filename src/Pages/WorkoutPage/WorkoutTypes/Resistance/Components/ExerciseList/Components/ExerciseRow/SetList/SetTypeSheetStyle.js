@@ -3,7 +3,7 @@ import { StyleSheet } from "react-native";
 export default StyleSheet.create({
   header: {
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
     gap: 12,
     paddingBottom: 16,
   },
@@ -24,22 +24,20 @@ export default StyleSheet.create({
   },
   headerActions: {
     flexDirection: "row",
-    alignItems: "center",
     gap: 8,
   },
-  // Note and Delete, side by side in the corner.
+  // Note and Delete in the corner, each its whole 44 to hit and 8 between them.
   headerButton: {
-    height: 32,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    flexDirection: "row",
+    width: 44,
+    height: 44,
+    borderRadius: 12,
     alignItems: "center",
-    gap: 6,
+    justifyContent: "center",
   },
-  headerButtonText: {
-    fontSize: 12.5,
-    fontWeight: "800",
+  // On the icon's own corner, there being no button to sit on.
+  noteBadge: {
+    top: -6,
+    right: -7,
   },
   noteSection: {
     paddingBottom: 16,

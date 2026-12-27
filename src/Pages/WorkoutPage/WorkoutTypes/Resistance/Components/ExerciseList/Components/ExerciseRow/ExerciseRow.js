@@ -6,6 +6,7 @@ import {
   PanResponder,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { useColorScheme } from "react-native";
 import { useSQLiteContext } from "expo-sqlite";
@@ -17,19 +18,21 @@ import SetList from "./SetList/SetList";
 import Note from "@resources/Icons/UI-icons/Note";
 import Expand from "@resources/Icons/UI-icons/Expand";
 import Plus from "@resources/Icons/UI-icons/Plus";
-import ReplayHistory from "@resources/Icons/UI-icons/ReplayHistory";
 
 import {
   ThemedConfirmModal,
   ThemedText,
-  ThemedTitle,
 } from "@resources/ThemedComponents";
 import { useTranslation } from "@localization";
 import PanelSettingsModal from "./PanelSettingsModal";
+import ExerciseCardActions from "./ExerciseCardActions";
 import ExerciseHistorySheet from "./ExerciseHistorySheet";
+import ExerciseName from "./ExerciseName";
 import ExerciseNotePanel from "./ExerciseNotePanel";
 import WeightModeTabs from "./WeightModeTabs";
 import UndoToast from "./SetList/UndoToast";
+import { nameRow } from "./exerciseNameRule";
+import { hasNoteText } from "./exerciseNoteRule";
 import { shouldStoreExpandedHeight } from "./expandedHeightRule";
 import useExerciseHistorySheet from "./useExerciseHistorySheet";
 import { weightliftingService } from "@services";
@@ -43,6 +46,7 @@ import {
 } from "@utils/weightMode";
 import { getWeightStep } from "@utils/weightStep";
 import { cardPressAction } from "@utils/cardPress";
+import { mixHexColors } from "@utils/colorMix";
 import { useExerciseViewSettings } from "@contexts/ExerciseViewSettingsContext";
 import ReanimatedAnimated, {
   runOnJS,
@@ -93,10 +97,14 @@ const ExerciseRow = ({
   const [visibleColumns, setVisibleColumns] = useState(exercise.visibleColumns);
   const [exerciseNote, setExerciseNote] = useState(exercise.note ?? "");
   const [panelModalVisible, setPanelModalVisible] = useState(false);
-  // The note's area under the title. Shut, there is nothing between the header
-  // and the sets. The history opens as a sheet over the workout instead.
+  // The note's area under the two buttons. The history opens as a sheet over the
+  // workout instead.
   const [notePanelOpen, setNotePanelOpen] = useState(false);
+  // What is being written, for the note's badge: it follows the words and does
+  // not wait for them to be saved. Null when nothing is.
+  const [noteDraft, setNoteDraft] = useState(null);
   const [previousNote, setPreviousNote] = useState(null);
+  const { fontScale } = useWindowDimensions();
   const [addingSet, setAddingSet] = useState(false);
   const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
   const [restUnitRequestKey, setRestUnitRequestKey] = useState(0);
@@ -323,6 +331,13 @@ const ExerciseRow = ({
     setExerciseNote(exercise.note ?? "");
   }, [exercise.note]);
 
+  // Shut without a change to save, the panel leaves no draft behind.
+  useEffect(() => {
+    if (!notePanelOpen) {
+      setNoteDraft(null);
+    }
+  }, [notePanelOpen]);
+
   useEffect(() => {
     setNotePanelOpen(false);
     setPreviousNote(null);
@@ -415,6 +430,9 @@ const ExerciseRow = ({
     height: expandedHeight > 0 ? expandProgress.value * expandedHeight : undefined,
     opacity: expandProgress.value,
   }));
+  const arrowStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${expandProgress.value * 180}deg` }],
+  }));
 
   // Removing the last set leaves nothing to show, so the card folds itself
   // back up. Only the >0 -> 0 transition counts: adding the first set expands
@@ -458,6 +476,7 @@ const ExerciseRow = ({
   // in the settings sheet as well, which made two places to edit one thing.
   const saveExerciseNote = async (note) => {
     setExerciseNote(note);
+    setNoteDraft(null);
 
     try {
       await weightliftingService.updateExerciseNote(db, {
@@ -646,7 +665,7 @@ const ExerciseRow = ({
   };
 
   const isDone = Number(exercise.done) === 1;
-  const hasNote = exerciseNote.trim().length > 0;
+  const hasNote = hasNoteText(noteDraft ?? exerciseNote);
   const trackerSetCount = exercise.sets.length;
   const primaryColor = theme.primary ?? theme.iconColor ?? theme.text;
   const primaryTextColor = theme.primaryText ?? theme.primary;
@@ -655,13 +674,9 @@ const ExerciseRow = ({
   const cardBorder = theme.cardBorder ?? theme.iconColor ?? theme.text;
   const cardSurface = theme.cardBackground ?? theme.background;
   const innerSurface = theme.uiBackground ?? cardSurface;
-  const setListSurface =
-    colorScheme === "dark" ? "rgba(16, 17, 24, 0.58)" : "#f5f4fa";
   const quietText = theme.quietText ?? theme.iconColor ?? theme.text;
   const addSetColor = theme.iconColor ?? quietText;
   const titleColor = theme.title ?? theme.text;
-  const replayIconColor = theme.primary;
-  const activeIconSurface = withAlpha(theme.primary, 0.14);
   const recordColor = theme.record ?? primaryColor;
   const recordLightColor =
     theme.recordLight ??
@@ -685,6 +700,10 @@ const ExerciseRow = ({
   const exerciseCardBackground = isRecordExercise
     ? (colorScheme === "dark" ? "rgba(242,193,78,0.05)" : "rgba(192,138,18,0.05)")
     : exerciseIsDone ? withAlpha(secondaryColor, 0.07) : cardSurface;
+  // The same as it looks on the page, with nothing to see through.
+  const exerciseCardColor = isRecordExercise
+    ? mixHexColors(theme.background, colorScheme === "dark" ? "#F2C14E" : "#C08A12", 0.05)
+    : exerciseIsDone ? mixHexColors(theme.background, secondaryColor, 0.07) : cardSurface;
   const exerciseCardBorderColor = isRecordExercise
     ? "rgba(242,193,78,0.45)"
     : exerciseIsDone ? withAlpha(secondaryColor, 0.35) : cardBorder;
@@ -766,6 +785,7 @@ const ExerciseRow = ({
             },
           ]}
         >
+        {/* The same row folded and open: only the arrow turns. */}
         <View
           collapsable={false}
           style={[
@@ -773,142 +793,78 @@ const ExerciseRow = ({
             isExpanded && styles.headerRowExpanded,
           ]}
         >
-          <TouchableOpacity
-            activeOpacity={0.88}
+          <ExerciseName
+            name={exercise.exercise_name}
+            color={exerciseTitleColor}
+            cutColor={primaryTextColor}
+            isStruck={exerciseIsFailed}
+            isOpen={isExpanded}
             // With no sets there is nothing to expand into: the plus is the
             // only way in, and it adds the first set as it opens the card.
             disabled={!isExpanded && exercise.sets.length === 0}
-            onPress={() => handleCardPress(onToggleExpanded, { folds: true })}
-            style={[
-              styles.headerMain,
-              isExpanded && styles.headerMainExpanded,
-            ]}
-          >
-            <View
-              style={[
-                styles.titleBlock,
-                isExpanded && styles.titleBlockExpanded,
-              ]}
-            >
-              <ThemedTitle
-                type="h3"
-                style={[
-                  styles.exerciseTitle,
-                  isExpanded && styles.exerciseTitleExpanded,
-                  { color: exerciseTitleColor, textDecorationLine: exerciseIsFailed ? "line-through" : "none" },
-                ]}
-                numberOfLines={1}
-              >
-                {exercise.exercise_name}
-              </ThemedTitle>
-
-            </View>
-          </TouchableOpacity>
+            onFold={() => handleCardPress(onToggleExpanded, { folds: true })}
+            onPress={handleCardPress}
+          />
 
           <View
             onTouchStart={stopCardDragPropagation}
-            style={[
-              styles.actionsRow,
-              isExpanded && styles.actionsRowExpanded,
-            ]}
+            style={[styles.actionsRow, { height: nameRow(fontScale).height }]}
           >
-            {/* Open, the note icon is always there - it is also how a note
-                gets written. Folded, it shows only when there is one to read. */}
-            {(isExpanded || hasNote) && (
+            {/* Folded, the note's icon shows only when there is one to read.
+                Open, it is in the row under the name. */}
+            {!isExpanded && hasNote && (
               <TouchableOpacity
                 activeOpacity={0.88}
                 accessibilityRole="button"
                 accessibilityLabel={t("workout.note.title")}
-                accessibilityState={{ expanded: notePanelOpen }}
                 hitSlop={6}
-                style={[
-                  styles.actionButton,
-                  notePanelOpen && { backgroundColor: activeIconSurface },
-                ]}
-                onPress={() =>
-                  handleCardPress(isExpanded ? toggleNotePanel : openNoteFromCollapsed)
-                }
+                style={styles.actionButton}
+                onPress={() => handleCardPress(openNoteFromCollapsed)}
               >
-                <Note
-                  width={18}
-                  height={18}
-                  color={hasNote || notePanelOpen ? primaryTextColor : quietText}
-                />
+                <Note width={18} height={18} color={primaryTextColor} />
               </TouchableOpacity>
             )}
 
-            {isExpanded && (
+            <SetProgressDots sets={exercise.sets} theme={theme} />
+            {!isExpanded && exercise.sets.length === 0 ? (
               <TouchableOpacity
                 activeOpacity={0.88}
                 accessibilityRole="button"
-                accessibilityLabel={t("workout.history.title")}
-                accessibilityState={{ expanded: historySheet.visible }}
-                hitSlop={6}
-                style={[
-                  styles.actionButton,
-                  historySheet.visible && { backgroundColor: activeIconSurface },
-                ]}
-                onPress={() => handleCardPress(historySheet.open)}
+                accessibilityLabel={t("workout.exercise.addFirstSet")}
+                disabled={addingSet}
+                onPress={() => handleCardPress(addFirstSetAndExpand)}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                style={styles.collapsedExpandButton}
               >
-                <ReplayHistory width={18} height={18} color={replayIconColor} />
+                {addingSet ? (
+                  <ActivityIndicator size="small" color={primaryTextColor} />
+                ) : (
+                  <Plus
+                    width={18}
+                    height={18}
+                    color={primaryTextColor}
+                    thickness={2.4}
+                  />
+                )}
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                activeOpacity={0.88}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  isExpanded ? t("workout.exercise.collapse") : t("workout.exercise.expand")
+                }
+                onPress={() => handleCardPress(onToggleExpanded, { folds: true })}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                style={styles.collapsedExpandButton}
+              >
+                <ReanimatedAnimated.View style={arrowStyle}>
+                  <Expand width={18} height={18} color={primaryTextColor} />
+                </ReanimatedAnimated.View>
               </TouchableOpacity>
             )}
-
-            {!isExpanded && (
-              <>
-                <SetProgressDots sets={exercise.sets} theme={theme} />
-                {exercise.sets.length === 0 ? (
-                  <TouchableOpacity
-                    activeOpacity={0.88}
-                    accessibilityRole="button"
-                    accessibilityLabel={t("workout.exercise.addFirstSet")}
-                    disabled={addingSet}
-                    onPress={() => handleCardPress(addFirstSetAndExpand)}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                    style={styles.collapsedExpandButton}
-                  >
-                    {addingSet ? (
-                      <ActivityIndicator size="small" color={primaryTextColor} />
-                    ) : (
-                      <Plus
-                        width={18}
-                        height={18}
-                        color={primaryTextColor}
-                        thickness={2.4}
-                      />
-                    )}
-                  </TouchableOpacity>
-                ) : (
-                  <TouchableOpacity
-                    activeOpacity={0.88}
-                    accessibilityRole="button"
-                    accessibilityLabel={t("workout.exercise.expand")}
-                    onPress={() => handleCardPress(onToggleExpanded, { folds: true })}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                    style={styles.collapsedExpandButton}
-                  >
-                    <Expand width={18} height={18} color={primaryTextColor} />
-                  </TouchableOpacity>
-                )}
-              </>
-            )}
-
           </View>
         </View>
-
-        {/* Nothing sits between the header and the sets unless the note is
-            open. */}
-        {isExpanded && notePanelOpen && (
-          <View onTouchStart={stopCardDragPropagation}>
-            <ExerciseNotePanel
-              note={exerciseNote}
-              previousNote={previousNote}
-              onSave={saveExerciseNote}
-              surface={setListSurface}
-              border={cardBorder}
-            />
-          </View>
-        )}
 
         {!isExpanded && collapsedSetsVisible && exercise.sets.length > 0 && (
           <View style={styles.summaryCollapsedRow}>
@@ -1066,6 +1022,29 @@ const ExerciseRow = ({
                 }
               }}
             >
+            <ExerciseCardActions
+              hasNote={hasNote}
+              isNoteOpen={notePanelOpen}
+              isHistoryOpen={historySheet.visible}
+              // On its way shut the card takes no new presses.
+              disabled={!isExpanded}
+              onNotePress={() => handleCardPress(toggleNotePanel)}
+              onHistoryPress={() => handleCardPress(historySheet.open)}
+              cardColor={exerciseCardColor}
+              theme={theme}
+            />
+
+            {isExpanded && notePanelOpen && (
+              <View style={styles.notePanel}>
+                <ExerciseNotePanel
+                  note={exerciseNote}
+                  previousNote={previousNote}
+                  onSave={saveExerciseNote}
+                  onDraftChange={setNoteDraft}
+                />
+              </View>
+            )}
+
             {exercise.canSwitchWeightMode ? (
               <WeightModeTabs
                 weightMode={weightMode}

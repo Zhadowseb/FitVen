@@ -13,6 +13,9 @@ import {
   ThemedText,
   ThemedTextInput,
 } from "@resources/ThemedComponents";
+import NoteBadge from "../NoteBadge";
+import { actionButtonColors } from "../actionButtonColors";
+import { hasNoteText } from "../exerciseNoteRule";
 import { setTypeColor } from "./setTypeColors";
 
 // The order the sheet lists them in: the order a session runs in.
@@ -60,8 +63,8 @@ export default function SetTypeSheet({
   const theme = Colors[colorScheme] ?? Colors.light;
   const [targetDraft, setTargetDraft] = useState("");
   const [noteOpen, setNoteOpen] = useState(false);
-  const hasNote = String(note ?? "").trim().length > 0;
-  const primaryText = theme.primaryText ?? theme.primary;
+  const hasNote = hasNoteText(note);
+  const noteButton = actionButtonColors(theme, noteOpen);
 
   useEffect(() => {
     setTargetDraft(amrapTarget ? String(amrapTarget) : "");
@@ -103,59 +106,39 @@ export default function SetTypeSheet({
           </ThemedText>
         </View>
 
+        {/* Icons alone, with nothing drawn around them: in a red accent the two
+            colours are nearly the same, so the shapes tell them apart. */}
         <View style={styles.headerActions}>
-          {/* Tinted when the set already has a note, so it is not hidden. */}
           <TouchableOpacity
-            activeOpacity={0.84}
+            activeOpacity={0.6}
             accessibilityRole="button"
-            accessibilityLabel={t("workout.setType.note")}
+            accessibilityLabel={t(
+              hasNote ? "workout.setType.noteForWritten" : "workout.setType.noteFor",
+              { label: label ?? "" }
+            )}
             accessibilityState={{ expanded: noteOpen }}
-            hitSlop={8}
             onPress={toggleNote}
             style={[
               styles.headerButton,
-              hasNote || noteOpen
-                ? {
-                    backgroundColor: withAlpha(theme.primary, 0.14),
-                    borderColor: withAlpha(theme.primary, 0.45),
-                  }
-                : {
-                    backgroundColor: theme.fields ?? theme.uiBackground,
-                    borderColor: theme.cardBorder,
-                  },
+              noteOpen && { backgroundColor: noteButton.surface.backgroundColor },
             ]}
           >
-            <Note
-              width={15}
-              height={15}
-              color={hasNote || noteOpen ? primaryText : theme.quietText}
-            />
-            <ThemedText
-              style={styles.headerButtonText}
-              setColor={hasNote || noteOpen ? primaryText : theme.quietText}
-            >
-              {t("workout.setType.note")}
-            </ThemedText>
+            <View>
+              <Note width={22} height={22} color={noteButton.ink} />
+              {hasNote ? (
+                <NoteBadge cardColor={theme.cardBackground} style={styles.noteBadge} />
+              ) : null}
+            </View>
           </TouchableOpacity>
 
           <TouchableOpacity
-            activeOpacity={0.84}
+            activeOpacity={0.6}
             accessibilityRole="button"
             accessibilityLabel={t("workout.setType.deleteSet", { label: label ?? "" })}
-            hitSlop={8}
             onPress={onDelete}
-            style={[
-              styles.headerButton,
-              {
-                backgroundColor: withAlpha(theme.danger, 0.12),
-                borderColor: withAlpha(theme.danger, 0.35),
-              },
-            ]}
+            style={styles.headerButton}
           >
-            <Delete width={15} height={15} color={theme.danger} />
-            <ThemedText style={styles.headerButtonText} setColor={theme.danger}>
-              {t("workout.setType.delete")}
-            </ThemedText>
+            <Delete width={22} height={22} color={theme.danger} />
           </TouchableOpacity>
         </View>
       </View>

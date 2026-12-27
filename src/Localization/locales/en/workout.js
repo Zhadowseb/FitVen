@@ -41,6 +41,7 @@ export default {
   },
   note: {
     title: "Note",
+    titleWritten: "Note, has text",
     done: "Done",
     placeholder: "Add note",
     edit: "Edit note",
@@ -49,7 +50,6 @@ export default {
   setType: {
     overline: "Set {label} · {exercise}",
     title: "Type",
-    delete: "Delete",
     deleteSet: "Delete set {label}",
     badge: "Set {label}. Hold to change its type",
     types: {
@@ -73,7 +73,8 @@ export default {
     amrapTarget: "Target reps",
     amrapTargetDetail: "Shown beside the reps, as 9/6+",
     amrapTargetPlaceholder: "e.g. 6",
-    note: "Note",
+    noteFor: "Note for set {label}",
+    noteForWritten: "Note for set {label}, has text",
     notePlaceholder: "Add note",
     deleted: "Set {label} deleted",
     undo: "Undo",
@@ -165,6 +166,9 @@ export default {
   exercise: {
     addFirstSet: "Add first set",
     expand: "Expand exercise",
+    collapse: "Fold exercise",
+    showFullName: "Show the whole name",
+    shortenName: "Shows the name on one line",
     deleteTitle: "Delete exercise?",
     deleteMessage: "This removes the exercise and all sets saved inside it.",
     deleteConfirm: "Delete exercise",
