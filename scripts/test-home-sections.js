@@ -223,8 +223,8 @@ assert.strictEqual(fanFrontIndex(-1, 3), 2, "turning left from the first reaches
 /* -------------------------------------- the fan moves without a hop -- */
 
 // `fanOffset` is where every card was drawn before: fanPlace may only differ
-// from it with two cards, and only while they move.
-for (const count of [1, 2, 3, 4, 5, 7]) {
+// from it with two cards or four, and only while they move.
+for (const count of [1, 2, 3, 4, 5, 6, 7]) {
   for (let position = -2 * count; position <= 2 * count; position += 1) {
     for (let index = 0; index < count; index += 1) {
       const rest = fanOffset(index, position, count);
@@ -238,7 +238,7 @@ for (const count of [1, 2, 3, 4, 5, 7]) {
   }
 }
 
-for (const count of [3, 4, 5, 7]) {
+for (const count of [3, 5, 6, 7]) {
   for (let step = -1000; step <= 1000; step += 1) {
     for (let index = 0; index < count; index += 1) {
       const offset = fanOffset(index, step / 100, count);
@@ -257,19 +257,44 @@ for (const count of [3, 4, 5, 7]) {
   assert.deepStrictEqual(fanPlace(1, 0, 2), { side: 1, depth: 1 }, "the other of two waits on the right");
   assert.deepStrictEqual(fanPlace(0, 1, 2), { side: 1, depth: 1 }, "and so does the first, once it has been left");
 
+  assert.deepStrictEqual(
+    [0, 1, 2, 3].map((index) => fanPlace(index, 0, 4).side),
+    [0, 1, 2, -1],
+    "of four, the one furthest back waits on the right"
+  );
+
+  // Two cards' movement, as it was before four got theirs.
+  for (let step = -200; step <= 200; step += 1) {
+    const offset = fanOffset(0, step / 100, 2);
+    const way = (1 - Math.abs(offset)) * 2;
+    const side =
+      offset >= -0.5 ? offset : 1 - 1.5 * (3 * way ** 2 - 2 * way ** 3) + 0.5 * (way ** 3 - way ** 2);
+
+    assert.ok(Math.abs(fanPlace(0, step / 100, 2).side - side) < 1e-9, `two cards at ${step / 100}`);
+  }
+
+  // Of four, only the card on its way round behind the others.
+  for (let step = -400; step <= 400; step += 1) {
+    const offset = fanOffset(0, step / 100, 4);
+
+    if (offset >= -1) {
+      assert.strictEqual(fanPlace(0, step / 100, 4).side, offset, `four cards at ${step / 100}`);
+    }
+  }
+
   // A thousandth of a step at a time, both ways and past both ends: nothing
   // moves further than a card in motion does.
   const STEP = 0.001;
 
-  for (const index of [0, 1]) {
-    for (let tick = -3000; tick < 3000; tick += 1) {
-      const here = fanPlace(index, tick * STEP, 2);
-      const next = fanPlace(index, (tick + 1) * STEP, 2);
-      const at = `card ${index} at ${(tick * STEP).toFixed(3)}`;
+  for (const [index, count] of [[0, 2], [1, 2], [0, 4], [1, 4], [2, 4], [3, 4]]) {
+    for (let tick = -5000; tick < 5000; tick += 1) {
+      const here = fanPlace(index, tick * STEP, count);
+      const next = fanPlace(index, (tick + 1) * STEP, count);
+      const at = `card ${index} of ${count} at ${(tick * STEP).toFixed(3)}`;
 
       assert.ok(Math.abs(next.side - here.side) <= 6 * STEP, `no hop sideways: ${at}`);
       assert.ok(Math.abs(next.depth - here.depth) <= 1.001 * STEP, `none in depth: ${at}`);
-      assert.ok(here.side >= -0.56 && here.side <= 1, `inside the fan: ${at}`);
+      assert.ok(here.side >= (count === 2 ? -0.56 : -1.1) && here.side <= count / 2, `inside the fan: ${at}`);
     }
   }
 
@@ -327,10 +352,12 @@ for (const count of [3, 4, 5, 7]) {
     "./SplitFanStyle": { __esModule: true, default: {}, CARD_STEP: 108 },
   });
 
-  const places = (position) => [0, 1].map((index) => fanPlace(index, position, 2));
-  const cards = [{ key: "a", group: {} }, { key: "b", group: {} }];
+  for (const [isReduced, count] of [[false, 2], [true, 2], [false, 4], [true, 4]]) {
+    const cards = Array.from({ length: count }, (_, index) => ({ key: `card ${index}`, group: {} }));
+    const places = (position) => cards.map((_, index) => fanPlace(index, position, count));
 
-  for (reduced of [false, true]) {
+    reduced = isReduced;
+
     for (const [dx, vx, target] of [
       [-80, 0, 1],
       [80, 0, -1],
@@ -350,7 +377,7 @@ for (const count of [3, 4, 5, 7]) {
 
       const settle = settles.pop();
 
-      assert.deepStrictEqual(places(settle.from), last, `no step when let go at ${dx} (reduced: ${reduced})`);
+      assert.deepStrictEqual(places(settle.from), last, `no step when let go at ${dx} (${count} cards, reduced: ${reduced})`);
       assert.ok(settle.to === target, `and it lands on a card (${dx}, ${vx})`);
 
       // Taken from the fan by the system instead: the same.
