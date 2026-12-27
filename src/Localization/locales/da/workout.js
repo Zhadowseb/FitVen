@@ -15,6 +15,10 @@ export default {
     bestUndated: "Bedste",
     firstTime: "Første gang med denne øvelse",
     firstTimeDetail: "Dagens sæt står her næste gang.",
+    // Under en dato i en smal kolonne: én kort linje hver.
+    daysAgoShort: { one: "{count} dag siden", other: "{count} dage siden" },
+    weeksAgoShort: { one: "{count} uge siden", other: "{count} uger siden" },
+    monthsAgoShort: { one: "{count} md. siden", other: "{count} mdr. siden" },
   },
   // Vægt pr. side eller for begge sider, på øvelseskortet (4d).
   weightMode: {

@@ -14,6 +14,9 @@ export default {
     bestUndated: "Bestwert",
     firstTime: "Zum ersten Mal diese Übung",
     firstTimeDetail: "Die heutigen Sätze stehen beim nächsten Mal hier.",
+    daysAgoShort: { one: "vor {count} Tag", other: "vor {count} Tagen" },
+    weeksAgoShort: { one: "vor {count} Woche", other: "vor {count} Wochen" },
+    monthsAgoShort: { one: "vor {count} Mon.", other: "vor {count} Mon." },
   },
   weightMode: {
     perSide: "Pro Seite",

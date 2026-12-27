@@ -230,6 +230,48 @@ const isoDay = (daysAgo) => {
     .join("-");
 };
 
+/* ------------------------------------- how long ago, on one line of 74 -- */
+
+{
+  // Roboto Bold, the date column's own letters: their width in 1/1000 of the
+  // text size.
+  const LETTERS = { " ": 249, "j": 260, "il": 264, "í": 272, ".": 290, "r": 367, "y": 503, "v": 506, "s": 514, "c": 521, "akå": 535, "e": 540, "hu": 560, "n": 561, "do": 564, "g": 571, "0123456789": 574, "T": 620, "w": 734, "m": 866, "MW": 875 };
+  const widthOf = (text) =>
+    [...text].reduce((sum, letter) => {
+      const [, width] = Object.entries(LETTERS).find(([letters]) => letters.includes(letter)) ?? [];
+
+      assert.ok(width, `the width of "${letter}" is not known: ${text}`);
+      return sum + width;
+    }, 0) * 0.011;
+  const dates = loadAppModule("src/Utils/dateUtils.js");
+  const now = new Date(2026, 11, 24, 12).getTime();
+  const ago = (days) => new Date(2026, 11, 24 - days, 12).getTime();
+  const { dateWidth } = table.historyLayout(328, 1);
+
+  for (const language of ["en", "da", "de", "es", "fr", "nb", "sv"]) {
+    setLanguage(language);
+
+    for (const days of [2, 6, 7, 21, 30, 31, 60, 299, 400, 2990]) {
+      const short = dates.formatRelativeDayShort(ago(days), now);
+
+      // The Spanish months are half a point over and drawn that much smaller.
+      assert.ok(widthOf(short) <= dateWidth * 1.02, `${language}: "${short}" takes two lines`);
+      assert.match(short, /\d/);
+    }
+  }
+
+  setLanguage("da");
+  assert.strictEqual(dates.formatRelativeDayShort(ago(31), now), "1 md. siden");
+  assert.strictEqual(dates.formatRelativeDayShort(ago(400), now), "13 mdr. siden");
+  // The feed and the trophy room, and the screen reader here, say it in full.
+  assert.strictEqual(dates.formatRelativeDay(ago(400), now), "13 måneder siden");
+  assert.match(
+    read(`${ROW}/ExerciseHistorySheet.js`),
+    /accessibilityLabel=\{session\.relativeLabelFull\}\s+numberOfLines=\{1\}\s+adjustsFontSizeToFit/
+  );
+  setLanguage("en");
+}
+
 /* ----------------------------------------------------------- the layout -- */
 
 {
@@ -289,7 +331,7 @@ const isoDay = (daysAgo) => {
     assert.deepStrictEqual(all.sessions[0].sets.map((set) => set.weight), [22.5, 25], "a warm-up is shown");
     assert.strictEqual(all.sessions[0].weightMode, "per_side", "per side is not said about the session");
     assert.deepStrictEqual(all.sessions[3].sets.map((set) => set.personalRecord), [false, true]);
-    assert.ok(all.sessions.every((session) => session.dateLabel !== "--" && session.relativeLabel));
+    assert.ok(all.sessions.every((session) => session.dateLabel !== "--" && session.relativeLabel && session.relativeLabelFull));
 
     // Page by page is the same list, two sessions on one day included.
     const paged = [];

@@ -1,5 +1,5 @@
 import { buildExerciseHistoryTable } from "@utils/exerciseHistoryTable";
-import { formatRelativeDay, getTodaysDate, normalizeIsoDateString } from "@utils/dateUtils";
+import { formatRelativeDay, formatRelativeDayShort, getTodaysDate, normalizeIsoDateString } from "@utils/dateUtils";
 import { formatDate, t } from "@localization";
 import {
   canBePersonalRecord,
@@ -2608,7 +2608,7 @@ function formatHistorySessionDate(sortDateValue) {
   const date = parsePersonalRecordSortDate(sortDateValue);
 
   if (!date) {
-    return { dateLabel: "--", relativeLabel: "" };
+    return { dateLabel: "--", relativeLabel: "", relativeLabelFull: "" };
   }
 
   const weekday = formatDate(date, { weekday: "short" }).replace(/\.$/, "");
@@ -2617,7 +2617,8 @@ function formatHistorySessionDate(sortDateValue) {
     // "Tor 18.9": the weekday the person trained on, then the day and month
     // the way the app writes them everywhere else.
     dateLabel: `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${date.getDate()}.${date.getMonth() + 1}`,
-    relativeLabel: formatRelativeDay(date.getTime()),
+    relativeLabel: formatRelativeDayShort(date.getTime()),
+    relativeLabelFull: formatRelativeDay(date.getTime()),
   };
 }
 
