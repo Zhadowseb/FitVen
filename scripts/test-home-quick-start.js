@@ -440,11 +440,18 @@ for (const route of ["FeedPage", "ExplorePage", "ExerciseLibraryPage"]) {
   );
 }
 
-// The indicator holds its space when transparent, or the active tab's icon
-// sits above the others.
+// What marks the selected tab takes no room in it - the light is drawn once,
+// behind the whole row - or that tab's icon sits lower than the others.
+const tabRow = navSource.slice(
+  navSource.indexOf("<View style={styles.itemsRow}>"),
+  navSource.indexOf("<StartWorkoutSheet")
+);
+
 assert.ok(
-  /backgroundColor: is\w+Active \? indicatorColor : "transparent"/.test(navSource),
-  "the tab indicator no longer keeps its place when inactive"
+  /<BottomMenuLight/.test(navSource) &&
+    !/<BottomMenuLight|tabIndicator/.test(tabRow) &&
+    !/is(Home|Library|Feed|Explore)Active (\?|&&)\s*(\(\s*)?(<|styles\.)/.test(tabRow),
+  "the selected tab is laid out differently from the others"
 );
 
 const homeSource = fs.readFileSync(
