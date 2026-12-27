@@ -1,0 +1,5 @@
+### Fixed
+- **The privacy policy and the terms of use name the business behind FitVen.** Both said FitVen is run by a private individual with no CVR number. That stopped being true on 14 September 2026, when Spiral Technologies (CVR 41755970) was registered. Both now name the business, its CVR and its address, and so do the support page and the account deletion page the stores link to (`web/support`, `web/delete-account`, and `web/privacy` and `web/terms`, which mirror the app's texts).
+  - Spiral Technologies is a sole proprietorship, which is not a separate legal entity, and the texts say so: the person responsible is still Sebastian Dalbjørn-Winblad personally.
+  - Neither `PRIVACY_POLICY_VERSION` nor `TERMS_VERSION` is raised, so nobody is sent back through the consent screens: the controller and the party to the terms are the same person, processing the same data for the same reasons. If the business becomes a separate legal entity, both have to go up.
+  - First written on 23 September 2026 (`fix/privacy-policy-cvr`), which was never merged; this is the same text on today's master.
