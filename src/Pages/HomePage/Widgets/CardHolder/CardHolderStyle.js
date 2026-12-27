@@ -3,9 +3,8 @@ import { StyleSheet } from "react-native";
 const over = { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 };
 
 export default StyleSheet.create({
-  holder: { position: "absolute" },
-  // Over the other cards, and under every remove button.
-  chosen: { zIndex: 5 },
+  // Where it stands is a movement from the corner (useCardPlace).
+  holder: { position: "absolute", left: 0, top: 0 },
   card: { flex: 1 },
   pressed: { opacity: 0.88 },
   field: over,

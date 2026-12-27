@@ -6,10 +6,13 @@
 // the shown cards stand right now, the page's width and text size (1 when left out),
 // and how high the cards that change are (homeWidgets.js). After every edit the layout has the new places.
 import {
+  GAP,
   MARGIN,
   MAX_LINES,
   MIN_LINES,
+  TOP,
   afterDrop,
+  clearOverlaps,
   firstFree,
   settle,
   tidy,
@@ -74,6 +77,35 @@ function undoRemove(board, { item, before, after }) {
   const layout = { ...board.layout, items: [...board.layout.items, item] };
 
   return place(layout, rects, board);
+}
+
+/**
+ * A card that was dragged has been let go, and `rects` is where the cards that were seen
+ * stand now. One that was hiding (`closed` is without them) gets a place again: under the
+ * same card as before.
+ */
+export function dropCard(board, id, rects) {
+  const known = rects.filter((rect) => find(board.rects, rect.id));
+  const missing = inOrder(board.rects.filter((rect) => !find(known, rect.id)));
+  const back = missing.reduce((places, rect) => {
+    const above = inOrder(board.rects)
+      .filter((one) => one.id !== id && one.y + one.h <= rect.y && find(places, one.id))
+      .at(-1);
+    const under = above ? find(places, above.id) : null;
+    const y = under ? under.y + under.h + GAP : TOP;
+
+    // What stood there makes room, all of it together.
+    return [
+      ...places.map((one) => (one.y > y - 1 ? { ...one, y: one.y + rect.h + GAP } : one)),
+      { ...rect, y },
+    ];
+  }, known);
+
+  return place(
+    board.layout,
+    missing.length > 0 ? neat(clearOverlaps(back, null), board) : back,
+    board
+  );
 }
 
 /** Turns snapping on or off. On tidies the layout, which can be undone. -> { board, undo } */

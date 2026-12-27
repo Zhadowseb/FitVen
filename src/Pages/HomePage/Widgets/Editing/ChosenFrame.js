@@ -1,13 +1,10 @@
-import { Pressable, View, useColorScheme } from "react-native";
+import { View, useColorScheme } from "react-native";
 import { Line } from "react-native-svg";
-import { useTranslation } from "@localization";
 
 import styles from "./ChosenFrameStyle";
 import PassThroughSvg from "@resources/Components/PassThroughSvg";
 import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
-import { ThemedText } from "@resources/ThemedComponents";
-import { frameOf, isWide, nextSize } from "@utils/homeEditing";
-import { sizeOf } from "@utils/homeWidgets";
+import { frameOf, isWide } from "@utils/homeEditing";
 
 const THICK = 2.5;
 const DASH = 15;
@@ -49,61 +46,26 @@ export function ChosenField({ rect, pageWidth }) {
   );
 }
 
-/**
- * The lines around the chosen card, and the size it has with a handle to change it when
- * there is more than one: a tap gives the next size. Nothing says that a card can be
- * dragged before it can be.
- */
-export default function ChosenFrame({ item, rect, pageWidth, onResize }) {
-  const { t } = useTranslation();
+/** The lines around the chosen card. */
+export default function ChosenFrame({ rect, pageWidth }) {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
   const frame = frameOf(rect, pageWidth);
   const { width, height } = frame;
-  const isHalf = !isWide(rect.w, pageWidth);
   const edge = THICK / 2;
-  const size = nextSize(item) === null ? null : t(`home.widgets.edit.sizes.${sizeOf(item).key}`);
 
   return (
-    <>
-      <View pointerEvents="none" style={[styles.frame, frame]}>
-        <PassThroughSvg width={width} height={height}>
-          <Dashes x1={0} y1={edge} x2={width} y2={edge} color={theme.primary} />
-          <Dashes x1={0} y1={height - edge} x2={width} y2={height - edge} color={theme.primary} />
-          {isHalf ? <Dashes x1={edge} y1={0} x2={edge} y2={height} color={theme.primary} /> : null}
-          {isHalf ? (
+    <View pointerEvents="none" style={[styles.frame, frame]}>
+      <PassThroughSvg width={width} height={height}>
+        <Dashes x1={0} y1={edge} x2={width} y2={edge} color={theme.primary} />
+        <Dashes x1={0} y1={height - edge} x2={width} y2={height - edge} color={theme.primary} />
+        {isWide(rect.w, pageWidth) ? null : (
+          <>
+            <Dashes x1={edge} y1={0} x2={edge} y2={height} color={theme.primary} />
             <Dashes x1={width - edge} y1={0} x2={width - edge} y2={height} color={theme.primary} />
-          ) : null}
-        </PassThroughSvg>
-      </View>
-      {size ? (
-        <>
-          <View pointerEvents="none" style={[styles.size, { backgroundColor: theme.cardBackground }]}>
-            <ThemedText
-              style={styles.sizeText}
-              setColor={theme.primaryText}
-              numberOfLines={1}
-              maxFontSizeMultiplier={1.15}
-            >
-              {size}
-            </ThemedText>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("home.widgets.edit.size")}
-            accessibilityValue={{ text: size }}
-            onPress={() => onResize(item.id)}
-            style={[styles.handle, isHalf ? styles.handleHalf : styles.handleWide]}
-          >
-            <View
-              style={[
-                styles.grip,
-                { backgroundColor: theme.primary, boxShadow: `0px 0px 0px 3px ${theme.background}` },
-              ]}
-            />
-          </Pressable>
-        </>
-      ) : null}
-    </>
+          </>
+        )}
+      </PassThroughSvg>
+    </View>
   );
 }

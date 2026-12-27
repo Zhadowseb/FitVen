@@ -273,6 +273,7 @@ export default {
     // Editing Home, and the page that adds widgets.
     edit: {
       title: "Editar inicio",
+      hint: "Arrastra una tarjeta para moverla",
       done: "Listo",
       remove: "Quitar {name}",
       removed: "Se ha quitado: {name}",

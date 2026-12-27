@@ -5,7 +5,10 @@ import styles from "./EditHeaderStyle";
 import { Colors } from "@resources/GlobalStyling/colors";
 import { ThemedText } from "@resources/ThemedComponents";
 
-/** Over the top of Home while it is edited, however far the page is scrolled. */
+/**
+ * Over the top of Home while it is edited, however far the page is scrolled. It says how
+ * to move a card, because there is no place on a card that is free on all of them.
+ */
 export default function EditHeader({ onDone }) {
   const { t } = useTranslation();
   const colorScheme = useColorScheme();
@@ -13,6 +16,7 @@ export default function EditHeader({ onDone }) {
 
   return (
     <View style={[styles.header, { backgroundColor: theme.background }]}>
+      <View style={styles.words}>
       <ThemedText
         style={styles.title}
         setColor={theme.title}
@@ -25,6 +29,17 @@ export default function EditHeader({ onDone }) {
       >
         {t("home.widgets.edit.title")}
       </ThemedText>
+      <ThemedText
+        style={styles.hint}
+        setColor={theme.quietText}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
+        maxFontSizeMultiplier={1.1}
+      >
+        {t("home.widgets.edit.hint")}
+      </ThemedText>
+      </View>
       <TouchableOpacity
         accessibilityRole="button"
         activeOpacity={0.85}

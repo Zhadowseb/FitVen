@@ -263,6 +263,7 @@ export default {
     // Editing Home, and the page that adds widgets.
     edit: {
       title: "Rediger forsiden",
+      hint: "Træk i et kort for at flytte det",
       done: "Færdig",
       remove: "Fjern {name}",
       removed: "{name} er fjernet",

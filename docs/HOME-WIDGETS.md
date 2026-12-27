@@ -337,15 +337,13 @@ when the floating workout bar arrives, so the bar never covers the last card.
 
 ## Editing Home
 
-**The new Home is not ready for launch before a card can be dragged.** Until then a card is
-moved only by a screen reader's "Move up" and "Move down". Nothing on the page says that a
-card can be dragged; that text comes with the dragging.
+**That dragging is smooth is unproven until the internal test.** It is tested in Node and
+drawn in a browser, and has never been on a phone.
 
 Everything goes through `useHomeEditing.js`. It takes the board (`boardRef`: the layout and
 where the cards stand), asks `src/Utils/homeEdits.js` for the next one, and the page keeps it
 at once. The first change writes the whole layout. Done only stops marking the cards.
-Dragging is to be one more way to change the board there, on the field that lies over each
-card (`EditField` in `CardHolder.js`).
+A drag ends there too, once (`dropCard`).
 
 - **It starts** when a finger has rested on a card for half a second, from the first tip, and
   when a widget is added. All the cards are marked and the one that was held is chosen.
@@ -355,11 +353,38 @@ card (`EditField` in `CardHolder.js`).
   The page scrolls with them, so what is looked at stays. With Done they fade and the rest
   slides up; with reduced motion at once.
 - **Undo** is offered for 6 seconds, also after Done, or longer if the phone asks for it.
-- **The handle** on a chosen card with more than one size gives the next size with a tap.
+- **The handle** on a chosen card with more than one size gives the next size with a tap, and
+  goes through them when it is dragged. It is written when it is let go.
 - **The numbers** are in `src/Utils/homeEditing.js`. `WOBBLE.restWhileDragging` decides whether
-  the other cards stand still while one is dragged; it is settled by the measurement.
+  the other cards stand still while one is dragged. They rock now; it is the first thing to
+  try if an old phone cannot keep up.
 - **Adding** is `Widgets/AddWidgetPage`, which draws the real cards. A new group or kind goes
   in `WIDGET_GROUPS` (`homeWidgets.js`).
+
+### Dragging
+
+`Widgets/Editing/useCardDrag.js` has the finger, and `Widgets/CardHolder/useCardPlace.js` where
+each card stands. All of it runs on the UI thread with the rules in `homeBoard.js`; React hears
+when a card is held, begins to move and is dropped, never in between.
+
+- **The first hold can go straight into a drag.** The cards that hide themselves are then not
+  out yet; `dropCard` gives them their place under the same card as before.
+- **While Home is edited** a finger on a card has it at once, so the page scrolls only from
+  beside the cards, or by itself when a card is held near the top or bottom.
+- **Interrupted** (a call, another app, a second finger, Android's back) everybody goes back
+  and nothing is written.
+- **Do not make a card's gesture again while it is on the page, and do not move its holder in
+  the tree.** A finger that is down is then lost.
+- **Buttons over a card** are `MarkButton`, not `Pressable`: on Android the card under a
+  Pressable without a colour takes the touch.
+- **"Drag a card to move it"** stands in the row at the top, because no place on a card is
+  free on all of them.
+
+It uses `react-native-gesture-handler`, in the version Expo SDK 54 names. The
+`GestureHandlerRootView` is around Home's cards only, in `WidgetHome.js`. Nothing in a modal
+uses the package: the settings sheet, the exercise list and the page that adds widgets have
+ordinary taps. **A gesture inside a modal needs its own root view there.** The package has
+native code, so a development build from before it stops at start and has to be built again.
 
 **The tips** (`src/Utils/homeTips.js`) are chosen when Home is opened and again on another
 day. The first is done when Home has been changed, or its × is tapped. Removing the card is
@@ -372,7 +397,11 @@ real finger, a real sheet or an old phone behaves:
 
 - Holding a card, on Android and iPhone: that a scroll does not start it, and that a button
   under the finger does nothing when it is let go.
-- The wobble with twelve cards on an old phone; that a removed card fades and the rest slide
+- Dragging, on both: that the card stays under the finger, that the page does not scroll with
+  it, that it does near the edges, and that a call or a second finger puts everybody back.
+- The ×, the gear and the handle on Android, also where they reach outside the card.
+- The split's fan on Home: a swipe sideways turns it, a hold edits, and never both.
+- The wobble with twelve cards on an old phone, also while one is dragged; that a removed card fades and the rest slide
   up, also after Done.
 - The settings sheet over the cards; the way from it to the exercise list and back on iPhone;
   the search field with the keyboard up; the body figures.

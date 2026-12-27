@@ -53,13 +53,110 @@ function stubReactNative({ width = 360, height = 800, fontScale = 1, scheme = "d
     },
     Appearance: { getColorScheme: () => scheme, addChangeListener: () => ({ remove() {} }) },
   }));
+  // Both threads are one here, and every movement is over at once.
+  const same_ = (value) => value;
+  const run = (work) => work;
+
   loadAppModule.stubModule("react-native-reanimated", inert({
     __esModule: true,
     default: { ...asIs(["View", "Text", "ScrollView", "Image"]), createAnimatedComponent: (type) => type },
-    useSharedValue: (value) => ({ value }),
+    useSharedValue: (value) => React.useRef({ value }).current,
+    useAnimatedRef: () => React.useRef(null),
     useAnimatedStyle: (style) => style(),
+    useAnimatedReaction(prepare, react) {
+      const was = React.useRef(null);
+      const now = prepare();
+
+      react(now, was.current);
+      was.current = now;
+    },
+    useAnimatedScrollHandler: (on) => (event) => on(event.nativeEvent),
+    useFrameCallback: (each) => {
+      frames.each = each;
+      return { setActive: (on) => (frames.isActive = on) };
+    },
+    withTiming: same_,
+    withSpring: same_,
+    withRepeat: same_,
+    cancelAnimation() {},
+    runOnJS: run,
+    runOnUI: run,
+    scrollTo: (_ref, _x, y) => frames.scrolled.push(y),
   }));
+  loadAppModule.stubModule("react-native-gesture-handler", {
+    Gesture: {
+      Pan: () => gestureOf("pan"),
+      Tap: () => gestureOf("tap"),
+      Race: (...gestures) => ({ gestures }),
+    },
+    // What it is around gets the gesture as a prop, for touch() to find.
+    GestureDetector: ({ gesture, children }) => React.cloneElement(children, { gesture }),
+    GestureHandlerRootView: "View",
+  });
   loadAppModule.stubModule("react-native-svg", inert({ ...asIs(svg), default: "Svg", __esModule: true }));
+}
+
+/** What useFrameCallback was given, and where scrollTo went. */
+const frames = { each: null, isActive: false, scrolled: [] };
+
+// A gesture that remembers what it was told, by the name it was told with.
+function gestureOf(kind) {
+  const told = { kind };
+  const gesture = new Proxy(told, {
+    get: (_target, key) =>
+      key in told ? told[key] : (value) => {
+        told[key] = value ?? true;
+        return gesture;
+      },
+  });
+
+  return gesture;
+}
+
+/**
+ * A finger on a node that has a gesture, as the phones have it: only what the code itself
+ * asks for wins the touch. `rest()` is half a second without moving. `lift(false)` is a
+ * touch the phone took away.
+ */
+function touch(node, { x = 100, y = 100, inside = 20 } = {}) {
+  const { gesture } = node.props;
+  const all = Array.isArray(gesture.gestures) ? gesture.gestures : [gesture];
+  const told = (one, key) => (Object.keys(one).includes(key) ? one[key] : null);
+  const failed = new Set();
+  let active = null;
+  let at = { x, y };
+  const event = () => ({ absoluteX: at.x, absoluteY: at.y, x: 20, y: inside, numberOfTouches: 1 });
+  const start = (one) => {
+    if (!active && !failed.has(one)) {
+      active = one;
+      told(one, "onStart")?.(event());
+    }
+  };
+  const down = (numberOfTouches) =>
+    all.forEach((one) => {
+      if (!failed.has(one)) {
+        told(one, "onTouchesDown")?.({ ...event(), numberOfTouches }, { fail: () => failed.add(one), activate: () => start(one) });
+      }
+    });
+
+  down(1);
+  return {
+    isActive: () => active !== null,
+    rest() {
+      all.filter((one) => told(one, "activateAfterLongPress")).forEach(start);
+    },
+    move(dx, dy) {
+      at = { x: at.x + dx, y: at.y + dy };
+      if (active) told(active, "onUpdate")?.(event());
+      else if (Math.abs(dx) + Math.abs(dy) > 9) all.forEach((one) => failed.add(one));
+    },
+    second: () => down(2),
+    lift(success = true) {
+      const one = active ?? (all[0].kind === "tap" ? all[0] : null);
+
+      if (one) told(one, "onEnd")?.(event(), success);
+    },
+  };
 }
 
 const same = (a, b) => a && b && a.length === b.length && a.every((one, at) => Object.is(one, b[at]));
@@ -197,4 +294,4 @@ function drawTree(element) {
   };
 }
 
-module.exports = { React, drawTree, inert, stubReactNative };
+module.exports = { React, drawTree, frames, inert, stubReactNative, touch };

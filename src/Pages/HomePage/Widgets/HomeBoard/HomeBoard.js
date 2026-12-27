@@ -1,20 +1,32 @@
 import { useLayoutEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { formatNumber, useTranslation } from "@localization";
 
 import styles from "./HomeBoardStyle";
 import AddWidgetBox from "../AddWidgetBox/AddWidgetBox";
 import CardHolder from "../CardHolder/CardHolder";
-import CardMarks from "../Editing/CardMarks";
 import useWobbleClock from "../Editing/useWobbleClock";
 import { HOME_CARDS } from "../homeCards";
 import useCards from "../useCards";
 import { useReduceMotion } from "@resources/Components/animationHooks";
 import { maxBottom } from "@utils/homeBoard";
+import { nextSize } from "@utils/homeEditing";
 import { cardLabel } from "@utils/homeCardTexts";
 import { isHidden } from "@utils/homeCards";
 import { closeUp, hasOnlyFriends, shownItems, toRects } from "@utils/homeLayout";
-import { lookOf, sizeOf, tapTarget } from "@utils/homeWidgets";
+import { HOME_WIDGETS, lookOf, sizeOf, tapTarget } from "@utils/homeWidgets";
+
+/** Which of its sizes a card has, and how many there are. */
+function stepsOf(item) {
+  if (!item || nextSize(item) === null) {
+    return { index: 0, count: 1 };
+  }
+
+  const { sizes } = HOME_WIDGETS[item.kind];
+
+  return { index: Math.max(0, sizes.indexOf(sizeOf(item))), count: sizes.length };
+}
 
 /**
  * The cards, where the layout has them. Only the board knows how wide it is, so
@@ -24,10 +36,10 @@ import { lookOf, sizeOf, tapTarget } from "@utils/homeWidgets";
  * A card with nothing to say hides itself, and what is under it moves up. While Home is
  * edited it is there like the rest.
  *
- * `editing` is useHomeEditing's; without it Home can only be looked at. `boardRef` is
- * told where the cards stand, which is what an edit starts from.
+ * `editing` is useHomeEditing's and `drag` useCardDrag's; without them Home can only be
+ * looked at. `boardRef` is told where the cards stand, which is what an edit starts from.
  */
-export default function HomeBoard({ layout, home, editing = null, boardRef = null, onAdd }) {
+export default function HomeBoard({ layout, home, editing = null, drag = null, boardRef = null, onAdd }) {
   const { t } = useTranslation();
   const reduceMotion = useReduceMotion();
   const [width, setWidth] = useState(0);
@@ -55,7 +67,23 @@ export default function HomeBoard({ layout, home, editing = null, boardRef = nul
       boardRef.current =
         layout && width > 0 ? { layout, rects: places, closed, width, text, heights } : null;
     }
+
+    drag?.sync({
+      rects,
+      width,
+      snap: layout?.snap !== false,
+      isOn: isEditing,
+      size: stepsOf(all.find((item) => item.id === editing?.chosen)),
+    });
   });
+
+  // A card that is dragged to the bottom pushes the others further down.
+  const bottom = rects.length > 0 ? maxBottom(rects) : 0;
+  const v = drag?.v;
+  const canvas = useAnimatedStyle(
+    () => ({ height: v?.moved.value ? Math.max(bottom, maxBottom(v.rects.value)) : bottom }),
+    [bottom, v]
+  );
 
   const tapOf = (item, card) => {
     if (!card || item.kind === "tip" || item.kind === "now") {
@@ -90,6 +118,7 @@ export default function HomeBoard({ layout, home, editing = null, boardRef = nul
         label={card ? cardLabel(item.kind, card, t, formatNumber) : undefined}
         onPress={tapOf(item, card)}
         editing={editing}
+        drag={drag}
         clock={clock}
         reduceMotion={reduceMotion}
       >
@@ -123,24 +152,9 @@ export default function HomeBoard({ layout, home, editing = null, boardRef = nul
           style={styles.emptyBox}
         />
       ) : (
-        <View pointerEvents="box-none" style={rects.length > 0 && { height: maxBottom(rects) }}>
+        <Animated.View pointerEvents="box-none" style={rects.length > 0 && canvas}>
           {items.map(renderCard)}
-          {isEditing
-            ? items.map((item) =>
-                placed.has(item.id) ? (
-                  <CardMarks
-                    key={`marks ${item.id}`}
-                    item={item}
-                    rect={placed.get(item.id)}
-                    pageWidth={width}
-                    editing={editing}
-                    clock={clock}
-                    reduceMotion={reduceMotion}
-                  />
-                ) : null
-              )
-            : null}
-        </View>
+        </Animated.View>
       )}
       {rects.length > 0 && !isEditing && hasOnlyFriends(layout, away) ? (
         <AddWidgetBox
