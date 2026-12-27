@@ -11,7 +11,7 @@ import { useTranslation } from "@localization";
 
 import pageStyles, { PAGE_SIDE, SHORT_PAGE } from "../FirstStartPageStyle";
 import styles, { FRAME_EDGE } from "./HomeStepStyle";
-import HomePreview from "./HomePreview";
+import HomePreview from "../../HomePage/HomePreview";
 import ErrorGuard from "@resources/Components/ErrorGuard";
 import { useReduceMotion } from "@resources/Components/animationHooks";
 import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
@@ -37,9 +37,10 @@ const CHOICES = [
 
 /**
  * Step 3: what Home begins with. The Home in the frame is only a picture: it scrolls,
- * nothing on it answers, and a screen reader hears the line about it instead.
+ * nothing on it answers, and a screen reader hears the line about it instead. `gymName`
+ * is the centre chosen a step ago, or null.
  */
-export default function HomeStep({ onChoose }) {
+export default function HomeStep({ gymName, onChoose }) {
   const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
@@ -109,7 +110,7 @@ export default function HomeStep({ onChoose }) {
       <View
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        style={[styles.frame, { borderColor: withAlpha(theme.title, 0.16) }]}
+        style={[styles.frame, { backgroundColor: theme.background,  borderColor: withAlpha(theme.title, 0.16) }]}
       >
         <ErrorGuard resetKey={chosen.layout}>
           <Animated.View style={[pageStyles.fill, { opacity: fade }]}>
@@ -118,7 +119,8 @@ export default function HomeStep({ onChoose }) {
                 <HomePreview
                   name={chosen.layout}
                   width={width - 2 * PAGE_SIDE - 2 * FRAME_EDGE}
-                  isShort={isShort}
+                  gymName={gymName}
+                  showHeader={!isShort}
                 />
               </View>
             </ScrollView>

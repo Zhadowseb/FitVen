@@ -20,7 +20,7 @@ export default {
     several: "Jag tränar på flera ställen",
     severalMeta: "Vi visar gymmet du använder mest",
     atHome: "Jag tränar hemma",
-    atHomeMeta: "Då finns inget gym på startsidan",
+    atHomeMeta: "Fortsätt utan gym",
     notListed: "Mitt gym finns inte på listan",
     notListedMeta: "Fortsätt utan gym",
     saveFailed: "Ditt gym kunde inte sparas. Försök igen, eller hoppa över.",

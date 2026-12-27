@@ -20,7 +20,7 @@ export default {
     several: "Jeg trener flere steder",
     severalMeta: "Vi viser senteret du bruker mest",
     atHome: "Jeg trener hjemme",
-    atHomeMeta: "Da er det ikke noe senter på forsiden",
+    atHomeMeta: "Fortsett uten senter",
     notListed: "Senteret mitt er ikke på listen",
     notListedMeta: "Fortsett uten senter",
     saveFailed: "Senteret ditt kunne ikke lagres. Prøv igjen, eller hopp over.",

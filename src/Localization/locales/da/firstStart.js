@@ -20,7 +20,7 @@ export default {
     several: "Jeg træner flere steder",
     severalMeta: "Vi viser det center, du bruger mest",
     atHome: "Jeg træner hjemme",
-    atHomeMeta: "Så er der intet center på forsiden",
+    atHomeMeta: "Fortsæt uden center",
     notListed: "Mit center er ikke på listen",
     notListedMeta: "Fortsæt uden center",
     saveFailed: "Dit center kunne ikke gemmes. Prøv igen, eller spring over.",

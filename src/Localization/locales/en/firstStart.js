@@ -20,7 +20,7 @@ export default {
     several: "I train in several places",
     severalMeta: "We show the gym you use most",
     atHome: "I train at home",
-    atHomeMeta: "Then there is no gym on your Home",
+    atHomeMeta: "Continue without a gym",
     notListed: "My gym is not on the list",
     notListedMeta: "Continue without a gym",
     saveFailed: "Your gym could not be saved. Try again, or skip.",

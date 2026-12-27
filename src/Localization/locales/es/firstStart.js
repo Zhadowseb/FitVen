@@ -20,7 +20,7 @@ export default {
     several: "Entreno en varios sitios",
     severalMeta: "Mostramos el gimnasio que más usas",
     atHome: "Entreno en casa",
-    atHomeMeta: "Así no hay ningún gimnasio en tu inicio",
+    atHomeMeta: "Continuar sin gimnasio",
     notListed: "Mi gimnasio no está en la lista",
     notListedMeta: "Continuar sin gimnasio",
     saveFailed: "No se pudo guardar tu gimnasio. Inténtalo de nuevo u omite este paso.",

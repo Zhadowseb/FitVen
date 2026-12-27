@@ -18,20 +18,20 @@ import Checkmark from "@resources/Icons/UI-icons/Checkmark";
 import ChevronRight from "@resources/Icons/UI-icons/ChevronRight";
 import Search from "@resources/Icons/UI-icons/Search";
 import { ThemedText, ThemedTitle } from "@resources/ThemedComponents";
-import { firstStartService, gymService } from "@services";
+import { firstStartService } from "@services";
 
 /**
  * Step 2: the centre, by name or town. It never asks where the phone is. A tap on any
- * row is the answer and goes on; there is no button to press afterwards.
+ * row is the answer and goes on; there is no button to press afterwards. `chosen` is the
+ * centre already chosen, which stands first.
  */
-export default function GymStep({ userId, gymId, onChosen, onNext, onDoneElsewhere }) {
+export default function GymStep({ userId, gymId, chosen, onChosen, onNext, onDoneElsewhere }) {
   const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [savingKey, setSavingKey] = useState(null);
-  const [chosen, setChosen] = useState(null);
   const savingRef = useRef(false);
   // "Skip" and back work while it is being kept, and this must not then go on again.
   const isHereRef = useRef(true);
@@ -45,23 +45,9 @@ export default function GymStep({ userId, gymId, onChosen, onNext, onDoneElsewhe
     };
   }, []);
 
-  // Been here before: the centre already chosen stands first.
-  useEffect(() => {
-    let active = true;
+  const answer = async (key, gym) => {
+    const nextId = gym?.id ?? null;
 
-    if (gymId !== null) {
-      gymService
-        .getGymById(gymId)
-        .then((gym) => active && setChosen(gym))
-        .catch(() => {});
-    }
-
-    return () => {
-      active = false;
-    };
-  }, [gymId]);
-
-  const answer = async (key, nextId) => {
     if (savingRef.current) {
       return;
     }
@@ -85,7 +71,7 @@ export default function GymStep({ userId, gymId, onChosen, onNext, onDoneElsewhe
         return;
       }
 
-      onChosen(nextId);
+      onChosen(gym);
 
       if (isHereRef.current) {
         onNext();
@@ -134,7 +120,7 @@ export default function GymStep({ userId, gymId, onChosen, onNext, onDoneElsewhe
       title: gym.shortName || gym.name,
       meta: gym.city,
       isChosen: gym.id === gymId,
-      onPress: () => answer(`gym-${gym.id}`, gym.id),
+      onPress: () => answer(`gym-${gym.id}`, gym),
     });
 
   return (
@@ -193,7 +179,7 @@ export default function GymStep({ userId, gymId, onChosen, onNext, onDoneElsewhe
           </>
         ) : (
           <>
-            {chosen && chosen.id === gymId ? renderGym(chosen) : null}
+            {chosen ? renderGym(chosen) : null}
             {renderRow({
               key: "several",
               title: t("firstStart.gym.several"),

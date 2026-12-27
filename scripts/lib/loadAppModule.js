@@ -27,6 +27,8 @@ const moduleResolver = (babelConfig.plugins ?? []).find(
 
 const EXTENSIONS = [".js", ".json"];
 const cache = new Map();
+// What Babel made of each file: a test that starts the app over many times waits once.
+const compiledCode = new Map();
 let followsDynamicImports = false;
 
 // `await import("./x")` as a require through this loader. Off by default:
@@ -72,7 +74,7 @@ function compile(file) {
   if (!file.endsWith(".js")) return 1;
 
   const source = fs.readFileSync(file, "utf8");
-  const { code } = babel.transformSync(source, {
+  const code = (compiledCode.get(file) ?? babel.transformSync(source, {
     filename: file,
     babelrc: false,
     configFile: false,
@@ -90,7 +92,9 @@ function compile(file) {
       // the provider. The JSX has to parse; it never renders here.
       projectRequire.resolve("@babel/plugin-transform-react-jsx"),
     ],
-  });
+  }).code);
+
+  compiledCode.set(file, code);
 
   const compiled = new Module(file, null);
   compiled.filename = file;
@@ -159,6 +163,7 @@ loadAppModule.stubModule = function stubModule(specifier, replacement) {
 loadAppModule.followDynamicImports = function followDynamicImports() {
   followsDynamicImports = true;
   cache.clear();
+  compiledCode.clear();
 };
 
 /**

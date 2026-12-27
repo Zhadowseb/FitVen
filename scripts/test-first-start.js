@@ -32,6 +32,7 @@ function resetWorld() {
     // "up", "down" or "silent"
     net: "up",
     hasColumn: true,
+    slowTerms: false,
     // The account's row in profile_private, or null for none.
     row: null,
     user: { id: "account-a", email: "a@example.com" },
@@ -67,6 +68,7 @@ function query(table) {
         return { data: q.filters.id ? GYMS.filter(({ id }) => q.filters.id.includes(id)) : GYMS, error: null };
       }
 
+      if (table === "profiles") return { data: { id: q.filters.id, username: "a#0001" }, error: null };
       if (table !== "profile_private") return { data: null, error: null };
 
       const touches = q.kind === "select" ? q.columns : Object.keys(q.values).join();
@@ -104,7 +106,14 @@ function query(table) {
     limit: () => q,
     upsert: (values) => Object.assign(q, { kind: "upsert", values }),
     update: (values) => Object.assign(q, { kind: "update", values }),
-    maybeSingle: run,
+    // The terms gate's own question may well be the slower of the two.
+    maybeSingle: async () => {
+      if (world.slowTerms && q.columns?.includes("terms_accepted_at")) {
+        await new Promise((resolve) => setTimeout(resolve, 60));
+      }
+
+      return run();
+    },
     single: run,
     then: (resolve, reject) => run().then(resolve, reject),
   });
@@ -348,11 +357,13 @@ const GYM = "Where is your home gym?";
 const HOME = "Choose your Home";
 const kept = () => JSON.parse(phone.get("fitven.first-start.account-a") ?? "null");
 const pickedLayout = () => JSON.parse(phone.get("fitven.home.layout.account-a") ?? "null");
+const picked = (name) => loadAppModule("src/Utils/homeLayout.js").pickedStart(name);
 
 async function open(settings = {}) {
+  Object.assign(world, settings);
+
   const app = startApp();
 
-  Object.assign(world, settings);
   await quietly(() => app.settle());
   return app;
 }
@@ -409,6 +420,8 @@ check("a server that never answers is given up on", async () => {
 });
 
 check("a new account: the terms first, no glimpse of Home, and then the first start", async () => {
+  world.slowTerms = true;
+
   const app = startApp();
   const seen = new Set();
   const watch = () => {
@@ -416,13 +429,13 @@ check("a new account: the terms first, no glimpse of Home, and then the first st
     if (app.has(LOOK)) seen.add("first start");
   };
 
-  await quietly(() => app.settle(0, watch));
+  await quietly(() => app.settle(200, watch));
   assert.deepEqual([...seen], [], "neither before a yes to the terms");
 
   const accept = app.findAll((node) => node.props.onPress).at(-1);
 
   accept.props.onPress();
-  await quietly(() => app.settle(0, watch));
+  await quietly(() => app.settle(200, watch));
   assert.deepEqual([...seen], ["first start"]);
   assert.ok(app.has("1 of 3"));
   app.unmount();
@@ -457,6 +470,7 @@ check("closed halfway, it continues on the same step with the centre still chose
   await app.press("Coral");
   await app.press("Next");
   assert.ok(app.has(GYM) && app.has("2 of 3"));
+  await appState("background");
   app.unmount();
 
   app = await open();
@@ -465,6 +479,7 @@ check("closed halfway, it continues on the same step with the centre still chose
   await app.press("South Gym");
   assert.deepEqual(world.gymWrites, [8]);
   assert.ok(app.has(HOME));
+  await appState("background");
   app.unmount();
 
   app = await open();
@@ -489,7 +504,7 @@ check("\"Skip\" all the way: Standard, and no answer is taken back", async () =>
   assert.equal(world.row.home_gym_id, 7);
   assert.deepEqual(world.gymWrites, []);
   assert.equal(phone.get("fitapp.accent-theme"), "volt");
-  assert.deepEqual(pickedLayout(), { v: 1, start: "standard" });
+  assert.deepEqual(pickedLayout(), picked("standard"));
   assert.equal(world.row.onboarding_state, "done");
   app.unmount();
 });
@@ -597,10 +612,10 @@ check("a phone that cannot keep the choice shows it all the same", async () => {
     app.findAll((node) => node.props.onPress && textOf(node) === "Build your own").at(-1).props.onPress();
     await app.settle();
   });
-  assert.deepEqual(app.drawn, ["cleared", "home:"]);
+  assert.deepEqual(app.drawn, ["cleared", "home:friends"]);
   world.phoneWorks = true;
   await app.layouts.loadHomeLayout({ userId: "account-a", width: 360 });
-  assert.deepEqual(pickedLayout(), { v: 1, start: "own" }, "and it is kept when it can be");
+  assert.deepEqual(pickedLayout(), picked("own"), "and it is kept when it can be");
   app.unmount();
 });
 

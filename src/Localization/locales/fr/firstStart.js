@@ -20,7 +20,7 @@ export default {
     several: "Je m’entraîne à plusieurs endroits",
     severalMeta: "Nous affichons la salle que tu utilises le plus",
     atHome: "Je m’entraîne à la maison",
-    atHomeMeta: "Il n’y a alors aucune salle sur ton accueil",
+    atHomeMeta: "Continuer sans salle",
     notListed: "Ma salle n’est pas dans la liste",
     notListedMeta: "Continuer sans salle",
     saveFailed: "Ta salle n’a pas pu être enregistrée. Réessaie ou passe cette étape.",

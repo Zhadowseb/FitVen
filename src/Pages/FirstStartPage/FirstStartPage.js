@@ -10,7 +10,7 @@ import LookStep from "./Components/LookStep";
 import StepHeader from "./Components/StepHeader";
 import styles from "./FirstStartPageStyle";
 import { ThemedView } from "@resources/ThemedComponents";
-import { firstStartService } from "@services";
+import { firstStartService, gymService } from "@services";
 import { GYM_STEP, HOME_STEP, LOOK_STEP } from "@utils/firstStart";
 import { DEFAULT_START_LAYOUT } from "@utils/homeStartLayouts";
 
@@ -24,6 +24,8 @@ export default function FirstStartPage({ userId, start, onDone }) {
   const { steps, home } = start;
   const [step, setStep] = useState(start.step);
   const [gymId, setGymId] = useState(start.gymId);
+  // The one of that id. Only its name is shown, so not knowing it stops nothing.
+  const [gym, setGym] = useState(null);
   // One tap at a time, also before the next render.
   const busyRef = useRef(false);
   const index = steps.indexOf(step);
@@ -96,6 +98,28 @@ export default function FirstStartPage({ userId, start, onDone }) {
     return () => subscription.remove();
   }, [finish, home, userId]);
 
+  // Been here before: the account knows only the id.
+  useEffect(() => {
+    let active = true;
+
+    if (start.gymId !== null) {
+      gymService
+        .getGymById(start.gymId)
+        .then((found) => active && setGym((now) => now ?? found))
+        .catch(() => {});
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [start.gymId]);
+
+  const chosenGym = gym?.id === gymId ? gym : null;
+  const handleGym = useCallback((next) => {
+    setGym(next);
+    setGymId(next?.id ?? null);
+  }, []);
+
   // The navigation holds the app upright, and it is not here yet.
   useEffect(() => {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
@@ -115,12 +139,15 @@ export default function FirstStartPage({ userId, start, onDone }) {
           <GymStep
             userId={userId}
             gymId={gymId}
-            onChosen={setGymId}
+            chosen={chosenGym}
+            onChosen={handleGym}
             onNext={goOn}
             onDoneElsewhere={() => finish(null)}
           />
         ) : null}
-        {step === HOME_STEP ? <HomeStep onChoose={finish} /> : null}
+        {step === HOME_STEP ? (
+          <HomeStep gymName={chosenGym?.shortName ?? null} onChoose={finish} />
+        ) : null}
         <StatusBar style="auto" />
       </ThemedView>
     </KeyboardProvider>

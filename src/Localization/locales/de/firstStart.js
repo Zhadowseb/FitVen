@@ -20,7 +20,7 @@ export default {
     several: "Ich trainiere an mehreren Orten",
     severalMeta: "Wir zeigen das Gym, das du am meisten nutzt",
     atHome: "Ich trainiere zu Hause",
-    atHomeMeta: "Dann steht kein Gym auf deiner Startseite",
+    atHomeMeta: "Ohne Gym fortfahren",
     notListed: "Mein Gym ist nicht in der Liste",
     notListedMeta: "Ohne Gym fortfahren",
     saveFailed: "Dein Gym konnte nicht gespeichert werden. Versuche es erneut oder überspringe.",
