@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { Gesture } from "react-native-gesture-handler";
 import {
   runOnJS,
@@ -357,7 +357,7 @@ export default function useCardDrag() {
   const { follow } = drag;
 
   // The page scrolls by itself while a card is held near its top or bottom.
-  const frames = useFrameCallback(({ timeSincePreviousFrame }) => {
+  const scrollAtEdges = useCallback(({ timeSincePreviousFrame }) => {
     "worklet";
     const { finger, now, scrollY, height, content } = values;
 
@@ -384,7 +384,8 @@ export default function useCardDrag() {
       scrollTo(scrollRef, 0, next, false);
       follow();
     }
-  }, false);
+  }, [follow, scrollRef, values]);
+  const frames = useFrameCallback(scrollAtEdges, false);
 
   const onScroll = useAnimatedScrollHandler((event) => {
     "worklet";
