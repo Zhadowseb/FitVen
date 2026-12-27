@@ -1,7 +1,14 @@
 // What the start card and the days card say, on the card and to a screen reader.
 // `t` is the caller's.
 import { formatRelativeDay } from "./dateUtils";
+import { smallCardLabel } from "./smallCardLabel";
 import { isWorkoutTypeComingSoon } from "./workoutTypeAvailability";
+
+const SMALL = ["pr", "orm", "streak", "total", "followers"];
+
+/** What a card is called where it is added, moved and removed. */
+export const cardName = (kind, t) =>
+  t(SMALL.includes(kind) ? `smallCards.title.${kind}` : `home.widgets.names.${kind}`);
 
 /** The treadmill is only named in a build that has it. */
 export function startTexts({ workout, isFirst }, t) {
@@ -49,6 +56,10 @@ export function daysTexts({ state, data }, t, now = Date.now()) {
 /** What a screen reader says for a card with one tap, or none. */
 export function cardLabel(kind, card, t, formatNumber = String) {
   const { state, data } = card;
+
+  if (SMALL.includes(kind)) {
+    return smallCardLabel(kind, { state, data, t });
+  }
 
   if (kind === "start") {
     const { title, sub } = startTexts(data, t);

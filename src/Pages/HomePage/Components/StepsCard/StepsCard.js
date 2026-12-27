@@ -22,7 +22,12 @@ import styles from "./StepsCardStyle";
 // shows a zero as if it were real: a phone that has said nothing all week is
 // "no data", not a quiet day.
 
-export default function StepsCard({ refreshKey = 0 }) {
+// `whenIdle` wraps what its buttons do: on the Home made of cards, nothing answers while
+// it is edited.
+
+const always = (run) => run;
+
+export default function StepsCard({ refreshKey = 0, whenIdle = always }) {
   const { t } = useTranslation();
   const db = useSQLiteContext();
   const navigation = useNavigation();
@@ -103,7 +108,11 @@ export default function StepsCard({ refreshKey = 0 }) {
           <TouchableOpacity
             accessibilityRole="button"
             disabled={isAsking}
-            onPress={asking ? allow : () => stepsService.openStepsSettings(missing ? "health" : data.kind)}
+            onPress={whenIdle(
+              asking
+                ? allow
+                : () => stepsService.openStepsSettings(missing ? "health" : data.kind)
+            )}
             style={[styles.askButton, { backgroundColor: withAlpha(theme.primary, 0.14) }]}
           >
             <ThemedText style={styles.askButtonText} setColor={theme.primaryText}>

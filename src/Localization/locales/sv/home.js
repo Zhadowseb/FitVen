@@ -224,7 +224,7 @@ export default {
       title: "Starta träning",
       first: "Starta ditt första pass",
       ways: "Styrka eller promenad",
-      waysTreadmill: "Styrka, promenad eller löpband",
+      waysTreadmill: "Styrka, gång, löpband",
       running: "Du är i gång",
       paused: "Pausad",
       open: "Öppna ditt pass",
@@ -270,11 +270,44 @@ export default {
         body: "Dina nästa pass som en solfjäder",
       },
     },
+    // Editing Home, and the page that adds widgets.
+    edit: {
+      title: "Redigera startsidan",
+      done: "Klar",
+      remove: "Ta bort {name}",
+      removed: "{name} har tagits bort",
+      undo: "Ångra",
+      snapping: "Snäppning",
+      on: "På",
+      off: "Av",
+      snapOn: "Snäppning är på",
+      snapOnSub: "Dina widgetar är inrättade",
+      up: "Flytta upp",
+      down: "Flytta ner",
+      movedUp: "Flyttad upp",
+      movedDown: "Flyttad ner",
+      size: "Ändra storlek",
+      look: "Ändra utseende",
+      add: "+ Lägg till",
+      addA11y: "Lägg till {name}",
+      sizes: { S: "Liten", W: "Bred", L: "Stor" },
+    },
+    groups: { social: "Socialt", training: "Träning", explore: "Utforska", you: "Du" },
+    // Beside a small card on that page.
+    about: {
+      pr: "Ditt bästa lyft i en övning",
+      orm: "Ditt bästa set de senaste 30 dagarna, omräknat till en repetition",
+      streak: "Hur länge du har hållit ditt mål",
+      total: "Alla dina pass",
+      followers: "De som följer dig",
+    },
     now: {
       // While Home is edited and nobody is training.
       when: "Visas när en vän tränar",
       // On the button, after a cheer that could not be sent.
       again: "Försök igen",
+      // On the button when it has been sent.
+      sent: "Du hejade",
     },
     noCentre: {
       title: "Var tränar du?",

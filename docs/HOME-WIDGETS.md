@@ -77,7 +77,8 @@ choice nothing is written and Home shows the default, until the first change wri
 of it.
 
 A choice made while the account has the old Home (`homeChoiceService.decideHome`
-answers `"old"`) would not be seen. Whoever asks for it asks that first.
+answers `"old"`) would not be seen. Whoever asks for it asks that first. `hasOwnLayout`
+says whether the answer would be `"already"`, without changing anything.
 
 **The picture of it** in the first start is `src/Pages/HomePage/HomePreview.js`:
 `<HomePreview name="own" width={318} gymName={null} showHeader />`. It draws the start
@@ -224,8 +225,8 @@ when a card has been added, open its settings from the list's `onDismiss`, not f
 `steps` and `note` follow the same rules, with a few differences:
 
 - They have no `look`.
-- Some have more than one place to tap, and bring those themselves. How they work
-  while cards can be moved is settled when the dragging has been measured.
+- Some have more than one place to tap, and bring those themselves. While Home is
+  edited none of them answers.
 - They get `home`, what the page has loaded (`useHomeData`), and draw parts that load
   or navigate by themselves. `center` is the exception: it gets `state` and `data`
   like a small card, and its holder has the tap.
@@ -305,6 +306,11 @@ to a phone where the new one failed: at once when it throws while it is drawn, a
 until the next version after two starts in a row that never got through. There is no
 switch to choose with yet; `homeChoiceService.setHomeChoice` is what it calls.
 
+**A start is counted when the new Home is about to be drawn,** not when somebody asks which
+it is. `decideHome` only answers. `openHome` answers and writes the mark first, so a crash
+while drawing counts; `HomeSwitch` asks it, and so does the first start before its picture.
+`noteHomeFinished` takes the mark away once it stands. One run of the app is one start.
+
 **Seeing the new one before launch.** Set `EXPO_PUBLIC_NEW_HOME=1` where the app is
 bundled: for the development server on the computer, or as `env` on a test profile
 in `eas.json`. It is written into that bundle only. The `production` profile must
@@ -324,9 +330,52 @@ when there is another card. Neither is a card, and neither is kept.
 `WidgetHome.js` is the page: the top is fixed, and `Widgets/HomeBoard` draws the
 layout under it. The board measures its own width before it places anything, and every
 card gets a `CardHolder`: its place, its guard, its tap. `editing` is one value for the
-whole board; with it on, nothing on a card answers, and each holder has a corner for
-the remove button and one for the gear. Nothing turns it on yet, and "Add widget"
-comes with the page it opens.
+whole board; with it on, nothing on a card answers.
 
 The cards sit in one scroll container, in one file. It becomes `PageScrollView`
 when the floating workout bar arrives, so the bar never covers the last card.
+
+## Editing Home
+
+**The new Home is not ready for launch before a card can be dragged.** Until then a card is
+moved only by a screen reader's "Move up" and "Move down". Nothing on the page says that a
+card can be dragged; that text comes with the dragging.
+
+Everything goes through `useHomeEditing.js`. It takes the board (`boardRef`: the layout and
+where the cards stand), asks `src/Utils/homeEdits.js` for the next one, and the page keeps it
+at once. The first change writes the whole layout. Done only stops marking the cards.
+Dragging is to be one more way to change the board there, on the field that lies over each
+card (`EditField` in `CardHolder.js`).
+
+- **It starts** when a finger has rested on a card for half a second, from the first tip, and
+  when a widget is added. All the cards are marked and the one that was held is chosen.
+- **It ends** with Done, a tap on the empty space, the phone's back button, another tab or
+  page, and when the last card has been removed.
+- **Cards that hide themselves** come out when the finger lets go, not while it holds a card.
+  The page scrolls with them, so what is looked at stays. With Done they fade and the rest
+  slides up; with reduced motion at once.
+- **Undo** is offered for 6 seconds, also after Done, or longer if the phone asks for it.
+- **The handle** on a chosen card with more than one size gives the next size with a tap.
+- **The numbers** are in `src/Utils/homeEditing.js`. `WOBBLE.restWhileDragging` decides whether
+  the other cards stand still while one is dragged; it is settled by the measurement.
+- **Adding** is `Widgets/AddWidgetPage`, which draws the real cards. A new group or kind goes
+  in `WIDGET_GROUPS` (`homeWidgets.js`).
+
+**The tips** (`src/Utils/homeTips.js`) are chosen when Home is opened and again on another
+day. The first is done when Home has been changed, or its × is tapped. Removing the card is
+something else: then there are no tips until the person adds it again, and they start over.
+
+### To be seen on a phone before launch
+
+Drawn from the code in a browser, which shows neither text that shrinks to fit, nor how a
+real finger, a real sheet or an old phone behaves:
+
+- Holding a card, on Android and iPhone: that a scroll does not start it, and that a button
+  under the finger does nothing when it is let go.
+- The wobble with twelve cards on an old phone.
+- The settings sheet over the cards; the way from it to the exercise list and back on iPhone;
+  the search field with the keyboard up; the body figures.
+- At 320 wide with text at 1.3: "Gutes Training!" on half a card, "Tag seit dem letzten Mal",
+  "jour depuis la dernière", the tip's title in Danish, German and French, and what a friend
+  is doing under the face.
+- The page that adds widgets on a tall and a short phone, and Android's back button on it.

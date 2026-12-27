@@ -1,85 +1,63 @@
-import { useMemo, useState } from "react";
-import { View, useWindowDimensions } from "react-native";
+import { useLayoutEffect, useMemo, useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 import { formatNumber, useTranslation } from "@localization";
 
 import styles from "./HomeBoardStyle";
 import AddWidgetBox from "../AddWidgetBox/AddWidgetBox";
 import CardHolder from "../CardHolder/CardHolder";
+import CardMarks from "../Editing/CardMarks";
+import useWobbleClock from "../Editing/useWobbleClock";
 import { HOME_CARDS } from "../homeCards";
-import { useRunningWorkout } from "@contexts/RunningWorkoutContext";
+import useCards from "../useCards";
+import { useReduceMotion } from "@resources/Components/animationHooks";
 import { maxBottom } from "@utils/homeBoard";
 import { cardLabel } from "@utils/homeCardTexts";
-import { centreCard, daysCard, isHidden, kindsAway, nowCard, startCard, tipCard } from "@utils/homeCards";
+import { isHidden } from "@utils/homeCards";
 import { closeUp, hasOnlyFriends, shownItems, toRects } from "@utils/homeLayout";
-import { trainingLayout } from "@utils/homeTraining";
-import { cardTextScale, sizeOf, tapTarget } from "@utils/homeWidgets";
-
-const DRAWN = Object.keys(HOME_CARDS);
-
-/** What Home can draw on this phone, whatever the layout holds. */
-export const awayOn = ({ hasSteps }) => kindsAway({ drawn: DRAWN, hasSteps });
+import { lookOf, sizeOf, tapTarget } from "@utils/homeWidgets";
 
 /**
  * The cards, where the layout has them. Only the board knows how wide it is, so
  * nothing is placed before it has been measured. `home` is what the cards are drawn
  * from (useHomeData), `navigation`, and what the page does for them.
  *
- * A card with nothing to say hides itself, and what is under it moves up. While
- * `editing` it is there like the rest. `renderRemove(item)` and `renderGear(item)` are
- * what each card gets on its corners meanwhile.
+ * A card with nothing to say hides itself, and what is under it moves up. While Home is
+ * edited it is there like the rest.
+ *
+ * `editing` is useHomeEditing's; without it Home can only be looked at. `boardRef` is
+ * told where the cards stand, which is what an edit starts from.
  */
-export default function HomeBoard({
-  layout,
-  home,
-  editing = false,
-  renderRemove,
-  renderGear,
-  onAdd,
-}) {
+export default function HomeBoard({ layout, home, editing = null, boardRef = null, onAdd }) {
   const { t } = useTranslation();
-  const { fontScale } = useWindowDimensions();
+  const reduceMotion = useReduceMotion();
   const [width, setWidth] = useState(0);
-  const workout = useRunningWorkout();
-  const text = cardTextScale(fontScale);
-  const { navigation, people, centreFailed, hasSteps, lastTrained, tip = null, training } = home;
-  const gym = home.currentUser?.homeGym ?? null;
-  const canCheer = Object.keys(training.cheers).length > 0;
-  const now = useMemo(
-    () =>
-      trainingLayout({
-        count: training.people.length,
-        cheerLabel: canCheer ? t("cheers.presets.goodWorkout") : "",
-        pageWidth: width,
-        text,
-      }),
-    [canCheer, t, text, training.people.length, width]
-  );
-  const cards = useMemo(
-    () => ({
-      now: nowCard({ training, layout: now }),
-      center: centreCard({ people, failed: centreFailed, gym }),
-      start: startCard({ lastTrained, workout: home.isPreview ? null : workout }),
-      days: daysCard({ lastTrained }),
-      tip: tipCard({ tip }),
-    }),
-    [centreFailed, gym, home.isPreview, lastTrained, now, people, tip, training, workout]
-  );
-  const away = useMemo(() => awayOn({ hasSteps }), [hasSteps]);
+  const { cardOf, heights, away, text } = useCards(home, width);
+  const { navigation } = home;
+  const isEditing = Boolean(editing?.isOn);
+  // While the finger that holds a card is still down, no place opens over it.
+  const isOpen = isEditing && !editing.isHeld;
+  const clock = useWobbleClock(isEditing && !reduceMotion);
+
   const all = useMemo(() => (layout ? shownItems(layout, away) : []), [away, layout]);
-  const items = editing ? all : all.filter((item) => !isHidden(cards[item.kind]));
   const places = useMemo(
-    () => (layout && width > 0 ? toRects(layout, width, away, text, { now: now.height }) : []),
-    [away, layout, now.height, text, width]
+    () => (layout && width > 0 ? toRects(layout, width, away, text, heights) : []),
+    [away, heights, layout, text, width]
   );
-  const rects = editing
-    ? places
-    : closeUp(places, all.filter((item) => !items.includes(item)).map((item) => item.id));
-  const cardHome = { ...home, hasCentreCard: items.some((item) => item.kind === "center") };
+  const hidden = all.filter((item) => isHidden(cardOf(item))).map((item) => item.id);
+  const items = isOpen ? all : all.filter((item) => !hidden.includes(item.id));
+  const closed = closeUp(places, hidden);
+  const rects = isOpen ? places : closed;
   const placed = new Map(rects.map((rect) => [rect.id, rect]));
+  const cardHome = { ...home, hasCentreCard: items.some((item) => item.kind === "center") };
 
-  const tapOf = (item) => {
-    const card = cards[item.kind];
+  useLayoutEffect(() => {
+    if (boardRef) {
+      boardRef.current =
+        layout && width > 0 ? { layout, rects: places, closed, width, text, heights } : null;
+    }
+  });
 
+  const tapOf = (item, card) => {
     if (!card || item.kind === "tip" || item.kind === "now") {
       return undefined;
     }
@@ -100,25 +78,28 @@ export default function HomeBoard({
     }
 
     const Card = HOME_CARDS[item.kind];
-    const card = cards[item.kind] ?? null;
+    const card = cardOf(item);
 
     return (
       <CardHolder
         key={item.id}
+        item={item}
         rect={rect}
-        resetKey={home.refreshKey}
+        pageWidth={width}
+        resetKey={`${home.refreshKey} ${item.look ?? ""} ${item.exercise ?? ""}`}
         label={card ? cardLabel(item.kind, card, t, formatNumber) : undefined}
-        onPress={tapOf(item)}
+        onPress={tapOf(item, card)}
         editing={editing}
-        removeSlot={editing ? renderRemove?.(item) : null}
-        gearSlot={editing ? renderGear?.(item) : null}
+        clock={clock}
+        reduceMotion={reduceMotion}
       >
         <Card
+          look={lookOf(item)}
           size={sizeOf(item)?.key}
           width={rect.w}
           height={rect.h}
           home={cardHome}
-          editing={editing}
+          editing={isOpen}
           {...card}
         />
       </CardHolder>
@@ -129,8 +110,11 @@ export default function HomeBoard({
   return (
     <View
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-      style={[styles.page, isEmpty && styles.empty]}
+      style={[styles.page, isEmpty && styles.empty, isEditing && styles.fill]}
     >
+      {isEditing ? (
+        <Pressable accessible={false} onPress={editing.end} style={StyleSheet.absoluteFill} />
+      ) : null}
       {isEmpty ? (
         <AddWidgetBox
           title={t("home.widgets.emptyTitle")}
@@ -139,11 +123,26 @@ export default function HomeBoard({
           style={styles.emptyBox}
         />
       ) : (
-        <View style={rects.length > 0 && { height: maxBottom(rects) }}>
+        <View pointerEvents="box-none" style={rects.length > 0 && { height: maxBottom(rects) }}>
           {items.map(renderCard)}
+          {isEditing
+            ? items.map((item) =>
+                placed.has(item.id) ? (
+                  <CardMarks
+                    key={`marks ${item.id}`}
+                    item={item}
+                    rect={placed.get(item.id)}
+                    pageWidth={width}
+                    editing={editing}
+                    clock={clock}
+                    reduceMotion={reduceMotion}
+                  />
+                ) : null
+              )
+            : null}
         </View>
       )}
-      {rects.length > 0 && !editing && hasOnlyFriends(layout, away) ? (
+      {rects.length > 0 && !isEditing && hasOnlyFriends(layout, away) ? (
         <AddWidgetBox
           title={t("home.widgets.restTitle")}
           body={t("home.widgets.restBody")}

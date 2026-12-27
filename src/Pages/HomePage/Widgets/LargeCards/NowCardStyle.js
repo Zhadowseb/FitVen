@@ -27,6 +27,7 @@ export default StyleSheet.create({
     borderRadius: 12,
   },
   cheerHalf: { paddingHorizontal: 4 },
+  cheerTight: { paddingHorizontal: 0 },
   cheerText: { flexShrink: 1, fontSize: 13.5, lineHeight: 18, fontWeight: "700" },
   sending: { opacity: 0.5 },
 });

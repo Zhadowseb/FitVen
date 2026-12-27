@@ -46,7 +46,18 @@ function stubReactNative({ width = 360, height = 800, fontScale = 1, scheme = "d
     Dimensions: { get: () => size, addEventListener: () => ({ remove() {} }) },
     useWindowDimensions: () => size,
     useColorScheme: () => scheme,
+    AccessibilityInfo: {
+      isReduceMotionEnabled: async () => false,
+      addEventListener: () => ({ remove() {} }),
+      announceForAccessibility() {},
+    },
     Appearance: { getColorScheme: () => scheme, addChangeListener: () => ({ remove() {} }) },
+  }));
+  loadAppModule.stubModule("react-native-reanimated", inert({
+    __esModule: true,
+    default: { ...asIs(["View", "Text", "ScrollView", "Image"]), createAnimatedComponent: (type) => type },
+    useSharedValue: (value) => ({ value }),
+    useAnimatedStyle: (style) => style(),
   }));
   loadAppModule.stubModule("react-native-svg", inert({ ...asIs(svg), default: "Svg", __esModule: true }));
 }

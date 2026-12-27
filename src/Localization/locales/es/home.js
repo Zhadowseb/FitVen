@@ -224,7 +224,7 @@ export default {
       title: "Empezar a entrenar",
       first: "Empieza tu primer entreno",
       ways: "Fuerza o caminata",
-      waysTreadmill: "Fuerza, caminata o cinta",
+      waysTreadmill: "Fuerza, caminata, cinta",
       running: "Entreno en curso",
       paused: "En pausa",
       open: "Abre tu entreno",
@@ -270,11 +270,44 @@ export default {
         body: "Tus próximos entrenos en abanico",
       },
     },
+    // Editing Home, and the page that adds widgets.
+    edit: {
+      title: "Editar inicio",
+      done: "Listo",
+      remove: "Quitar {name}",
+      removed: "Se ha quitado: {name}",
+      undo: "Deshacer",
+      snapping: "Ajuste",
+      on: "Sí",
+      off: "No",
+      snapOn: "El ajuste está activado",
+      snapOnSub: "Tus widgets están alineados",
+      up: "Subir",
+      down: "Bajar",
+      movedUp: "Movido hacia arriba",
+      movedDown: "Movido hacia abajo",
+      size: "Cambiar tamaño",
+      look: "Cambiar aspecto",
+      add: "+ Añadir",
+      addA11y: "Añadir {name}",
+      sizes: { S: "Pequeño", W: "Ancho", L: "Grande" },
+    },
+    groups: { social: "Social", training: "Entreno", explore: "Explorar", you: "Tú" },
+    // Beside a small card on that page.
+    about: {
+      pr: "Tu mejor marca en un ejercicio",
+      orm: "Tu mejor serie de los últimos 30 días, calculada a una repetición",
+      streak: "Cuánto tiempo llevas cumpliendo tu objetivo",
+      total: "Todos tus entrenos",
+      followers: "Quienes te siguen",
+    },
     now: {
       // While Home is edited and nobody is training.
       when: "Aparece cuando un amigo entrena",
       // On the button, after a cheer that could not be sent.
       again: "Reintentar",
+      // On the button when it has been sent.
+      sent: "Has animado",
     },
     noCentre: {
       title: "¿Dónde entrenas?",

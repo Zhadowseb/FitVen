@@ -224,7 +224,7 @@ export default {
       title: "Start a workout",
       first: "Start your first workout",
       ways: "Strength or a walk",
-      waysTreadmill: "Strength, a walk or the treadmill",
+      waysTreadmill: "Strength, walk, treadmill",
       running: "Workout in progress",
       paused: "Paused",
       open: "Open your workout",
@@ -270,11 +270,44 @@ export default {
         body: "Your next workouts as a fan",
       },
     },
+    // Editing Home, and the page that adds widgets.
+    edit: {
+      title: "Edit Home",
+      done: "Done",
+      remove: "Remove {name}",
+      removed: "{name} removed",
+      undo: "Undo",
+      snapping: "Snapping",
+      on: "On",
+      off: "Off",
+      snapOn: "Snapping is on",
+      snapOnSub: "Your widgets have been lined up",
+      up: "Move up",
+      down: "Move down",
+      movedUp: "Moved up",
+      movedDown: "Moved down",
+      size: "Change size",
+      look: "Change look",
+      add: "+ Add",
+      addA11y: "Add {name}",
+      sizes: { S: "Small", W: "Wide", L: "Large" },
+    },
+    groups: { social: "Social", training: "Training", explore: "Explore", you: "You" },
+    // Beside a small card on that page.
+    about: {
+      pr: "Your best lift in an exercise",
+      orm: "Your best set of the last 30 days, worked out for one rep",
+      streak: "How long you have kept your goal",
+      total: "All your workouts",
+      followers: "The people who follow you",
+    },
     now: {
       // While Home is edited and nobody is training.
       when: "Shows when a friend is training",
       // On the button, after a cheer that could not be sent.
       again: "Try again",
+      // On the button when it has been sent.
+      sent: "You cheered",
     },
     noCentre: {
       title: "Where do you train?",

@@ -209,9 +209,9 @@ export default {
     restBody: "Wähle die Widgets, die du auf der Startseite sehen willst.",
     start: {
       title: "Training starten",
-      first: "Starte dein erstes Training",
+      first: "Dein erstes Training",
       ways: "Kraft oder Gehen",
-      waysTreadmill: "Kraft, Gehen oder Laufband",
+      waysTreadmill: "Kraft, Gehen, Laufband",
       running: "Training läuft",
       paused: "Pausiert",
       open: "Training öffnen",
@@ -257,11 +257,44 @@ export default {
         body: "Deine nächsten Trainings als Fächer",
       },
     },
+    // Editing Home, and the page that adds widgets.
+    edit: {
+      title: "Startseite anpassen",
+      done: "Fertig",
+      remove: "{name} entfernen",
+      removed: "{name} entfernt",
+      undo: "Rückgängig",
+      snapping: "Einrasten",
+      on: "An",
+      off: "Aus",
+      snapOn: "Einrasten ist an",
+      snapOnSub: "Deine Widgets sind ausgerichtet",
+      up: "Nach oben",
+      down: "Nach unten",
+      movedUp: "Nach oben verschoben",
+      movedDown: "Nach unten verschoben",
+      size: "Größe ändern",
+      look: "Aussehen ändern",
+      add: "+ Hinzufügen",
+      addA11y: "{name} hinzufügen",
+      sizes: { S: "Klein", W: "Breit", L: "Groß" },
+    },
+    groups: { social: "Sozial", training: "Training", explore: "Entdecken", you: "Du" },
+    // Beside a small card on that page.
+    about: {
+      pr: "Dein bester Satz in einer Übung",
+      orm: "Dein bester Satz der letzten 30 Tage, auf eine Wiederholung gerechnet",
+      streak: "Wie lange du dein Ziel schon hältst",
+      total: "Alle deine Trainings",
+      followers: "Wer dir folgt",
+    },
     now: {
       // While Home is edited and nobody is training.
       when: "Erscheint, wenn jemand trainiert",
       // On the button, after a cheer that could not be sent.
       again: "Nochmal",
+      // On the button when it has been sent.
+      sent: "Angefeuert",
     },
     noCentre: {
       title: "Wo trainierst du?",
