@@ -233,6 +233,30 @@ const tests = {
     }
   },
 
+  async "a workout on a date of a deleted week gets one day, also on a new phone"() {
+    const phones = await withProgram();
+    const { A, B } = phones;
+    const [{ date }] = local(A, "SELECT date FROM Day WHERE microcycle_id = 1 ORDER BY day_id LIMIT 1");
+    await programService.deleteMicrocycle(A, 1);
+    await settle();
+    await bothPhones(phones);
+    usePhone("A");
+    const [day, month, year] = date.split(".").map(Number);
+    await programService.createQuickWorkout(A, { date: new Date(year, month - 1, day), workoutType: "Resistance", label: "After" });
+    const [{ id }] = local(A, "SELECT max(workout_id) AS id FROM Workout_Type_Instance");
+    await weightliftingService.addExerciseToWorkout(A, { workoutId: id, exerciseName: "Exercise D" });
+    await settle();
+    await bothPhones(phones);
+    const C = await startPhone();
+    await sync("C", C, 3);
+    for (const db of [A, B, C]) {
+      assert.strictEqual(local(db, "SELECT 1 FROM Day WHERE date = ?", date).length, 1, "more than one day");
+      const [found] = local(db, "SELECT w.workout_id AS id, d.microcycle_id FROM Workout_Type_Instance w JOIN Day d USING (day_id) WHERE d.date = ?", date);
+      assert.strictEqual(found.microcycle_id, null);
+      assert.strictEqual(localNames(db, found.id).length, 1, "the workout is not whole");
+    }
+  },
+
   async "a program delete cut off halfway finishes later"() {
     for (const failAt of [1, 4, 9, 20, 45, 70]) {
       const phones = await withProgram();

@@ -14,6 +14,9 @@ cloudSyncFields.js  the field tables: how a row is normalised, compared, uploade
 cloudSyncShared.js  identity, watcher/cascade, local deletes
 ownDeletes.js       which cloud rows a delete here may take with it
 takenCloudRows.js   a cloud row another record has taken over: who keeps it, who lets go
+goneCloudRows.js    which cloud rows are really gone, not just missing from an answer
+madeUpSyncIds.js    which sync ids start-up made up, and what those rows said then
+syncUser.js         who is signed in, and only if the open database is theirs
 programSync.js      ─┐
 mesocycleSync.js     │ each syncs its parent first, so the chain runs
 microcycleSync.js    │ parent to child and the modules stay acyclic
@@ -154,7 +157,8 @@ under a second normalisation.
   `cloudSyncShared.js`), so do not route a version through them.
 - A row's place in the cloud does not prove whose it is: another record's rows
   can lie under it. So queue what lies under a row before removing it
-  (`queueCloudDeletesUnder` in `ownDeletes.js`), and act on a cloud delete mark
+  (`queueCloudDeletesUnder` in `ownDeletes.js`; a row queued by itself needs
+  `noteDeletedRow` first, or the cloud's row is left alone), and act on a cloud delete mark
   only when `isConfirmedCloudDelete` says that very row was deleted.
   `node scripts/test-delete-keeps-other-workouts.js` covers it.
 - Cloud sync is never triggered directly. Always `syncXInBackground(db)` or
