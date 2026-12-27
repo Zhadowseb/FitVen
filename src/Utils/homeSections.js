@@ -193,31 +193,38 @@ export function fanOffset(index, position, count) {
 /**
  * Where a card is drawn on the fan: `side`, how far it is from the middle and
  * to which side, in card steps, and `depth`, how far back it is. They are the
- * same distance, but for two cards.
+ * same distance, but for two cards and four.
  *
- * With two, the other card always waits to the right. The card that leaves to
- * the left - or comes from there - has to change side, so it follows the
- * finger for half a step and then goes round behind the card in front. By
- * fanOffset alone it would be on the left one frame and on the right the next.
+ * With two or four, one card is as far from the front one way round as the
+ * other, and always waits to the right. The card that leaves to the left - or
+ * comes from there - has to change side, so it goes round behind the others:
+ * of two, after following the finger for half a step; of four, the card
+ * furthest back, over a whole one, since it has further to go. By fanOffset
+ * alone it would be on the left one frame and on the right the next. (Of six
+ * that card is too far back to be seen.)
  */
 export function fanPlace(index, position, count) {
   "worklet";
 
   const offset = fanOffset(index, position, count);
   const depth = Math.abs(offset);
+  const sweep = count === 2 ? 0.5 : 1;
+  const furthest = count / 2;
+  const turn = furthest - sweep;
 
-  if (count !== 2 || offset >= -0.5) {
+  if ((count !== 2 && count !== 4) || offset >= -turn) {
     return { side: offset, depth };
   }
 
-  // From 1, at rest on the right, to -0.5, where it follows the finger again:
-  // a curve that starts still and ends at the finger's own speed.
-  const way = (1 - depth) * 2;
+  // From where it rests on the right to where it is on its way on the left: a
+  // curve that starts still and ends at the finger's own speed.
+  const way = (furthest - depth) / sweep;
   const squared = way * way;
   const cubed = squared * way;
 
   return {
-    side: 1 - 1.5 * (3 * squared - 2 * cubed) + 0.5 * (cubed - squared),
+    side:
+      furthest - (furthest + turn) * (3 * squared - 2 * cubed) + sweep * (cubed - squared),
     depth,
   };
 }
