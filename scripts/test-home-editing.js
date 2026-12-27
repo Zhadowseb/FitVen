@@ -228,6 +228,17 @@ function dragging() {
     assert.equal(page.saved.length, 1);
   }
 
+  // A second finger on another card does the same.
+  const layoutNow = JSON.stringify(page.draw().layout);
+
+  finger = touch(page.holder("friends-start"));
+  finger.move(0, 10);
+  finger.move(0, 200);
+  touch(page.holder("days-start"));
+  finger.lift();
+  assert.equal(JSON.stringify(page.draw().layout), layoutNow);
+  assert.equal(page.saved.length, 1);
+
   // A tap chooses, and a few points is still a tap.
   finger = touch(page.holder("center-start"));
   finger.move(2, 2);

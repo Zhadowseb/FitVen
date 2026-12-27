@@ -277,7 +277,10 @@ export default function useHomeEditing({ boardRef, drag, keep, scroll, onAdded, 
         }
       },
       openSettings(id) {
-        actions.current.choose(id);
+        if (isOnRef.current) {
+          actions.current.choose(id);
+        }
+
         setSettingsOf(id);
       },
       closeSettings: () => setSettingsOf(null),

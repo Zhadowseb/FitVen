@@ -3,6 +3,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AppState,
   BackHandler,
   RefreshControl,
   TouchableOpacity,
@@ -176,8 +177,17 @@ export default function WidgetHome() {
       end();
       return true;
     });
+    // A phone may keep a finger's touch when a call or another app comes in front.
+    const away = AppState.addEventListener("change", (state) => {
+      if (state !== "active") {
+        drag.stop();
+      }
+    });
 
-    return () => subscription.remove();
+    return () => {
+      subscription.remove();
+      away.remove();
+    };
   }, [drag, end, isEditing]);
 
   // A button on a card is let go of after the hold that started the editing.
@@ -199,6 +209,8 @@ export default function WidgetHome() {
     start: whenIdle(start),
     onCheer: whenIdle(data.onCheer),
     onChooseCentre: whenIdle(() => setIsChoosingCentre(true)),
+    // A card without its exercise, tapped: where it is chosen.
+    onChooseExercise: whenIdle(editing.openSettings),
     onCloseTip: whenIdle((name) => {
       editing.settle();
       finishTip(name);

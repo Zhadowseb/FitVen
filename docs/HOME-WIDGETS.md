@@ -170,7 +170,12 @@ A card draws. It does not load, navigate, save or know where it stands.
   down" and "Remove".
 
 A tap is not the card's: one table, `HOME_WIDGET_TAPS` in
-`src/Utils/homeWidgets.js`, says where each kind leads.
+`src/Utils/homeWidgets.js`, says where each kind leads. Where the five small cards lead is
+approved: My record to the exercise's statistics, Estimated 1RM to its calculator, Weeks in a
+row to statistics, Workouts in total to the calendar, and Followers to the list of followers.
+Back from all of them is Home, where the page was; `fromHome` tells `SocialPage` so. A record
+or a 1RM without an exercise opens the card's settings, where it is chosen. While Home is
+edited a tap only chooses the card.
 
 ### The small cards
 

@@ -150,9 +150,9 @@ export function isOnHome(items, { kind, exercise }) {
   );
 }
 
-// Where a tap leads: a screen and what it is told, or null for nowhere. Not
-// confirmed by the owner yet, so it is one table. The large cards with several
-// places to tap are not in it.
+// Where a tap leads: a screen and what it is told, or null for nowhere. The
+// small cards' five are approved, scripts/test-home-taps.js holds them to it. The
+// large cards with several places to tap are not in the table.
 export const HOME_WIDGET_TAPS = {
   pr: (item) => ({ screen: "RecordsExercisePage", params: { exerciseName: item.exercise } }),
   orm: (item, data) => ({
@@ -163,7 +163,7 @@ export const HOME_WIDGET_TAPS = {
   }),
   streak: () => ({ screen: "StatisticsPage" }),
   total: () => ({ screen: "WorkoutCalendarPage" }),
-  followers: () => ({ screen: "SocialPage", params: { open: "followers" } }),
+  followers: () => ({ screen: "SocialPage", params: { open: "followers", fromHome: true } }),
   start: (_item, data) =>
     data?.workout
       ? { screen: "WorkoutPage", params: data.workout.params }

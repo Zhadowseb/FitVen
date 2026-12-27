@@ -94,6 +94,11 @@ export default function HomeBoard({ layout, home, editing = null, drag = null, b
       return home.onChooseCentre;
     }
 
+    // It cannot show anything before it has an exercise.
+    if (card.state === "choose") {
+      return () => home.onChooseExercise?.(item.id);
+    }
+
     const target = tapTarget(item, card.data);
 
     return target ? () => navigation.navigate(target.screen, target.params) : undefined;

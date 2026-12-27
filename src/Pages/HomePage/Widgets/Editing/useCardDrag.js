@@ -259,6 +259,8 @@ export default function useCardDrag() {
             } else if (values.isOn.value && values.active.value === REST) {
               state.activate();
             } else {
+              // A second finger, on another card than the one that is dragged.
+              giveUp();
               state.fail();
             }
           })
