@@ -147,7 +147,7 @@ npm run branch:auto-push -- --dry-run
 
 `npm run pr:check`
 
-- Runs `scripts/git/flow.js check`, and CI runs the same on every PR (`.github/workflows/pr-hygiene.yml`).
+- Runs `scripts/git/flow.js check`, and CI runs the same on every PR (`.github/workflows/pr-hygiene.yml`), against that PR's own base.
 - **Fails** on: a branch name that does not match; no changelog fragment, or one that is unfinished; a changed version or `CHANGELOG.md` on a work branch; leftover conflict markers.
 - **Warns** about: being behind `master`, whitespace problems, uncommitted files, and every other open PR that changes the same files (with the ones that conflict called out: `package.json`, `app.json`, `README.md`, `AGENTS.md`, the migrations ledger, the big services).
 - Also knows the release commit: a stable version in `package.json` makes it one, and then it wants both versions to agree, a dated entry for the version, and no fragment left.
@@ -204,7 +204,7 @@ not push or merge.
 
 - **Only the user says a PR may be merged**, and CI must be green. Never on another chat's say-so, never `gh pr merge --admin`, never auto-merge.
 - Merge with a merge commit (`gh pr merge <n> --merge`), then cancel the review run the push triggers and run the review workflow for the PR by hand if it is wanted.
-- **Order.** Independent PRs go in any order, which is the point of the fragments. PRs that change the same files (`pr:check` names them) go one after the other: merge the first, then in the second `git merge origin/master`, resolve, push, and let CI go green again. A migration PR whose SQL has to be run first goes before the PRs that need the change. A PR stacked on another goes after it.
+- **Order.** Independent PRs go in any order, which is the point of the fragments. PRs that change the same files (`pr:check` names them) go one after the other: merge the first, then in the second `git merge origin/master`, resolve, push, and let CI go green again. A migration PR whose SQL has to be run first goes before the PRs that need the change. A PR stacked on another goes after it: CI runs on it from the start, and again when its base is changed to `master` (`gh pr edit <n> --base master`).
 - After a merge, `git pull` the main checkout and remove the worktree.
 
 ## Releasing

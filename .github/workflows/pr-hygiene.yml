@@ -11,11 +11,13 @@ name: PR check
 #
 # Advarsler - bagud i forhold til master, andre aabne PR'er, der roerer de
 # samme filer - fejler ikke noget; de staar i loggen.
+#
+# Alle PR'er, og en PR oven paa en anden holdes op mod sin egen base, saa det kun
+# er dens egne aendringer, der bliver set paa. `edited` er en ny base (se ci.yml).
 
 on:
   pull_request:
-    branches: [master, "release/**"]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
 
 concurrency:
   group: pr-hygiene-${{ github.ref }}
@@ -42,4 +44,6 @@ jobs:
       - name: Check
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/git/flow.js check --ci --base origin/${{ github.base_ref }}
+          # Som variabel: et branchnavn skal ikke kunne blive til shell-kode.
+          BASE_REF: ${{ github.base_ref }}
+        run: node scripts/git/flow.js check --ci --base "origin/$BASE_REF"
