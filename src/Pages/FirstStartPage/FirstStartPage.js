@@ -21,7 +21,7 @@ import { DEFAULT_START_LAYOUT } from "@utils/homeStartLayouts";
  * `start` is firstStartService.checkFirstStart's answer. `onDone` puts Home in its place.
  */
 export default function FirstStartPage({ userId, start, onDone }) {
-  const { steps, home } = start;
+  const { steps } = start;
   const [step, setStep] = useState(start.step);
   const [gymId, setGymId] = useState(start.gymId);
   // The one of that id. Only its name is shown, so not knowing it stops nothing.
@@ -31,11 +31,33 @@ export default function FirstStartPage({ userId, start, onDone }) {
   const index = steps.indexOf(step);
 
   const goTo = useCallback(
-    (next) => {
-      setStep(next);
+    async (next) => {
+      if (busyRef.current) {
+        return;
+      }
+
+      if (step === HOME_STEP) {
+        void firstStartService.leaveHomeStep({ userId });
+      }
+
       void firstStartService.keepStep({ userId, step: next });
+
+      if (next === HOME_STEP) {
+        busyRef.current = true;
+
+        // The phone cannot keep an eye on the new Home just now. It is not finished, so
+        // it continues with this step the next time the app opens.
+        if (!(await firstStartService.openHomeStep({ userId }))) {
+          await onDone();
+          return;
+        }
+
+        busyRef.current = false;
+      }
+
+      setStep(next);
     },
-    [userId]
+    [onDone, step, userId]
   );
 
   const finish = useCallback(
@@ -54,7 +76,7 @@ export default function FirstStartPage({ userId, start, onDone }) {
   // From the last step without layouts it is straight to Home as well.
   const goOn = useCallback(() => {
     if (index < steps.length - 1) {
-      goTo(steps[index + 1]);
+      void goTo(steps[index + 1]);
       return;
     }
 
@@ -66,7 +88,7 @@ export default function FirstStartPage({ userId, start, onDone }) {
       return false;
     }
 
-    goTo(steps[index - 1]);
+    void goTo(steps[index - 1]);
     return true;
   }, [goTo, index, steps]);
 
@@ -82,21 +104,25 @@ export default function FirstStartPage({ userId, start, onDone }) {
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", async (state) => {
-      if (state === "background") {
-        void firstStartService.noteLeft({ userId, home });
+      if (state === "background" && step === HOME_STEP) {
+        void firstStartService.leaveHomeStep({ userId });
       }
 
-      if (
-        state === "active" &&
-        !busyRef.current &&
-        (await firstStartService.isDoneElsewhere({ userId }))
-      ) {
+      if (state !== "active" || busyRef.current) {
+        return;
+      }
+
+      if (step === HOME_STEP) {
+        void firstStartService.openHomeStep({ userId });
+      }
+
+      if (await firstStartService.isDoneElsewhere({ userId })) {
         void finish(null);
       }
     });
 
     return () => subscription.remove();
-  }, [finish, home, userId]);
+  }, [finish, step, userId]);
 
   // Been here before: the account knows only the id.
   useEffect(() => {
@@ -146,7 +172,11 @@ export default function FirstStartPage({ userId, start, onDone }) {
           />
         ) : null}
         {step === HOME_STEP ? (
-          <HomeStep gymName={chosenGym?.shortName ?? null} onChoose={finish} />
+          <HomeStep
+            gymName={chosenGym?.shortName ?? null}
+            onChoose={finish}
+            onPictureFailed={() => firstStartService.failHomeStep({ userId })}
+          />
         ) : null}
         <StatusBar style="auto" />
       </ThemedView>

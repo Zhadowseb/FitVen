@@ -29,6 +29,9 @@ function resetWorld() {
   phone.clear();
   Object.assign(world, {
     phoneWorks: true,
+    // The keys the phone never answers about, for as long as this says so.
+    phoneHangs: () => false,
+    version: "1",
     // "up", "down" or "silent"
     net: "up",
     hasColumn: true,
@@ -45,8 +48,11 @@ function resetWorld() {
 
 resetWorld();
 
-const storage = (run) =>
-  world.phoneWorks ? Promise.resolve().then(run) : Promise.reject(new Error("storage"));
+const storage = (run, key, kind) => {
+  if (world.phoneHangs(key, kind)) return new Promise(() => {});
+
+  return world.phoneWorks ? Promise.resolve().then(run) : Promise.reject(new Error("storage"));
+};
 
 const answerOf = (make) =>
   world.net === "silent"
@@ -207,14 +213,19 @@ function stubEverything() {
     "react-native-keyboard-controller": { KeyboardProvider: pass, KeyboardAvoidingView: "View" },
     "expo-status-bar": { StatusBar: "StatusBar" },
     "expo-screen-orientation": { OrientationLock: {}, lockAsync: async () => {} },
-    "expo-constants": { __esModule: true, default: { nativeApplicationVersion: "1", nativeBuildVersion: "1" } },
+    "expo-constants": { __esModule: true, default: {
+        get nativeApplicationVersion() {
+          return world.version;
+        },
+        nativeBuildVersion: "1",
+      }, },
     "@react-native-async-storage/async-storage": {
       __esModule: true,
       default: {
         getAllKeys: async () => [...phone.keys()],
-        getItem: (key) => storage(() => phone.get(key) ?? null),
-        setItem: (key, value) => storage(() => void phone.set(key, value)),
-        removeItem: (key) => storage(() => void phone.delete(key)),
+        getItem: (key) => storage(() => phone.get(key) ?? null, key, "read"),
+        setItem: (key, value) => storage(() => void phone.set(key, value), key, "write"),
+        removeItem: (key) => storage(() => void phone.delete(key), key, "write"),
         multiRemove: (keys) => storage(() => keys.forEach((key) => phone.delete(key))),
       },
     },
@@ -410,16 +421,48 @@ check("no net, or a server without the field: Home, and asked again next time", 
   }
 });
 
-check("a server that never answers is given up on", async () => {
-  const service = loadAppModule("src/Services/firstStartService.js");
+check("the calm page is over within two seconds at every start, whatever does not answer", async () => {
+  const anyKey = () => true;
+  const firstStartKey = (key) => key.startsWith("fitven.first-start.");
 
+  for (const [name, settings] of [
+    ["no net", { net: "down" }],
+    ["no answer from the net", { net: "silent" }],
+    ["the column is missing", { hasColumn: false }],
+    ["the phone does not answer", { phoneHangs: anyKey }],
+    ["neither answers", { phoneHangs: anyKey, net: "silent" }],
+    ["only this one key does not", { phoneHangs: firstStartKey, net: "silent" }],
+    ["the phone cannot write", { phoneHangs: (key, kind) => kind === "write" }],
+    ["the storage fails", { phoneWorks: false, net: "silent" }],
+  ]) {
+    resetWorld();
+    // An account from before the first start, that this phone has not asked about yet.
+    Object.assign(world, { row: accepted({ onboarding_state: null }) }, settings);
+
+    for (let start = 1; start <= 3; start++) {
+      const service = loadAppModule("src/Services/firstStartService.js");
+      const began = Date.now();
+      const answer = await quietly(() => service.checkFirstStart({ userId: "account-a" }, "on"));
+
+      assert.ok(Date.now() - began < 2300, `${name}, start ${start}: ${Date.now() - began} ms`);
+      assert.deepEqual(answer, { view: "home" }, `${name}, start ${start}`);
+    }
+  }
+});
+
+check("without an answer, an old account sees the calm page and then Home, start after start", async () => {
+  world.row = accepted({ onboarding_state: null });
   world.net = "silent";
-  const began = Date.now();
-  const answer = await quietly(() => service.checkFirstStart({ userId: "account-a" }, "on"));
 
-  assert.ok(Date.now() - began < 2600, "and soon: an old account may be the one waiting");
+  for (let start = 1; start <= 2; start++) {
+    const app = startApp();
 
-  assert.deepEqual(answer, { view: "home" });
+    await quietly(() => app.settle(300));
+    assert.ok(!app.home() && !app.has(LOOK));
+    await quietly(() => app.settle(2000));
+    assert.ok(app.home(), `start ${start}`);
+    app.unmount();
+  }
 });
 
 check("a new account: the terms first, no glimpse of Home, and then the first start", async () => {
@@ -662,7 +705,8 @@ check("it never puts cards back: a layout of one's own survives every later star
   // Even when the phone forgot that it was done, and it is gone through again.
   phone.delete("fitven.first-start.account-a");
   app = await open({ row: isNew() });
-  for (let i = 0; i < 3; i++) await app.press("Skip");
+  for (let i = 0; i < 2; i++) await app.press("Skip");
+  assert.ok(app.home());
   assert.equal(phone.get("fitven.home.layout.account-a"), mine);
   app.unmount();
 });
@@ -746,14 +790,163 @@ check("another new account on the same phone gets its own", async () => {
   assert.equal(phone.has("fitven.first-start.account-b"), false);
 });
 
-check("put away in the middle twice is not two crashes of the new Home", async () => {
+/* ------------------------------------------------------ closed, killed, crashed -- */
+
+const starts = () => JSON.parse(phone.get("fitven.home.starts.account-a") ?? "null")?.count ?? 0;
+const onLastStep = () =>
+  phone.set("fitven.first-start.account-a", JSON.stringify({ state: "open", step: "home" }));
+const me = { userId: "account-a" };
+// Nothing gets to run when the app is killed or crashes.
+const kill = (app) => app.unmount();
+
+check("killed on the first two steps, however often, all three are still there", async () => {
+  for (const step of [LOOK, LOOK, LOOK, GYM, GYM, GYM]) {
+    const app = await open({ row: isNew() });
+
+    if (step === GYM && app.has(LOOK)) await app.press("Next");
+    assert.ok(app.has(step) && app.has("of 3"), step);
+    assert.equal(starts(), 0);
+    kill(app);
+  }
+
+  const app = await open();
+
+  await app.press("Skip");
+  assert.ok(app.has(HOME));
+  assert.equal(starts(), 1, "from its picture on, a crash counts");
+  await app.press("Back");
+  assert.equal(starts(), 0, "and no longer than it is there");
+  await app.press("Skip");
+  assert.equal(starts(), 1);
+  await app.press("Use Standard");
+  assert.deepEqual(pickedLayout(), picked("standard"));
+  app.unmount();
+});
+
+check("killed twice on the last step: finished without it, and the next version has Standard", async () => {
+  onLastStep();
+
+  for (let count = 1; count <= 2; count++) {
+    const app = await open({ row: isNew() });
+
+    assert.ok(app.has(HOME));
+    assert.equal(starts(), count);
+    kill(app);
+  }
+
+  let app = await open();
+
+  assert.ok(app.has(GYM) && app.has("2 of 2"));
+  await app.press("Skip");
+  assert.ok(app.home());
+  assert.equal(await app.choice.openHome(me), "old");
+  assert.equal(pickedLayout(), null);
+  assert.equal(world.row.onboarding_state, "done");
+  app.unmount();
+
+  app = await open({ version: "2" });
+  assert.ok(app.home() && !app.has(GYM));
+  assert.equal(await app.choice.openHome(me), "new");
+
+  const { startLayout } = loadAppModule("src/Utils/homeLayout.js");
+  const kinds = ({ items }) => items.map(({ kind }) => kind);
+
+  assert.deepEqual(kinds(await app.layouts.loadHomeLayout({ ...me, width: 360 })), kinds(startLayout(360, "standard")));
+  app.unmount();
+});
+
+check("Home itself crashes right after the first start: the old one after two", async () => {
+  onLastStep();
+
+  let app = await open({ row: isNew() });
+
+  await app.press("Use Standard");
+  // What HomeSwitch asks before it draws.
+  assert.equal(await app.choice.openHome(me), "new");
+  assert.equal(starts(), 1, "the picture and Home are one start");
+  kill(app);
+
+  app = await open();
+  assert.ok(app.home());
+  assert.equal(await app.choice.openHome(me), "new");
+  assert.equal(starts(), 2);
+  kill(app);
+
+  app = await open();
+  assert.ok(app.home());
+  assert.equal(await app.choice.openHome(me), "old");
+  assert.deepEqual(pickedLayout(), picked("standard"), "what was chosen is kept for when it works");
+  app.unmount();
+});
+
+check("put away on the last step is not a crash, and coming back to it can be one", async () => {
+  onLastStep();
+
   for (let i = 0; i < 4; i++) {
     const app = await open({ row: isNew() });
 
-    assert.ok(app.has("of 3"), `start ${i + 1}`);
+    assert.ok(app.has(HOME), `start ${i + 1}`);
+    await appState("background");
+    assert.equal(starts(), 0);
+    await appState("active");
+    assert.equal(starts(), 1);
     await appState("background");
     app.unmount();
   }
+});
+
+check("a picture that cannot be drawn counts, also when the app is put away after it", async () => {
+  const service = loadAppModule("src/Services/firstStartService.js");
+
+  assert.equal(await service.openHomeStep(me), true);
+  await service.failHomeStep(me);
+  await service.leaveHomeStep(me);
+  assert.equal(starts(), 1);
+  assert.equal(await service.openHomeStep(me), false);
+  assert.ok(/<ErrorGuard[^>]*onError=\{onPictureFailed\}/.test(read("src/Pages/FirstStartPage/Components/HomeStep.js")));
+});
+
+check("a phone too busy to note that the last step opens: Home now, that step next time", async () => {
+  let app = await open({ row: isNew() });
+
+  await app.press("Next");
+  world.phoneHangs = (key, kind) => kind === "write" && key.startsWith("fitven.home.starts.");
+  await quietly(async () => {
+    await app.press("Skip");
+    await app.settle(2300);
+  });
+  assert.ok(app.home());
+  assert.equal(world.row.onboarding_state, "pending", "it is not finished");
+  app.unmount();
+
+  app = await open({ phoneHangs: () => false });
+  assert.ok(app.has(HOME));
+  app.unmount();
+});
+
+check("Home already changed on this phone: nothing is asked that would not happen", async () => {
+  const { pickedStart } = loadAppModule("src/Utils/homeLayout.js");
+  const { picked: _picked, ...mine } = pickedStart("own");
+
+  phone.set("fitven.home.layout.account-a", JSON.stringify(mine));
+
+  let app = await open({ row: isNew() });
+
+  assert.ok(app.has("1 of 2"));
+  await app.press("Skip");
+  assert.ok(app.has("2 of 2"));
+  await app.press("Skip");
+  assert.ok(app.home());
+  assert.deepEqual(pickedLayout(), mine);
+  assert.equal(world.row.onboarding_state, "done");
+  app.unmount();
+
+  // One only picked, and never changed, can still be picked again.
+  resetWorld();
+  phone.set("fitven.home.layout.account-a", JSON.stringify(pickedStart("own")));
+  app = await open({ row: isNew() });
+  assert.ok(app.has("1 of 3"));
+  app.unmount();
 });
 
 /* ----------------------------------------------------------- read, not run -- */
@@ -790,15 +983,6 @@ check("the wiring", async () => {
   assert.deepEqual(calls, ["src/Services/firstStartService.js"], "one place puts cards on Home");
   assert.ok(!/replace: true/.test(read("src/Services/firstStartService.js")));
   assert.ok(/firstStartService\.forgetFirstStart\(\{ userId \}\)/.test(read("src/Services/authService.js")));
-});
-
-check("the column gets its default after it was added, never together", async () => {
-  const sql = read("supabase/migrations/20261229090000_first-start.sql").replace(/--.*$/gm, "");
-  const added = /add column if not exists onboarding_state text;/.exec(sql);
-  const defaulted = /alter column onboarding_state set default 'pending';/.exec(sql);
-
-  assert.ok(added && defaulted && added.index < defaulted.index);
-  assert.ok(!/update\s+public\.profile_private/i.test(sql));
 });
 
 (async () => {

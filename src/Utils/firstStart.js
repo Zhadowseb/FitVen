@@ -20,9 +20,14 @@ export function isFirstStartOut(release, home = null) {
   return release === "on" || (release === "server" && (home === null || home === NEW_HOME));
 }
 
-/** The old Home has no layouts to choose between, so nothing is said about them. */
-export function firstStartSteps(home) {
-  return home === NEW_HOME ? [LOOK_STEP, GYM_STEP, HOME_STEP] : [LOOK_STEP, GYM_STEP];
+/**
+ * The old Home has no layouts to choose between, so nothing is said about them. Neither
+ * when somebody has already changed Home on this phone: theirs stays, whatever is picked.
+ */
+export function firstStartSteps(home, { hasOwnLayout = false } = {}) {
+  return home === NEW_HOME && !hasOwnLayout
+    ? [LOOK_STEP, GYM_STEP, HOME_STEP]
+    : [LOOK_STEP, GYM_STEP];
 }
 
 /** The step to continue on: the last one, when the kept one is no longer there. */

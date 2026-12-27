@@ -12,6 +12,7 @@ import { PRIVACY_POLICY_VERSION } from "@resources/Legal/privacyPolicy";
 import { TERMS_VERSION } from "@resources/Legal/termsOfUse";
 import {
   DONE,
+  HOME_STEP,
   PENDING,
   firstStartSteps,
   isFirstStartOut,
@@ -26,8 +27,9 @@ import * as homeLayoutService from "./homeLayoutService";
 
 const TABLE = "profile_private";
 const keptKey = (userId) => `fitven.first-start.${userId}`;
-// Longer than this without an answer when the app opens, and it is Home this time. Short,
-// because whoever has not been asked about on this phone waits for it, new or not.
+// Longer than this in all when the app opens, the phone's own storage included, and it is
+// Home this time. Short, because whoever has not been asked about on this phone waits for
+// it, new or not.
 const START_TIMEOUT_MS = 2000;
 // Nobody waits for Home here: a tapped centre is being kept.
 const ACCOUNT_TIMEOUT_MS = 6000;
@@ -60,14 +62,14 @@ async function keep(userId, kept) {
   }
 }
 
-async function askAccount(userId, limit = ACCOUNT_TIMEOUT_MS) {
+async function askAccount(userId) {
   const { data, error } = await within(
     supabase
       .from(TABLE)
       .select("onboarding_state, privacy_policy_version, terms_version, home_gym_id")
       .eq("user_id", userId)
       .maybeSingle(),
-    limit,
+    ACCOUNT_TIMEOUT_MS,
     { error: { code: "timeout" } }
   );
 
@@ -109,17 +111,21 @@ export function isFirstStartOff({ userId = null } = {}, release = HOME_RELEASE) 
 }
 
 /**
- * What this account is to see. Never throws.
+ * What this account is to see. Never throws, and answers within START_TIMEOUT_MS.
  *
  * -> { view: "home" }
  *    { view: "terms" }  new, and the terms are about to be asked: wait for them
- *    { view: "show", steps, step, gymId, home }
+ *    { view: "show", steps, step, gymId }
  */
-export async function checkFirstStart({ userId = null } = {}, release = HOME_RELEASE) {
+export function checkFirstStart({ userId = null } = {}, release = HOME_RELEASE) {
   if (isFirstStartOff({ userId }, release)) {
-    return { view: "home" };
+    return Promise.resolve({ view: "home" });
   }
 
+  return within(check(userId, release), START_TIMEOUT_MS, { view: "home" });
+}
+
+async function check(userId, release) {
   const kept = await readPhone(userId);
 
   if (kept?.state === "never") {
@@ -135,26 +141,37 @@ export async function checkFirstStart({ userId = null } = {}, release = HOME_REL
   }
 
   try {
-    const { answer, gymId } = await askAccount(userId, START_TIMEOUT_MS);
+    const { answer, gymId } = await askAccount(userId);
 
     if (answer === "terms") {
       return { view: "terms" };
     }
 
     if (answer !== "show") {
-      await keep(userId, answer === "done" ? { state: "done", sent: true } : { state: "never" });
+      void keep(userId, answer === "done" ? { state: "done", sent: true } : { state: "never" });
       return { view: "home" };
     }
 
-    const home = await homeChoiceService.decideHome({ userId }, release);
+    // Only asked, so a first start that is closed on its first pages is not a new Home
+    // that failed. After two that did, it is the old one, and the last step is left out
+    // for good: the next version then opens with the standard cards.
+    const [home, hasOwnLayout] = await Promise.all([
+      homeChoiceService.decideHome({ userId }, release),
+      homeLayoutService.hasOwnLayout({ userId }),
+    ]);
 
     if (!isFirstStartOut(release, home)) {
       return { view: "home" };
     }
 
-    const steps = firstStartSteps(home);
+    const steps = firstStartSteps(home, { hasOwnLayout });
+    const step = resumeStep(steps, kept?.step);
 
-    return { view: "show", steps, step: resumeStep(steps, kept?.step), gymId, home };
+    if (step === HOME_STEP && !(await openHomeStep({ userId }, release))) {
+      return { view: "home" };
+    }
+
+    return { view: "show", steps, step, gymId };
   } catch (error) {
     // Offline most often, or the column is not there yet. Asked again next time.
     console.warn("Could not ask whether this is a first start:", error);
@@ -206,11 +223,28 @@ export async function finishFirstStart({ userId, layout = null }) {
 }
 
 /**
- * The app was put away in the middle. Choosing which Home to show began a start that
- * counts as failed until Home has been drawn; leaving here is not a crash.
+ * Right before the last step is drawn. The picture in it is the new Home, so from here a
+ * crash counts as one of its own. -> false when the phone could not note that, and it
+ * must not be drawn.
  */
-export function noteLeft({ userId, home }) {
-  return home === NEW_HOME ? homeChoiceService.noteHomeFinished({ userId }) : Promise.resolve();
+export async function openHomeStep({ userId }, release = HOME_RELEASE) {
+  return (await homeChoiceService.openHome({ userId }, release)) === NEW_HOME;
+}
+
+/** The last step was left, or the app put away on it: that is not a crash. */
+export async function leaveHomeStep({ userId }, release = HOME_RELEASE) {
+  // Unless it did go wrong a moment ago; that still counts.
+  if (homeChoiceService.getDecidedHome({ userId }, release) === NEW_HOME) {
+    await homeChoiceService.noteHomeFinished({ userId });
+  }
+}
+
+/**
+ * The picture could not be drawn. It counts as a crash of the new Home, and the old one
+ * is shown until the app starts again. What is chosen is kept all the same.
+ */
+export function failHomeStep({ userId }) {
+  return homeChoiceService.noteHomeFailed({ userId });
 }
 
 /** Removes what is kept for an account that has been deleted. */

@@ -38,9 +38,9 @@ const CHOICES = [
 /**
  * Step 3: what Home begins with. The Home in the frame is only a picture: it scrolls,
  * nothing on it answers, and a screen reader hears the line about it instead. `gymName`
- * is the centre chosen a step ago, or null.
+ * is the centre chosen a step ago, or null. `onPictureFailed`: it could not be drawn.
  */
-export default function HomeStep({ gymName, onChoose }) {
+export default function HomeStep({ gymName, onChoose, onPictureFailed }) {
   const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
@@ -112,7 +112,7 @@ export default function HomeStep({ gymName, onChoose }) {
         importantForAccessibility="no-hide-descendants"
         style={[styles.frame, { backgroundColor: theme.background,  borderColor: withAlpha(theme.title, 0.16) }]}
       >
-        <ErrorGuard resetKey={chosen.layout}>
+        <ErrorGuard resetKey={chosen.layout} onError={onPictureFailed}>
           <Animated.View style={[pageStyles.fill, { opacity: fade }]}>
             <ScrollView key={chosen.layout} showsVerticalScrollIndicator={false}>
               <View pointerEvents="none">
