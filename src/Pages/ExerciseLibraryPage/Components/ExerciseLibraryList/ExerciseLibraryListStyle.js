@@ -191,8 +191,10 @@ export default StyleSheet.create({
   catalogList: {
     flex: 1,
   },
+  // The page leaves no space under the list, so the rows run on behind the
+  // floating workout bar and down to the tabs.
   catalogListContent: {
-    paddingBottom: 24,
+    paddingBottom: 40,
   },
   popularSection: {
     paddingBottom: 6,
@@ -530,6 +532,9 @@ export default StyleSheet.create({
   // search field and chips rather than sizing to its rows.
   pickerExerciseList: {
     flex: 1,
+  },
+  pickerExerciseListContent: {
+    paddingBottom: 16,
   },
   pickerExerciseRow: {
     position: "relative",

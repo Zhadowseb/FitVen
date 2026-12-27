@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   Pressable,
-  ScrollView,
   Share,
   TouchableOpacity,
   View,
@@ -29,6 +28,7 @@ import MapPin from "@resources/Icons/UI-icons/MapPin";
 import Plus from "@resources/Icons/UI-icons/Plus";
 import ThreeDots from "@resources/Icons/UI-icons/ThreeDots";
 import {
+  PageScrollView,
   ThemedBottomSheet,
   ThemedConfirmModal,
   ThemedStateBlock,
@@ -381,7 +381,7 @@ export default function PublicProfilePage() {
     ];
 
     return (
-      <ScrollView
+      <PageScrollView
         style={styles.content}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -581,7 +581,7 @@ export default function PublicProfilePage() {
             </ThemedText>
           </View>
         ) : null}
-      </ScrollView>
+      </PageScrollView>
     );
   };
 

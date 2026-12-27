@@ -1,6 +1,6 @@
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, AppState, RefreshControl, ScrollView, TouchableOpacity, useColorScheme } from "react-native";
+import { Alert, AppState, RefreshControl, TouchableOpacity, useColorScheme } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useSQLiteContext } from "expo-sqlite";
 import { useTranslation } from "@localization";
@@ -16,7 +16,7 @@ import ExploreCarousel from "./Components/ExploreCarousel/ExploreCarousel";
 import SplitFan from "@resources/Components/SplitFan/SplitFan";
 import RecentWorkouts from "./Components/RecentWorkouts/RecentWorkouts";
 import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
-import { ThemedText, ThemedView } from "@resources/ThemedComponents";
+import { PageScrollView, ThemedText, ThemedView } from "@resources/ThemedComponents";
 import {
   askService,
   cheerService,
@@ -402,7 +402,7 @@ export default function HomePage() {
 
   return (
     <ThemedView safe={["top", "left", "right"]} style={styles.container}>
-      <ScrollView
+      <PageScrollView
         style={styles.content}
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
@@ -504,7 +504,7 @@ export default function HomePage() {
             onFreeWorkout={openNewWorkout}
           />
         )}
-      </ScrollView>
+      </PageScrollView>
 
       <StatusBar style="auto" />
     </ThemedView>

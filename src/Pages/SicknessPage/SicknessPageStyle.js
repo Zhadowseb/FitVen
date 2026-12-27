@@ -28,7 +28,8 @@ export default StyleSheet.create({
     lineHeight: 26,
   },
   // The bottom navigation is a sibling below this screen rather than an
-  // overlay, so the footer needs no safe-area inset of its own.
+  // overlay, so the footer needs no safe-area inset of its own. The workout
+  // bar does lie over the screen, and SicknessPage.js adds its room.
   footer: {
     paddingHorizontal: 18,
     paddingTop: 12,

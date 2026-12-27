@@ -13,7 +13,8 @@ export default {
     createWorkout: "Skapa pass",
   },
   player: {
-    set: "{exercise} · set {number} av {count}",
+    setPlace: "set {number} av {count}",
+    setPlaceShort: "set {number}",
     allDone: "Alla set klara",
     rest: "Vila",
     paused: "Pausad",

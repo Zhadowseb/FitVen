@@ -65,6 +65,8 @@ export default function useCardDrag() {
     // Of the page: what is seen of it, all of it, and where the cards begin.
     height: useSharedValue(0),
     content: useSharedValue(0),
+    // What the floating bar of a workout in progress covers of the bottom.
+    lift: useSharedValue(0),
     top: useSharedValue(0),
   };
   const values = useRef(v).current;
@@ -361,14 +363,14 @@ export default function useCardDrag() {
   // The page scrolls by itself while a card is held near its top or bottom.
   const scrollAtEdges = useCallback(({ timeSincePreviousFrame }) => {
     "worklet";
-    const { finger, now, scrollY, height, content } = values;
+    const { finger, now, scrollY, height, content, lift } = values;
 
     if (values.active.value !== DRAGS || !values.moved.value) {
       return;
     }
 
     const at = finger.value.inView + now.value.y - finger.value.y;
-    const push = edgePush(at - HEADER_HEIGHT, height.value - HEADER_HEIGHT);
+    const push = edgePush(at - HEADER_HEIGHT, height.value - HEADER_HEIGHT - lift.value);
 
     // A card that was picked up close to the edge waits for the finger to move.
     if (push === 0 || Math.abs(now.value.y - finger.value.y) < 6) {

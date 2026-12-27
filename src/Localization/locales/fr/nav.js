@@ -13,7 +13,8 @@ export default {
     createWorkout: "Créer une séance",
   },
   player: {
-    set: "{exercise} · série {number} sur {count}",
+    setPlace: "série {number} sur {count}",
+    setPlaceShort: "série {number}",
     allDone: "Toutes les séries faites",
     rest: "Repos",
     paused: "En pause",

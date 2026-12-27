@@ -13,7 +13,8 @@ export default {
     createWorkout: "Opprett økt",
   },
   player: {
-    set: "{exercise} · sett {number} av {count}",
+    setPlace: "sett {number} av {count}",
+    setPlaceShort: "sett {number}",
     allDone: "Alle sett er tatt",
     rest: "Pause",
     paused: "På pause",

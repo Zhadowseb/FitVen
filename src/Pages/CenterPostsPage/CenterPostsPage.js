@@ -1,5 +1,5 @@
 import { StatusBar } from "expo-status-bar";
-import { FlatList, TouchableOpacity, View, useColorScheme } from "react-native";
+import { TouchableOpacity, View, useColorScheme } from "react-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { useTranslation } from "@localization";
@@ -10,7 +10,7 @@ import { gymService, socialPostService } from "@services";
 import { Colors } from "@resources/GlobalStyling/colors";
 import ArrowLeft from "@resources/Icons/UI-icons/ArrowLeft";
 import ReportPostModal from "@resources/Components/ReportPostModal/ReportPostModal";
-import { ThemedStateBlock, ThemedText, ThemedView } from "@resources/ThemedComponents";
+import { PageFlatList, ThemedStateBlock, ThemedText, ThemedView } from "@resources/ThemedComponents";
 import WorkoutSummaryCard from "../FeedPage/Components/WorkoutSummaryCard/WorkoutSummaryCard";
 
 const PAGE_SIZE = 30;
@@ -153,7 +153,7 @@ export default function CenterPostsPage() {
           <ThemedStateBlock style={styles.loading} />
         </>
       ) : (
-        <FlatList
+        <PageFlatList
           data={ordered}
           keyExtractor={(post) => String(post.id)}
           ListHeaderComponent={header}

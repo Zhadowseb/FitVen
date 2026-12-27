@@ -1,6 +1,5 @@
 import {
   ActivityIndicator,
-  ScrollView,
   TouchableOpacity,
   useColorScheme,
   View,
@@ -36,6 +35,7 @@ import {
   normalizeMaxHeartRate,
 } from "../../Utils/heartRateUtils";
 import {
+  PageScrollView,
   ThemedButton,
   ThemedCard,
   ThemedDateWheelPicker,
@@ -390,7 +390,7 @@ export default function WorkoutTypesSettingsPage() {
         </View>
       </ThemedHeader>
 
-      <ScrollView
+      <PageScrollView
         style={styles.content}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -749,7 +749,7 @@ export default function WorkoutTypesSettingsPage() {
             {birthDateError}
           </ThemedText>
         ) : null}
-      </ScrollView>
+      </PageScrollView>
 
       <ThemedDateWheelPicker
         visible={birthDatePickerVisible}

@@ -1,7 +1,6 @@
 import { StatusBar } from "expo-status-bar";
 import {
   ActivityIndicator,
-  FlatList,
   RefreshControl,
   ScrollView,
   TextInput,
@@ -36,7 +35,7 @@ import Plus from "@resources/Icons/UI-icons/Plus";
 import Reorder from "@resources/Icons/UI-icons/Reorder";
 import Search from "@resources/Icons/UI-icons/Search";
 import Social from "@resources/Icons/UI-icons/Social";
-import { ThemedStateBlock, ThemedText, ThemedView } from "@resources/ThemedComponents";
+import { PageFlatList, ThemedStateBlock, ThemedText, ThemedView } from "@resources/ThemedComponents";
 import {
   CUSTOM_EXERCISE_PAGE_SIZE,
   CUSTOM_EXERCISE_SORTS,
@@ -975,7 +974,7 @@ export default function CustomExercisesPage({ route }) {
 
   return (
     <ThemedView safe={["top", "left", "right"]} style={styles.container}>
-      <FlatList
+      <PageFlatList
         style={styles.list}
         contentContainerStyle={styles.listContent}
         data={list.items}

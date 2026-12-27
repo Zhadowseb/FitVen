@@ -12,8 +12,9 @@ import { ThemedText } from "@resources/ThemedComponents";
  * Along the bottom while Home is edited: what was just done, with a way to undo it, and
  * under it snapping and the way to more widgets. `note` stays after Done until its time
  * is up. On or off is said with a word, a tick and the edge, not by colour alone.
+ * `lift` is what the floating bar of a workout in progress takes at the bottom.
  */
-export default function EditBar({ isOn, note, snap, onUndo, onSnap, onAdd }) {
+export default function EditBar({ isOn, lift = 0, note, snap, onUndo, onSnap, onAdd }) {
   const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
@@ -22,7 +23,7 @@ export default function EditBar({ isOn, note, snap, onUndo, onSnap, onAdd }) {
   const snapColor = snap ? theme.title : theme.quietText;
 
   return (
-    <View pointerEvents="box-none" style={styles.bar}>
+    <View pointerEvents="box-none" style={[styles.bar, lift > 0 && { bottom: styles.bar.bottom + lift }]}>
       {note ? (
         <View
           accessibilityLiveRegion="polite"

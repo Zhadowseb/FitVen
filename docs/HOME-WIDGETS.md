@@ -340,8 +340,10 @@ layout under it. The board measures its own width before it places anything, and
 card gets a `CardHolder`: its place, its guard, its tap. `editing` is one value for the
 whole board; with it on, nothing on a card answers.
 
-The cards sit in one scroll container, in one file. It becomes `PageScrollView`
-when the floating workout bar arrives, so the bar never covers the last card.
+The cards sit in one scroll container, in one file. It is an animated one, for the dragging,
+with `PageScrollView`'s room (`useRoomForWorkoutBar`), so the bar of a workout in progress
+never covers the last card. Undo, snapping and "+" are lifted by the same, and the page
+begins to scroll under a dragged card that much higher up.
 
 ## Editing Home
 

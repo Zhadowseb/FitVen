@@ -30,6 +30,7 @@ import EditHeader from "./Widgets/Editing/EditHeader";
 import useCardDrag from "./Widgets/Editing/useCardDrag";
 import HomeBoard from "./Widgets/HomeBoard/HomeBoard";
 import { useAuth } from "@contexts/AuthContext";
+import { useRoomForWorkoutBar, useWorkoutBarInset } from "@contexts/WorkoutBarInsetContext";
 import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
 import { ThemedText, ThemedView } from "@resources/ThemedComponents";
 import ChangeGymSheet from "@resources/Components/ChangeGymSheet/ChangeGymSheet";
@@ -72,6 +73,8 @@ export default function WidgetHome() {
   const isEditingRef = useRef(false);
   const wasEdited = useRef(false);
   const drag = useCardDrag();
+  // What the floating bar of a workout in progress covers of the page.
+  const workoutBar = useWorkoutBarInset();
   const { scrollRef } = drag;
   // `height` is what is seen of the page, `top` where the cards begin on it, and `covered`
   // what a sheet hides of the bottom. Where it is scrolled to is drag.v.scrollY.
@@ -112,7 +115,7 @@ export default function WidgetHome() {
         const y = scrollToCard(rect, {
           scrollY: seen(),
           height: page.height - HEADER_HEIGHT,
-          covered: Math.max(BAR_HEIGHT, page.covered),
+          covered: Math.max(BAR_HEIGHT + drag.v.lift.value, page.covered),
         });
 
         if (y !== null) {
@@ -165,6 +168,10 @@ export default function WidgetHome() {
 
   // Another tab, or another screen on top: it is over, as with Done.
   useFocusEffect(useCallback(() => end, [end]));
+
+  useEffect(() => {
+    drag.v.lift.value = workoutBar;
+  }, [drag, workoutBar]);
 
   useEffect(() => {
     drag.setActive(isEditing);
@@ -226,6 +233,18 @@ export default function WidgetHome() {
     }),
   };
 
+  // PageScrollView's own room, on a scroller the drag can move.
+  const room = useRoomForWorkoutBar(
+    useMemo(
+      () => [
+        styles.contentContainer,
+        styles.fill,
+        isEditing && { paddingBottom: 28 + Math.max(BAR_HEIGHT, sheetHeight) },
+      ],
+      [isEditing, sheetHeight]
+    )
+  );
+
   const showOverSheet = (covered) => {
     // From the bottom of the screen; the page ends above the menu.
     page.covered = covered === 0 ? 0 : covered - Math.max(0, windowHeight - page.bottom);
@@ -275,11 +294,7 @@ export default function WidgetHome() {
           <Animated.ScrollView
             ref={scrollRef}
             style={styles.content}
-            contentContainerStyle={[
-              styles.contentContainer,
-              styles.fill,
-              isEditing && { paddingBottom: 28 + Math.max(BAR_HEIGHT, sheetHeight) },
-            ]}
+            contentContainerStyle={room}
             onScroll={drag.onScroll}
             onContentSizeChange={(_width, height) => {
               drag.v.content.value = height;
@@ -373,6 +388,7 @@ export default function WidgetHome() {
         {isEditing ? <EditHeader onDone={end} /> : null}
         <EditBar
           isOn={isEditing}
+          lift={workoutBar}
           note={editing.note}
           snap={layout?.snap !== false}
           onUndo={editing.undo}

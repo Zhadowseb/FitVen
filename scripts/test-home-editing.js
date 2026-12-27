@@ -341,6 +341,34 @@ function edges() {
   for (let frame = 0; frame < 900; frame++) frames.each({ timeSincePreviousFrame: 16.7 });
   assert.equal(v.scrollY.value, 400, "and stops at the end of it");
   finger.lift(false);
+
+  // With a workout's bar over the bottom it begins that much higher up.
+  const scrollsAt = (lift, inView) => {
+    v.lift.value = lift;
+    v.scrollY.value = 0;
+
+    const held = touch(page.holder("start-start"), { y: 300 });
+
+    held.move(0, 10);
+    held.move(0, inView - 60 - y - 30);
+    frames.each({ timeSincePreviousFrame: 16.7 });
+    held.lift(false);
+    return v.scrollY.value > 0;
+  };
+
+  assert.equal(scrollsAt(0, 390), false);
+  assert.equal(scrollsAt(72, 390), true);
+
+  // Dropped on the last row, the page has grown to hold it and it is the last card.
+  v.lift.value = 72;
+  v.scrollY.value = 0;
+
+  const low = touch(page.holder("friends-start"));
+
+  low.move(0, 10);
+  low.move(0, 700);
+  low.lift();
+  assert.equal(page.draw().kinds().at(-1), "friends");
   frames.scrolled.length = 0;
   frames.each({ timeSincePreviousFrame: 16.7 });
   assert.deepEqual(frames.scrolled, []);

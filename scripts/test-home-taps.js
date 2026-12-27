@@ -157,7 +157,7 @@ function severalOfAKind() {
 }
 
 function seeAllFriends() {
-  const people = [{ id: "b", displayName: "Sam", activityState: "rest" }];
+  const people = ["b", "c", "d", "e", "f"].map((id) => ({ id, displayName: id, activityState: "rest" }));
   const page = homeWith({ kind: "friends", size: "W" }, null, [], { people });
 
   page.button(translate("common.seeAll")).props.onPress();

@@ -124,8 +124,12 @@ Five names, and they are not interchangeable:
   `src/Resources/ThemedComponents/ThemedBottomNavigation.js` and
   `src/Resources/Components/StartWorkoutSheet.js` — not in `src/Pages/`. The
   navigation is mounted in `App.js` outside the navigator. The workout in
-  progress is the bar above its tabs (`Resources/Components/WorkoutPlayerBar/`),
-  and its pause goes through `Services/workoutPlayerService.js` to whoever
+  progress is the bar above its tabs (`Resources/Components/WorkoutPlayerBar/`).
+  It floats over the screens, so a page's own vertical scroller is a
+  `PageScrollView` or a `PageFlatList` (`Resources/ThemedComponents/PageScroll.js`)
+  or a `ThemedKeyboardProtection`, which end clear of it, and whatever a page
+  pins to the bottom lifts by `useWorkoutBarInset()`; `npm test` fails on a plain
+  one. The bar's pause goes through `Services/workoutPlayerService.js` to whoever
   keeps that workout's clock.
 - The run screen is split, but only its pure parts. `Run.js` is still ~4,500
   lines because the Bluetooth hooks and the run-tracking calls are wired into
