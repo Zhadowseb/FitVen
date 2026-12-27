@@ -47,6 +47,7 @@ import {
   resolveSideBySideCloudId,
   resolveWorkoutTypeInstanceCloudLocalId,
 } from "./cloudSync/cloudSyncShared";
+import { queueCloudDeletesUnder } from "./cloudSync/ownDeletes";
 import { syncDaysInBackground } from "./cloudSync/daySync";
 import { syncExerciseInstancesInBackground } from "./cloudSync/exerciseInstanceSync";
 import { syncMesocyclesInBackground } from "./cloudSync/mesocycleSync";
@@ -1270,6 +1271,8 @@ export async function deleteProgram(db, programId) {
       });
     }
 
+    // While the rows can still be read.
+    await queueCloudDeletesUnder(db, "program", programId);
     await programRepository.deleteSetsByProgram(db, programId);
     await programRepository.deleteExercisesByProgram(db, programId);
     await programRepository.deleteRunsByProgram(db, programId);
@@ -1545,6 +1548,8 @@ export async function deleteMesocycle(db, mesocycleId) {
       });
     }
 
+    // While the rows can still be read.
+    await queueCloudDeletesUnder(db, "mesocycle", mesocycleId);
     await programRepository.deleteSetsByMesocycle(db, mesocycleId);
     await programRepository.deleteExercisesByMesocycle(db, mesocycleId);
     await programRepository.deleteRunsByMesocycle(db, mesocycleId);
@@ -1727,6 +1732,8 @@ export async function deleteMicrocycle(db, microcycleId) {
       });
     }
 
+    // While the rows can still be read.
+    await queueCloudDeletesUnder(db, "microcycle", microcycleId);
     await programRepository.deleteSetsByMicrocycle(db, microcycleId);
     await programRepository.deleteExercisesByMicrocycle(db, microcycleId);
     await programRepository.deleteRunsByMicrocycle(db, microcycleId);

@@ -9,6 +9,7 @@ import { notifyWorkoutDataChanged } from "@utils/workoutDataEvents";
 import { createStartedFromCloudColumn } from "@utils/startedFrom";
 import {
   acceptLocalIdMatch,
+  isConfirmedCloudDelete,
   normalizeDeletedAt,
   normalizeSyncId,
   normalizeSyncVersion,
@@ -30,15 +31,16 @@ import {
   getAuthenticatedUserId,
   getComparableWorkoutTypeInstanceSnapshot,
   isCloudSnapshotDeleted,
+  isLeftoverCloudDelete,
   normalizeOptionalInteger,
   parseCloudDayId,
   parseCloudWorkoutTypeInstanceId,
-  resolveCloudDeleteRequestedAt,
   resolveSideBySideCloudId,
   resolveWorkoutTypeInstanceCloudLocalId,
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
+import { loadQueuedDeletes, loadRowsUnder } from "./ownDeletes";
 import { syncDaysWithCloud } from "./daySync";
 import { isWorkoutTypeMissingFromCloudError } from "@utils/cloudWorkoutTypeCatalog";
 
@@ -58,6 +60,7 @@ const startedFromColumn = createStartedFromCloudColumn({
 export async function processQueuedWorkoutTypeInstanceDeletes(db, userId) {
   const queuedDeletes =
     await programRepository.getQueuedWorkoutTypeInstanceDeletes(db);
+  const ownDeletes = queuedDeletes.length ? await loadQueuedDeletes(db) : null;
   let deletedCount = 0;
 
   for (const queuedDelete of queuedDeletes) {
@@ -69,11 +72,7 @@ export async function processQueuedWorkoutTypeInstanceDeletes(db, userId) {
         queuedDelete.cloud_workout_type_instance_id
       ),
       syncId: normalizeSyncId(queuedDelete.sync_id),
-      legacyLocalId: normalizeOptionalInteger(
-        queuedDelete.remote_local_workout_type_instance_id,
-        null
-      ),
-      legacyLocalIdColumn: "local_workout_type_instance_id",
+      ownDeletes,
       deletedAt: normalizeDeletedAt(queuedDelete.deleted_at),
       syncVersion: normalizeSyncVersion(queuedDelete.sync_version, 0),
     });
@@ -259,7 +258,7 @@ async function reconcileWorkoutTypeInstancesFromCloud(db, userId) {
     return data;
   });
 
-  await claimCloudWatchers({
+  const watchedIds = await claimCloudWatchers({
     userId,
     tableName: WORKOUT_TYPE_INSTANCE_CLOUD_TABLE,
     cloudRecords: cloudWorkouts,
@@ -344,6 +343,24 @@ async function reconcileWorkoutTypeInstancesFromCloud(db, userId) {
       const comparableCloudWorkout =
         getComparableWorkoutTypeInstanceSnapshot(cloudWorkout);
 
+      // Deleted, and gone from here with its parent: only let go of it.
+      if (
+        !parentDay &&
+        isLeftoverCloudDelete({
+          cloudRow: cloudWorkout,
+          watchedIds,
+          localRow:
+            localWorkoutsBySyncId.get(cloudSyncId) ??
+            localWorkoutsByCloudId.get(cloudWorkoutTypeInstanceId),
+        })
+      ) {
+        pendingDeletionAcks.push({
+          userId,
+          tableName: WORKOUT_TYPE_INSTANCE_CLOUD_TABLE,
+          cloudId: cloudWorkoutTypeInstanceId,
+        });
+      }
+
       if (
         cloudWorkoutTypeInstanceId === null ||
         localWorkoutTypeInstanceId === null ||
@@ -366,12 +383,15 @@ async function reconcileWorkoutTypeInstancesFromCloud(db, userId) {
         null;
 
       if (isCloudSnapshotDeleted(cloudWorkout)) {
-        pendingDeletionAcks.push({
+        const deletionAck = {
           userId,
           tableName: WORKOUT_TYPE_INSTANCE_CLOUD_TABLE,
           cloudId: cloudWorkoutTypeInstanceId,
-          deleteRequestedAt: resolveCloudDeleteRequestedAt(cloudWorkout),
-        });
+        };
+
+        if (isConfirmedCloudDelete(cloudWorkout)) {
+          pendingDeletionAcks.push(deletionAck);
+        }
 
         if (localWorkout) {
           if (
@@ -380,6 +400,11 @@ async function reconcileWorkoutTypeInstancesFromCloud(db, userId) {
             continue;
           }
 
+          deletionAck.removedRows = await loadRowsUnder(
+            db,
+            "workout",
+            localWorkout.workout_id
+          );
           await deleteLocalWorkoutHierarchy(db, localWorkout.workout_id);
           downloadedCount += 1;
         }
