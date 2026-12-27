@@ -44,9 +44,13 @@ let requests = 0;
 let failAt = 0;
 const requestCount = () => requests;
 const failNextWrite = (nth) => { failAt = nth; };
+// The writes to the person's own rows; which phone holds what is not one.
+let writes = 0;
+const writeCount = () => writes;
 
 function runQuery(table, query) {
   requests += 1;
+  if (query.op !== "select" && table !== WATCHERS) writes += 1;
   if (query.op !== "select" && failAt > 0 && (failAt -= 1) === 0) {
     failAt = Infinity;
     return { data: null, error: { message: "no connection" } };
@@ -230,6 +234,17 @@ function openPhone() {
   };
 }
 
+/**
+ * A phone whose database the app's own start-up has been through, with the
+ * triggers that keep cloud_id. Without them a row that points at the wrong
+ * cloud row in one of its two columns goes unseen.
+ */
+async function startPhone() {
+  const db = openPhone();
+  await load("src/Database/db.js").initializeDatabase(db);
+  return db;
+}
+
 const fullSync = (db) => enqueueSync(() => programService.syncSetsWithCloud(db));
 
 // The services sync in the background. Each round lets what is queued finish
@@ -275,6 +290,6 @@ const cloudRow = (table, id) => rows(table).find((row) => row.id === id);
 
 module.exports = {
   OLD_VERSION, WATCHERS, cloud, cloudRow, enqueueSync, failNextWrite, fullSync, load, localExercises, localNames,
-  openPhone, openWorkout, prepareWorkoutForSummaryPost, programService, requestCount, rows,
-  seedWorkout, settle, usePhone, weightliftingService,
+  openPhone, openWorkout, startPhone, prepareWorkoutForSummaryPost, programService, requestCount, rows,
+  seedWorkout, settle, usePhone, weightliftingService, writeCount,
 };
