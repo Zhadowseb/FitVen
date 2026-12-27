@@ -90,6 +90,28 @@ export async function getRowsSharingLink(db, tableName, localId) {
   );
 }
 
+export async function getRow(db, tableName, localId) {
+  const { table, id } = TABLES[tableName];
+  return db.getFirstAsync(`SELECT * FROM "${table}" WHERE ${id} = ?;`, [localId]);
+}
+
+/** The table under this one, and the column there that names its cloud row; or null. */
+export function getChildTable(tableName) {
+  const { child, cloudId } = TABLES[tableName];
+  return child ? { tableName: child, parentColumn: cloudId } : null;
+}
+
+/** What lies directly under a row on this phone. */
+export async function getChildren(db, tableName, localId) {
+  const { child } = TABLES[tableName];
+
+  return child
+    ? db.getAllAsync(`SELECT * FROM "${TABLES[child].table}" WHERE ${TABLES[child].parentId} = ?;`, [
+        localId,
+      ])
+    : [];
+}
+
 /** The cloud row that the row's parent on this phone points at, or null. */
 export async function getParentCloudId(db, tableName, localId) {
   const { table, id, parent, parentId } = TABLES[tableName];
