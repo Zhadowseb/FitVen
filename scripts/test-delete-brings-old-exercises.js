@@ -10,7 +10,7 @@
 const assert = require("assert");
 const {
   OLD_VERSION, WATCHERS, cloud, cloudRow, enqueueSync, fullSync, localExercises, localNames,
-  openPhone, openWorkout, prepareWorkoutForSummaryPost, programService, rows,
+  startPhone, openWorkout, prepareWorkoutForSummaryPost, programService, rows,
   seedWorkout, settle, weightliftingService,
 } = require("./lib/syncPhones");
 
@@ -25,7 +25,7 @@ async function quickStart({ takenOverByOlderBuild = false } = {}) {
   seedWorkout({ id: OLD_WORKOUT, number: 3, date: "2030-01-01", exercises: [[21, "Exercise B", 10], [22, "Exercise C", 5]] });
   seedWorkout({ id: RECENT_WORKOUT, number: 40, date: "2030-01-02", exercises: [[24, "Exercise A", 30], [25, "Exercise B", 20]] });
 
-  const db = openPhone();
+  const db = await startPhone();
   await fullSync(db);
   await settle();
 
@@ -185,7 +185,7 @@ async function main() {
     cloud.tables = {};
     seedWorkout({ id: OLD_WORKOUT, number: 2, date: "2030-01-01", exercises: [[21, "Exercise B", 10]] });
     seedWorkout({ id: RECENT_WORKOUT, number: 40, date: "2030-01-02", exercises: [] });
-    const db = openPhone();
+    const db = await startPhone();
     await fullSync(db);
     await settle();
     db.sqlite.exec("DELETE FROM Workout_Type_Instance WHERE workout_id > 1");
