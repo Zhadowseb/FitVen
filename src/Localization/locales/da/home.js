@@ -200,6 +200,10 @@ export default {
   },
   // The cards on Home (docs/HOME-WIDGETS.md).
   widgets: {
+    centre: "Dit center",
+    emptyTitle: "Her er tomt",
+    emptyBody: "Vælg de widgets, du vil se på Hjem.",
+    add: "Tilføj widget",
     // In place of a card that failed; the rest of Home is still there.
     cardFailed: "Kortet kan ikke vises lige nu.",
   },

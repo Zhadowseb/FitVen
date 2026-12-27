@@ -6,7 +6,8 @@ import ErrorGuard from "@resources/Components/ErrorGuard";
 import { Colors } from "@resources/GlobalStyling/colors";
 import { ThemedText } from "@resources/ThemedComponents";
 
-function FailedCard({ width, height }) {
+/** The quiet card in place of one that cannot be shown. */
+export function FailedCard({ width, height }) {
   const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;

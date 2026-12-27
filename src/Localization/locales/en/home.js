@@ -210,6 +210,10 @@ export default {
   },
   // The cards on Home (docs/HOME-WIDGETS.md).
   widgets: {
+    centre: "Your centre",
+    emptyTitle: "It's empty here",
+    emptyBody: "Choose the widgets you want to see on Home.",
+    add: "Add widget",
     // In place of a card that failed; the rest of Home is still there.
     cardFailed: "This card can't be shown right now.",
   },

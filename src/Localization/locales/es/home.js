@@ -210,6 +210,10 @@ export default {
   },
   // The cards on Home (docs/HOME-WIDGETS.md).
   widgets: {
+    centre: "Tu gimnasio",
+    emptyTitle: "Aquí no hay nada",
+    emptyBody: "Elige los widgets que quieres ver en Inicio.",
+    add: "Añadir widget",
     // In place of a card that failed; the rest of Home is still there.
     cardFailed: "Esta tarjeta no se puede mostrar ahora.",
   },

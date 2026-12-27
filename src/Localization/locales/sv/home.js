@@ -210,6 +210,10 @@ export default {
   },
   // The cards on Home (docs/HOME-WIDGETS.md).
   widgets: {
+    centre: "Ditt gym",
+    emptyTitle: "Här är det tomt",
+    emptyBody: "Välj de widgetar du vill se på Hem.",
+    add: "Lägg till widget",
     // In place of a card that failed; the rest of Home is still there.
     cardFailed: "Kortet kan inte visas just nu.",
   },

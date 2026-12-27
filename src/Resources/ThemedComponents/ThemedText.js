@@ -1,4 +1,6 @@
+import { useContext } from "react"
 import {Text, useColorScheme} from "react-native"
+import { CardTextContext } from "@contexts/CardTextContext"
 import { Colors } from "../GlobalStyling/colors"
 import { Typography } from "../GlobalStyling/typography"
 
@@ -13,9 +15,12 @@ const ThemedText = ( {type, size, setColor, style, ...props} ) => {
 
     const colorScheme = useColorScheme()
     const theme = Colors[colorScheme] ?? Colors.light
+    // Only inside a card on Home, whose height has a limit.
+    const maxFontSizeMultiplier = useContext(CardTextContext)
 
     return (
         <Text 
+            maxFontSizeMultiplier={maxFontSizeMultiplier}
             style={
                 [type ? Typography[type] : null,
                     { color: setColor ? setColor : theme.text },

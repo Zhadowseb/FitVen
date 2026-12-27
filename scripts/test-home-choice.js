@@ -322,6 +322,95 @@ async function keeping() {
   phoneWorks = true;
 }
 
+async function picking() {
+  phone.clear();
+
+  const { startLayout } = loadAppModule("src/Utils/homeLayout.js");
+  const { START_LAYOUTS, DEFAULT_START_LAYOUT } = loadAppModule("src/Utils/homeStartLayouts.js");
+  // Each is the app started again, with nothing in its memory.
+  const start = () => {
+    // Stubbing empties what the loader has loaded.
+    loadAppModule.stubModule("expo-constants", { __esModule: true, default: constants });
+    return loadAppModule("src/Services/homeLayoutService.js");
+  };
+  const me = { userId: "account-a" };
+  const other = { userId: "account-b" };
+  const at = (who) => ({ ...who, width: 360 });
+  const same = async (layouts, who, name) =>
+    assert.deepEqual(await quietly(() => layouts.loadHomeLayout(at(who))), startLayout(360, name), name);
+  const mine = { v: 1, width: 360, snap: true, items: [{ id: "mine", kind: "total", size: "S", col: "left", y: 16 }] };
+
+  assert.deepEqual(Object.keys(START_LAYOUTS).sort(), ["own", "standard"]);
+  assert.equal(DEFAULT_START_LAYOUT, "standard");
+  assert.notDeepEqual(startLayout(360, "own"), startLayout(360, "standard"));
+
+  // Kept before Home is drawn, even by somebody who does not wait for the answer.
+  let layouts = start();
+  const answer = layouts.chooseStartLayout("own", me);
+  const drawn = layouts.loadHomeLayout(at(me));
+
+  assert.equal(await answer, "kept");
+  assert.deepEqual(await drawn, startLayout(360, "own"));
+
+  // The app closed between the choice and Home; and the other account picks for itself.
+  layouts = start();
+  await same(layouts, me, "own");
+  await same(layouts, other, "standard");
+  assert.equal(await layouts.chooseStartLayout("standard", other), "kept");
+  await same(layouts, me, "own");
+
+  // Only the name is kept, so a better Standard reaches whoever picked it.
+  assert.deepEqual(JSON.parse(phone.get("fitven.home.layout.account-b")), { v: 1, start: "standard" });
+
+  // Picked twice: the last one.
+  assert.equal(await layouts.chooseStartLayout("standard", me), "kept");
+  await same(layouts, me, "standard");
+  await Promise.all([layouts.chooseStartLayout("standard", me), layouts.chooseStartLayout("own", me)]);
+  await same(layouts, me, "own");
+
+  // A layout of one's own stays, unless the person chooses to lose it.
+  await layouts.saveHomeLayout(mine, me);
+  assert.equal(await layouts.chooseStartLayout("standard", me), "already");
+  assert.equal((await layouts.loadHomeLayout(at(me))).items[0].id, "mine");
+  await layouts.saveHomeLayout({ ...mine, items: [] }, me);
+  assert.equal(await layouts.chooseStartLayout("standard", me), "already", "an emptied Home is one's own too");
+  assert.equal(await layouts.chooseStartLayout("standard", { ...me, replace: true }), "kept");
+  await same(layouts, me, "standard");
+
+  // The phone will not keep it: shown all the same, and kept when the phone can.
+  phone.clear();
+  phoneWorks = false;
+  assert.equal(await quietly(() => layouts.chooseStartLayout("own", me)), "memory");
+  await same(layouts, me, "own");
+  assert.equal(phone.size, 0);
+  phoneWorks = true;
+  await same(layouts, me, "own");
+  await same(start(), me, "own");
+
+  // It could not even be read, and there was one: that one wins when it can be.
+  phone.clear();
+  await layouts.saveHomeLayout(mine, me);
+  phoneWorks = false;
+  assert.equal(await quietly(() => layouts.chooseStartLayout("own", me)), "memory");
+  phoneWorks = true;
+  assert.equal((await layouts.loadHomeLayout(at(me))).items[0].id, "mine");
+
+  // A newer app's layout is never written over.
+  const newer = '{"v":2,"cards":{}}';
+
+  phone.set("fitven.home.layout.account-a", newer);
+  assert.equal(await layouts.chooseStartLayout("own", me), "kept");
+  assert.equal(phone.get("fitven.home.layout.account-a"), newer);
+  await same(layouts, me, "own");
+
+  // A deleted account leaves nothing, not in memory either.
+  phoneWorks = false;
+  await quietly(() => layouts.chooseStartLayout("own", other));
+  phoneWorks = true;
+  await layouts.deleteHomeLayout(other);
+  await same(layouts, other, "standard");
+}
+
 /* ---------------------------------------------------------------- the wiring -- */
 
 function wiring() {
@@ -387,6 +476,7 @@ function guarding() {
   rules();
   await choosing();
   await keeping();
+  await picking();
   wiring();
   guarding();
   console.log("Home choice: old until launch, the old one after two failed starts, one layout for each account.");

@@ -13,9 +13,12 @@ import {
   tidy,
 } from "./homeBoard";
 import { DEFAULT_START_LAYOUT, START_LAYOUTS } from "./homeStartLayouts";
-import { boxOf, isKnownKind } from "./homeWidgets";
+import { boxOf, cardTextScale, isKnownKind } from "./homeWidgets";
 
 export const LAYOUT_VERSION = 1;
+
+/** What is kept when somebody picks a start layout: its name, until they change it. */
+export const pickedStart = (name) => ({ v: LAYOUT_VERSION, start: name });
 
 const isObject = (value) =>
   value !== null && typeof value === "object" && !Array.isArray(value);
@@ -45,6 +48,8 @@ function readItem(item) {
  * - "none": nothing, or nothing that can be read: Home shows the start layout;
  * - "newer": written by a later version of the app. It is not used and must not
  *   be written over;
+ * - "start": somebody picked a start layout and has changed nothing since; `start`
+ *   is its name;
  * - "ok", with the `layout`. No items is a Home somebody emptied, not "none".
  */
 export function readLayout(stored) {
@@ -67,7 +72,9 @@ export function readLayout(stored) {
   }
 
   if (!Array.isArray(layout.items)) {
-    return { status: "none", layout: null };
+    return typeof layout.start === "string"
+      ? { status: "start", layout: null, start: layout.start }
+      : { status: "none", layout: null };
   }
 
   const ids = new Set();
@@ -141,12 +148,12 @@ function placeAt(rect, width) {
   return { col: "free", x: (rect.x - EDGE) / (width - 2 * EDGE - rect.w) };
 }
 
-function rectsAt(items, width) {
+function rectsAt(items, width, text) {
   const rects = [];
   const lost = [];
 
   for (const item of items) {
-    const { w, h } = boxOf(item, width);
+    const { w, h } = boxOf(item, width, text);
     const rect = { id: item.id, x: leftOf(item, w, width), y: item.y, w, h };
 
     if (Number.isFinite(item.y)) {
@@ -165,9 +172,9 @@ function rectsAt(items, width) {
 }
 
 /**
- * The same layout on another width: every card follows the ones above it, which
- * can have become taller or shorter. Cards side by side have the same ones above
- * them, so they stay level.
+ * The same layout on another width or with text of another size: every card follows
+ * the ones above it, which can have become taller or shorter. Cards side by side
+ * have the same ones above them, so they stay level.
  */
 function followHeights(before, after) {
   const height = new Map(after.map((rect) => [rect.id, rect]));
@@ -196,20 +203,22 @@ function followHeights(before, after) {
   return after;
 }
 
-/** Where the shown cards stand on a page this wide. */
-export function toRects(layout, width, away = []) {
+/** Where the shown cards stand on a page this wide, with text this large. */
+export function toRects(layout, width, away = [], text = 1) {
   const items = shownItems(layout, away);
-  let rects = rectsAt(items, width);
+  const keptWidth = Number.isFinite(layout.width) && layout.width > 0 ? layout.width : width;
+  const keptText = cardTextScale(layout.text);
+  let rects = rectsAt(items, width, text);
 
-  if (Number.isFinite(layout.width) && layout.width > 0 && layout.width !== width) {
-    rects = followHeights(rectsAt(items, layout.width), rects);
+  if (keptWidth !== width || keptText !== text) {
+    rects = followHeights(rectsAt(items, keptWidth, keptText), rects);
   }
 
   return layout.snap ? tidy(rects, width) : clearOverlaps(rects, null);
 }
 
 /** The layout with the cards where `rects` has them, in reading order. */
-export function withPlaces(layout, rects, width) {
+export function withPlaces(layout, rects, width, text = 1) {
   const places = new Map(rects.map((rect) => [rect.id, rect]));
   const items = layout.items.map((item) => {
     const rect = isKnownKind(item.kind) ? places.get(item.id) : null;
@@ -232,5 +241,5 @@ export function withPlaces(layout, rects, width) {
     return ya === yb ? (at(a)?.x ?? 0) - (at(b)?.x ?? 0) : ya - yb;
   });
 
-  return { ...layout, v: LAYOUT_VERSION, width, items };
+  return { ...layout, v: LAYOUT_VERSION, width, text, items };
 }

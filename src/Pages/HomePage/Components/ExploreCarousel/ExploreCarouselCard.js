@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Image, TouchableOpacity, View, useColorScheme } from "react-native";
 
-import styles from "./ExploreCarouselCardStyle";
+import styles, { cardHeightFor } from "./ExploreCarouselCardStyle";
+import { useCardTextScale } from "@contexts/CardTextContext";
 import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
 import { ThemedText } from "@resources/ThemedComponents";
 
@@ -31,6 +32,7 @@ export default function ExploreCarouselCard({
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
   const isLight = colorScheme === "light";
+  const height = cardHeightFor(useCardTextScale());
   // Which picture failed, rather than whether: a new one (a poster's link is
   // signed afresh on every load) gets its own try.
   const imageKey = typeof image === "number" ? image : image?.uri ?? null;
@@ -43,7 +45,7 @@ export default function ExploreCarouselCard({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
-      style={[styles.card, { backgroundColor: theme.cardBackground, borderColor: theme.cardBorder }]}
+      style={[styles.card, { height, backgroundColor: theme.cardBackground, borderColor: theme.cardBorder }]}
     >
       <View style={[styles.media, { backgroundColor: withAlpha(tone, isLight ? 0.12 : 0.16) }]}>
         {showImage ? (
@@ -90,10 +92,11 @@ export default function ExploreCarouselCard({
 export function ExploreCarouselCardPlaceholder() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
+  const height = cardHeightFor(useCardTextScale());
   const bar = { backgroundColor: withAlpha(theme.title, 0.07) };
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.cardBackground, borderColor: theme.cardBorder }]}>
+    <View style={[styles.card, { height, backgroundColor: theme.cardBackground, borderColor: theme.cardBorder }]}>
       <View style={[styles.media, { backgroundColor: withAlpha(theme.title, 0.04) }]} />
       <View style={styles.body}>
         <View style={[styles.line, styles.kickerLine]}>

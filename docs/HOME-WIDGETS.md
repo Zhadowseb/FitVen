@@ -28,6 +28,7 @@ One JSON object per account.
 |---|---|
 | `v` | The format's version. It goes up only when an older app could not read the new one; a new kind, look or field does not raise it. |
 | `width` | How wide Home was when this was saved. Used only to fit the layout to another width, never to place a card. |
+| `text` | How large the text was when this was saved, 1 to 1.3. Used like `width`, and 1 when missing. |
 | `snap` | Snapping on or off. On when missing. |
 | `items` | The order the cards are read in: top to bottom, then left to right. An empty list is a Home somebody emptied; no layout at all means the start layout. |
 | `id` | Unique in the layout and never reused. |
@@ -41,15 +42,32 @@ One JSON object per account.
 | `y` | Points from the top of the page. Order alone cannot say that a card stands beside the second one and not the first, or keep the gaps snapping leaves alone when it is off. |
 
 **The start layouts** are the same format, by name, in
-`src/Utils/homeStartLayouts.js`, with the name of the default one. Any number can be
-there. Picking one is keeping it as the person's own:
-`saveHomeLayout(startLayout(width, name), { userId })`. The one there now is
-temporary and not approved.
+`src/Utils/homeStartLayouts.js`, with the name of the default one. There are two:
+`standard` and `own` ("Build your own"). What is in them is temporary and not
+approved. A name that has been in the shop is never renamed or removed.
 
-**On another width** the columns and `x` follow the phone. `y` is adjusted for
+**Picking one** is `homeLayoutService.chooseStartLayout(name, { userId })`. Home is
+drawn after it has answered:
+
+| Answer | |
+|---|---|
+| `"kept"` | Written down. |
+| `"already"` | The account has a layout of its own on this phone, an emptied one too. It stays. Only when the person chooses to lose it: `replace: true`. |
+| `"memory"` | The phone would not write it. Home shows it for as long as the app is open, and tries again each time it reads the layout. |
+
+What is written is the name, `{ "v": 1, "start": "standard" }`, in the layout's own
+place. So whoever picked "Build your own" never gets Standard because nothing was
+kept, and whoever picked Standard gets a better one the day it changes. The first
+change they make themselves writes the whole layout, and from then on nothing in the
+app changes it. Without a choice nothing is written, and Home shows the default.
+
+A choice made while the account has the old Home (`homeChoiceService.decideHome`
+answers `"old"`) would not be seen. Whoever asks for it asks that first.
+
+**On another width or with text of another size** the columns and `x` follow the phone. `y` is adjusted for
 the cards above that became taller or shorter, and the layout is then tidied
-(snapping on) or only freed of overlaps (off). At the width it was saved at, it
-comes back exactly as it stood.
+(snapping on) or only freed of overlaps (off). At the width and the text size it
+was saved at, it comes back exactly as it stood.
 
 **What the app does not know, it keeps:**
 
@@ -104,6 +122,12 @@ A card draws. It does not load, navigate, save or know where it stands.
 - No `Pressable`, `Touchable`, `Button` or `hitSlop` inside. Cards are moved on
   the UI thread, where those answer at the wrong place. The card's holder has the
   one tap.
+- **Text follows the phone's text size up to 1.3** (`MAX_CARD_TEXT`), and stays at 1.3
+  above it. That is a known limit, not something forgotten: past it a row of faces or
+  the rail breaks sideways, where a taller card does not help. The large cards grow
+  taller with it (`tall` in `src/Utils/homeWidgets.js`), except the split's; `ThemedText`
+  takes the limit from the holder. The five small cards keep their height and size
+  their own text by the same limit.
 - Colours are looked up from the theme in the component body, never in a
   `*Style.js`. Texts come from `@localization`, numbers from `formatNumber`.
 - The same card can be on the screen twice: an id inside an Svg is unique per
@@ -153,13 +177,27 @@ half width for now.
 ### The large cards
 
 `friends`, `now` (Training now), `quick` (the split), `center`, `explore`, `days`,
-`steps` and `note` follow the same rules, with three differences:
+`steps` and `note` follow the same rules, with a few differences:
 
 - They have no `look`.
-- Some have more than one place to tap. How they get their taps is settled when
-  the dragging has been measured, and written here then.
-- `now`, and `steps` on a phone without a step count, can be **away**: not shown and
-  taking no room, but kept in the layout like an unknown kind.
+- Some have more than one place to tap, and bring those themselves. How they work
+  while cards can be moved is settled when the dragging has been measured.
+- They get `home`, what the page has loaded (`useHomeData`), and draw parts that load
+  or navigate by themselves. `center` is the exception: it gets `state` and `data`
+  like a small card, and its holder has the tap.
+
+A kind can be **away**: not shown and taking no room, but kept in the layout like an
+unknown kind (`kindsAway` in `src/Utils/homeCards.js`). `steps` is on a phone without a
+step count, `center` when no centre is chosen, and every kind this version has no
+component for (`Widgets/homeCards.js`).
+
+`center`'s `data` is `{ gymId, name, photo, users }`. While it is on Home, the Explore
+rail leaves out its own card for the centre.
+
+**Not settled:** `now` is in the format and never drawn; whether it is to be there is
+the owner's to say. `days` waits for its drawing. `steps` with Health Connect missing is
+**not drawn**: the text and the two ways on are taller than the card and stick out
+under it.
 
 **Who is training now.** A friend is shown until six hours have been trained, or
 six hours have gone since the workout last changed, whichever comes first
@@ -185,9 +223,11 @@ answer to itself. The card must get that one, not ask again: two answers could
 disagree about the same clock. The smallest way is a context the bar fills in, like
 `WorkoutBarInsetContext` on the branch that lets the bar float.
 
-**`quick` without a split** has nothing to show. Home today shows "Recent workouts"
-there, or one card before the first workout (`Components/RecentWorkouts`); neither
-is made for the fan's fixed height. Not decided.
+**`quick` without a split** is Train's own box, where a split is chosen, in the middle of
+the fan's height. Its button opens Train.
+
+**`tip` (a short tip): reserved, not drawn yet.** The first one is to say that holding a
+card edits Home. The app does not know the kind.
 
 ## Old or new
 
@@ -215,6 +255,13 @@ With no card drawn (`isEmptyHome` in `src/Utils/homeLayout.js`), Home shows the
 prototype's empty card with "Add widget". Otherwise the add button comes when a
 card is lifted, and an empty Home has none to lift. An empty layout is a choice
 that is kept, never a reason to show the start layout.
+
+`WidgetHome.js` is the page: the top is fixed, and `Widgets/HomeBoard` draws the
+layout under it. The board measures its own width before it places anything, and every
+card gets a `CardHolder`: its place, its guard, its tap. `editing` is one value for the
+whole board; with it on, nothing on a card answers, and each holder has a corner for
+the remove button and one for the gear. Nothing turns it on yet, and "Add widget"
+comes with the page it opens.
 
 The cards sit in one scroll container, in one file. It becomes `PageScrollView`
 when the floating workout bar arrives, so the bar never covers the last card.

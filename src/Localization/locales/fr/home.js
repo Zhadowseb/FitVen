@@ -210,6 +210,10 @@ export default {
   },
   // The cards on Home (docs/HOME-WIDGETS.md).
   widgets: {
+    centre: "Ta salle",
+    emptyTitle: "C'est vide ici",
+    emptyBody: "Choisis les widgets que tu veux voir sur l'accueil.",
+    add: "Ajouter un widget",
     // In place of a card that failed; the rest of Home is still there.
     cardFailed: "Impossible d’afficher cette carte pour le moment.",
   },

@@ -31,7 +31,11 @@ export default StyleSheet.create({
     fontWeight: "800",
     fontVariant: ["tabular-nums"],
   },
+  // Gives way first when there is no room, and then the zone's name: the numbers
+  // are whole and the arrow stays on the card.
   unit: {
+    flexShrink: 100,
+    minWidth: 0,
     fontSize: 12,
     fontWeight: "700",
   },
@@ -39,6 +43,8 @@ export default StyleSheet.create({
     flex: 1,
   },
   pill: {
+    flexShrink: 1,
+    minWidth: 0,
     borderRadius: 999,
     paddingVertical: 3,
     paddingHorizontal: 9,
