@@ -465,7 +465,7 @@ const cases = {
     const client = read("src/Database/supaBaseClient.js");
     const fetchBody = client.slice(client.indexOf("async function retryingFetch"));
     assert.ok(fetchBody.indexOf("isRequestHeld(input)") < fetchBody.indexOf("fetchWithTimeout("));
-    assert.ok(/fetch: retryingFetch/.test(client));
+    assert.ok(/fetch: (watchConnection\()?retryingFetch/.test(client));
   },
 
   "offline with a login that has run out: every account's file comes out, and no file is made": async () => {
