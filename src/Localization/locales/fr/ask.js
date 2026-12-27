@@ -17,7 +17,6 @@ export default {
   },
   empty: {
     title: "Demande ce que tu veux sur ton entraînement",
-    intro: "FitVen lit tes propres séances, records, programmes et pas pour répondre. Jamais ceux des autres.",
   },
   suggest: {
     stuck: "Pourquoi mon {exercise} stagne-t-il ?",

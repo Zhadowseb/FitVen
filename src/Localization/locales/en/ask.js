@@ -18,7 +18,6 @@ export default {
   },
   empty: {
     title: "Ask anything about your training",
-    intro: "FitVen reads your own workouts, records, programs and steps to answer. Never anyone else's.",
   },
   // The four rows on the empty screen. The first three are made from your own
   // data where there is any, and the fixed ones stand in where there is not.

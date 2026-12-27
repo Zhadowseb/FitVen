@@ -17,7 +17,6 @@ export default {
   },
   empty: {
     title: "Pregunta lo que quieras sobre tu entrenamiento",
-    intro: "FitVen lee tus propios entrenamientos, récords, programas y pasos para responder. Nunca los de otros.",
   },
   suggest: {
     stuck: "¿Por qué está estancado mi {exercise}?",

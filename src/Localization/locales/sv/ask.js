@@ -16,7 +16,6 @@ export default {
   },
   empty: {
     title: "Fråga vad som helst om din träning",
-    intro: "FitVen läser dina egna pass, rekord, program och steg för att svara. Aldrig någon annans.",
   },
   suggest: {
     stuck: "Varför står min {exercise} still?",

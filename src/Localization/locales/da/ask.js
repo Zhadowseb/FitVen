@@ -17,7 +17,6 @@ export default {
   },
   empty: {
     title: "Spørg om hvad som helst i din træning",
-    intro: "FitVen læser dine egne træninger, rekorder, programmer og skridt for at svare. Aldrig andres.",
   },
   suggest: {
     stuck: "Hvorfor sidder min {exercise} fast?",
