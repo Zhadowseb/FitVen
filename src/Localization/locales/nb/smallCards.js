@@ -10,6 +10,7 @@ export default {
   kg: "kg",
   oneRepMax: "1RM",
   kgOneRepMax: "kg 1RM",
+  chooseExercise: "Velg en øvelse",
   noRecord: "Ingen rekord ennå",
   afterFirstSet: "Kommer etter første sett",
   oneRepMaxAfterFirstSet: "1RM etter første sett",
@@ -33,6 +34,7 @@ export default {
     total: { one: "{total} økt totalt", other: "{total} økter totalt" },
     followers: { one: "{total} følger", other: "{total} følgere" },
     followersFresh: { one: ", {fresh} ny", other: ", {fresh} nye" },
-    followersOffline: "Følgere, vises når du er på nett",
+    choose: "{title}, velg en øvelse",
+    offline: "{title}, vises når du er på nett",
   },
 };

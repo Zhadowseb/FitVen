@@ -3,18 +3,19 @@ import {
   art,
   circle,
   dashed,
+  fitLine,
   fitNumber,
   line,
   mark,
   messageText,
   nameText,
-  numberEm,
   numberText,
   onCard,
   path,
   polygon,
   rect,
   text,
+  wordsEm,
 } from "../parts";
 
 function star(cx, cy, radius, fill) {
@@ -85,13 +86,13 @@ export function recordRuler({ data, frame, scale, colors, say, number }) {
     return onCard(colors, [
       art(shapes),
       name,
-      messageText(say.noRecord, colors.number, { frame, scale, top: 36 }),
+      messageText(say.noRecord, colors.number, { frame, scale, top: 36, until: 74 }),
     ]);
   }
 
   const { weight } = data;
   const at = (kilos) => pointer + (kilos - weight) * 12;
-  const labels = [];
+  const marks = [];
 
   for (
     let kilos = Math.max(0, Math.ceil((weight - 3.5) * 2) / 2);
@@ -103,11 +104,7 @@ export function recordRuler({ data, frame, scale, colors, say, number }) {
 
     shapes.push(tick(x, long, long ? 0.9 : 0.5));
 
-    if (long && Math.abs(kilos - weight) > 0.2 && x > 14 && x < 143 + extra) {
-      labels.push(
-        mark(number(kilos), { x, y: 98, room: 29, size: 11, scale, align: "center", color: colors.label })
-      );
-    }
+    if (long && x > 14 && x < 143 + extra) marks.push([x, number(kilos)]);
   }
 
   shapes.push(
@@ -115,6 +112,13 @@ export function recordRuler({ data, frame, scale, colors, say, number }) {
     rect(pointer - 1.6, 73, 3.2, 31, 0, colors.accent)
   );
 
+  // One size for the whole ruler, and none where the pointer stands.
+  const size = Math.min(...marks.map(([, label]) => fitLine(label, 28, 11 * scale)));
+  const labels = marks
+    .filter(([x, label]) => Math.abs(x - pointer) > (wordsEm(label) * size) / 2 + 2)
+    .map(([x, label]) =>
+      mark(label, { x, y: 98, room: 29, size, align: "center", color: colors.label })
+    );
   const value = number(weight);
 
   return onCard(colors, [
@@ -163,28 +167,19 @@ export function recordLifter({ data, frame, scale, colors, say, number }) {
 
   if (data.weight) {
     const value = number(data.weight);
-    const size = fitNumber(value, 86, 34);
-    const wide = numberEm(value) * size - 1.2 * value.length + 3;
-    const unitX = 73.5 + wide / 2;
 
+    // Between the plates, with the unit counted in.
     nodes.push(
       text(value, {
-        left: shift + 70.5 - wide / 2 - 6,
-        width: wide + 12,
+        left: shift + 28,
+        width: 103,
         align: "center",
         y: bar - 8.5,
-        size,
+        size: fitNumber(value, 104 - 18 * scale, 34),
         weight: "900",
         color: colors.number,
         fits: true,
-      }),
-      mark(say.kg, {
-        x: shift + unitX,
-        y: bar - 8.5,
-        room: 131 - unitX,
-        size: 12,
-        scale,
-        color: colors.label,
+        unit: { text: say.kg, size: 12 * scale, color: colors.label },
       })
     );
   } else {

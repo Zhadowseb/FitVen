@@ -1,4 +1,5 @@
 // Which look draws which card, and what a card is given. Pure: see parts.js.
+// The states and the data are in docs/HOME-WIDGETS.md.
 import {
   followersFaces,
   oneRepMaxBlock,
@@ -6,146 +7,132 @@ import {
   streakChain,
   totalCounter,
 } from "./looks/lookA";
+import {
+  followersCrowd,
+  followersPhotos,
+  followersRings,
+  followersWall,
+} from "./looks/followersLooks";
+import {
+  oneRepMaxArc,
+  oneRepMaxDots,
+  oneRepMaxFilled,
+  oneRepMaxMountain,
+} from "./looks/oneRepMaxLooks";
+import { recordLifter, recordMedal, recordRays, recordRuler } from "./looks/recordLooks";
+import { streakFire, streakPlant, streakRoad, streakWave } from "./looks/streakLooks";
+import { totalGoal, totalLightBoard, totalPunchCard, totalRaceNumber } from "./looks/totalLooks";
 import { MAX_TEXT_SCALE, cardFrame } from "./parts";
 
-export const SMALL_CARD_TYPES = ["pr", "orm", "streak", "total", "followers"];
-export const SMALL_CARD_LOOKS = ["A", "B", "C", "D", "E"];
-
-/** What a card added today starts as. Written into the card, never assumed. */
-export const START_LOOKS = { pr: "E", orm: "D", streak: "D", total: "D", followers: "D" };
-
 const LOOKS = {
-  pr: { A: recordPlate },
-  orm: { A: oneRepMaxBlock },
-  streak: { A: streakChain },
-  total: { A: totalCounter },
-  followers: { A: followersFaces },
+  pr: { A: recordPlate, B: recordMedal, C: recordRuler, D: recordLifter, E: recordRays },
+  orm: {
+    A: oneRepMaxBlock,
+    B: oneRepMaxDots,
+    C: oneRepMaxArc,
+    D: oneRepMaxMountain,
+    E: oneRepMaxFilled,
+  },
+  streak: { A: streakChain, B: streakWave, C: streakPlant, D: streakFire, E: streakRoad },
+  total: {
+    A: totalCounter,
+    B: totalGoal,
+    C: totalPunchCard,
+    D: totalRaceNumber,
+    E: totalLightBoard,
+  },
+  followers: {
+    A: followersFaces,
+    B: followersRings,
+    C: followersCrowd,
+    D: followersPhotos,
+    E: followersWall,
+  },
 };
 
-/**
- * The look to draw. A card without one, or with one from a newer version of
- * the app, is drawn as A - never as the start look, or old cards would change
- * by themselves.
- */
-export function resolveSmallCardLook(type, look) {
-  return LOOKS[type]?.[look] ? look : "A";
-}
+const count = (value) => (Number(value) > 0 ? Math.trunc(Number(value)) : 0);
+const kilos = (value) => (Number(value) > 0 ? Number(value) : null);
 
-const count = (value) => (Number.isFinite(Number(value)) ? Math.max(0, Math.trunc(Number(value))) : 0);
-const weight = (value) => (Number(value) > 0 ? Number(value) : null);
-
-/** The card's data with every field in place, whatever came in. */
-export function normalizeSmallCardData(type, data, say) {
+/** The card's data with every field in place. Without data it is empty. */
+function readData(kind, state, data, words) {
   const given = data ?? {};
 
-  switch (type) {
+  switch (kind) {
     case "pr":
-      return { name: given.name || say.pr, weight: weight(given.weight) };
+      return { exercise: given.exercise || words.title, weight: kilos(given.weight) };
     case "orm": {
-      const value = weight(given.value);
-      const set = given.set;
+      const set = { weight: kilos(given.set?.weight), reps: count(given.set?.reps) };
 
       return {
-        name: given.name || say.orm,
-        value: value && weight(set?.weight) && count(set?.reps) ? value : null,
-        set: { weight: weight(set?.weight), reps: count(set?.reps) },
-        trainedBefore: Boolean(given.trainedBefore),
+        exercise: given.exercise || words.title,
+        value: set.weight && set.reps ? kilos(given.value) : null,
+        set,
       };
     }
     case "streak":
-      return { weeks: count(given.weeks), thisWeek: count(given.thisWeek), goal: count(given.goal) || 1 };
+      return {
+        weeks: count(given.weeks),
+        thisWeek: count(given.thisWeek),
+        goal: count(given.goal) || 1,
+      };
     case "total":
       return { count: count(given.count) };
     default:
       return {
-        // null is "not known", which is not the same as nobody.
-        count: given.count === null || given.count === undefined ? null : count(given.count),
+        // Null is "not known", which is not the same as nobody.
+        count: state === "offline" ? null : count(given.count),
         people: Array.isArray(given.people) ? given.people : [],
-        fresh: given.fresh === null || given.fresh === undefined ? null : count(given.fresh),
-        offline: Boolean(given.offline),
+        fresh: Number.isFinite(given.fresh) ? count(given.fresh) : null,
       };
   }
 }
 
 /** Everything a card says, in the language `t` speaks. */
-export function smallCardWords(t, number) {
+function readWords(kind, { state, data, t, number }) {
   const words = (key, values) => t(`smallCards.${key}`, values);
+  const choose = state === "choose" ? words("chooseExercise") : null;
+  const noSet = choose ?? (data?.trainedBefore ? words("noRecentSet") : null);
+  const set = (weight, reps) => `${number(weight)}×${number(reps)}`;
 
   return {
-    pr: words("title.pr"),
-    orm: words("title.orm"),
+    title: words(`title.${kind}`),
     streak: words("title.streak"),
     total: words("title.total"),
     followers: words("title.followers"),
     kg: words("kg"),
-    noRecord: words("noRecord"),
+    noRecord: choose ?? words("noRecord"),
     oneRepMax: words("oneRepMax"),
     kgOneRepMax: words("kgOneRepMax"),
-    afterFirstSet: words("afterFirstSet"),
-    oneRepMaxAfterFirstSet: words("oneRepMaxAfterFirstSet"),
-    noRecentSet: words("noRecentSet"),
+    oneRepMaxEmpty: noSet ?? words("afterFirstSet"),
+    oneRepMaxEmptyShort: noSet ?? words("oneRepMaxAfterFirstSet"),
     followersOffline: words("followersOffline"),
-    set: (kilos, reps) => `${number(kilos)}×${number(reps)}`,
-    fromSet: (kilos, reps) => words("fromSet", { set: `${number(kilos)}×${number(reps)}` }),
+    set,
+    fromSet: (weight, reps) => words("fromSet", { set: set(weight, reps) }),
     toGo: (left, goal) => words("toGo", { left: number(left), goal: number(goal) }),
     firstGoal: (goal) => words("firstGoal", { goal: number(goal) }),
   };
 }
 
-/** The card for a screen reader. The same whatever it looks like. */
-export function smallCardLabel(type, data, t, number) {
-  const say = (key, values) => t(`smallCards.a11y.${key}`, values);
-  const { name } = data;
-
-  switch (type) {
-    case "pr":
-      return data.weight ? say("pr", { name, weight: number(data.weight) }) : say("prEmpty", { name });
-    case "orm":
-      if (data.value) {
-        return say("orm", {
-          name,
-          value: number(data.value),
-          weight: number(data.set.weight),
-          reps: number(data.set.reps),
-        });
-      }
-
-      return say(data.trainedBefore ? "ormNoRecentSet" : "ormEmpty", { name });
-    case "streak":
-      return say("streak", {
-        count: data.weeks,
-        weeks: number(data.weeks),
-        done: number(data.thisWeek),
-        goal: number(data.goal),
-      });
-    case "total":
-      return say("total", { count: data.count, total: number(data.count) });
-    default:
-      if (data.count === null) return say("followersOffline");
-
-      return say("followers", { count: data.count, total: number(data.count) }) +
-        (data.fresh ? say("followersFresh", { count: data.fresh, fresh: number(data.fresh) }) : "");
-  }
-}
-
 /**
- * One card as a description to draw: { frame, background, border, nodes, label }.
- * `fontScale` is the phone's text size.
+ * One card as a description to draw: { frame, background, border, nodes }.
+ * `fontScale` is the phone's text size. While loading there is only the card
+ * and its name, so nothing on it can be taken for a number.
  */
-export function buildSmallCard({ type, look, data, width, colors, fontScale = 1, t, number }) {
-  const words = smallCardWords(t, number);
-  const given = normalizeSmallCardData(type, data, words);
+export function buildSmallCard({
+  kind,
+  look,
+  state = "ready",
+  data = null,
+  width,
+  colors,
+  fontScale = 1,
+  t,
+  number,
+}) {
+  const say = readWords(kind, { state, data, t, number });
   const frame = cardFrame(width);
-  const say =
-    type === "orm"
-      ? {
-          ...words,
-          oneRepMaxEmpty: given.trainedBefore ? words.noRecentSet : words.afterFirstSet,
-          oneRepMaxEmptyShort: given.trainedBefore ? words.noRecentSet : words.oneRepMaxAfterFirstSet,
-        }
-      : words;
-  const drawn = LOOKS[type][resolveSmallCardLook(type, look)]({
-    data: given,
+  const { background, border = null, nodes } = LOOKS[kind][look]({
+    data: readData(kind, state, data, say),
     frame,
     scale: Math.min(MAX_TEXT_SCALE, Math.max(0.85, Number(fontScale) || 1)),
     colors,
@@ -154,10 +141,9 @@ export function buildSmallCard({ type, look, data, width, colors, fontScale = 1,
   });
 
   return {
-    border: null,
-    ...drawn,
-    nodes: drawn.nodes.filter(Boolean),
     frame,
-    label: smallCardLabel(type, given, t, number),
+    background,
+    border,
+    nodes: nodes.filter((node) => node && (state !== "loading" || node.keep)),
   };
 }

@@ -46,6 +46,7 @@ export function smallCardPalette({ theme, lightTheme, darkTheme, isDark }) {
     black: "#14100C",
     sheet: "#FBFAF7",
     snow: "#F2F3F5",
+    pin: "#B9BFCA",
     card: theme.cardBackground,
     border: theme.border,
     number: theme.title,

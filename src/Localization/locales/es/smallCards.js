@@ -10,6 +10,7 @@ export default {
   kg: "kg",
   oneRepMax: "1RM",
   kgOneRepMax: "kg 1RM",
+  chooseExercise: "Elige un ejercicio",
   noRecord: "Aún sin récord",
   afterFirstSet: "Llega tras tu primera serie",
   oneRepMaxAfterFirstSet: "1RM tras tu primera serie",
@@ -36,6 +37,7 @@ export default {
     },
     followers: { one: "{total} seguidor", other: "{total} seguidores" },
     followersFresh: { one: ", {fresh} nuevo", other: ", {fresh} nuevos" },
-    followersOffline: "Seguidores, se muestra con conexión",
+    choose: "{title}, elige un ejercicio",
+    offline: "{title}, se muestra con conexión",
   },
 };

@@ -10,6 +10,7 @@ export default {
   kg: "kg",
   oneRepMax: "1RM",
   kgOneRepMax: "kg 1RM",
+  chooseExercise: "Wähle eine Übung",
   noRecord: "Noch kein Rekord",
   afterFirstSet: "Kommt nach dem ersten Satz",
   oneRepMaxAfterFirstSet: "1RM nach dem ersten Satz",
@@ -33,6 +34,7 @@ export default {
     total: { one: "{total} Workout insgesamt", other: "{total} Workouts insgesamt" },
     followers: { one: "{total} Follower", other: "{total} Follower" },
     followersFresh: { one: ", {fresh} neu", other: ", {fresh} neu" },
-    followersOffline: "Follower, sichtbar, sobald du online bist",
+    choose: "{title}, wähle eine Übung",
+    offline: "{title}, sichtbar, sobald du online bist",
   },
 };

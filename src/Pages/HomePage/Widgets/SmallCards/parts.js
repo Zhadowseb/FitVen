@@ -84,13 +84,53 @@ export function countLines(text, room, size) {
   return lines;
 }
 
+/** The largest size at which the longest word still keeps within `room`. */
+function fitWord(value, room, max) {
+  const longest = Math.max(...String(value).split(" ").map(wordsEm));
+
+  return Math.min(max, Math.floor((room / longest) * 10) / 10);
+}
+
 /** The largest size at which words wrap into `lines` lines of `room`. */
-export function fitLines(text, room, lines, max) {
+export function fitLines(text, room, lines, max, min = 8) {
   let size = max;
 
-  while (size > 8 && countLines(text, room, size) > lines) size -= 0.5;
+  while (size > min && countLines(text, room, size) > lines) size -= 0.5;
 
-  return size;
+  return Math.max(min, size);
+}
+
+/**
+ * The words with their line breaks put in, the lines as even as they can be:
+ * "No set / in 30 days", never "No set in 30 / days".
+ */
+export function breakLines(text, room, size) {
+  const words = String(text).split(" ");
+  const lines = countLines(text, room, size);
+
+  if (!Number.isFinite(lines) || lines < 2) return String(text);
+
+  let best = null;
+  const take = (from, left, taken) => {
+    if (left === 1) {
+      const all = [...taken, words.slice(from).join(" ")];
+      const widest = Math.max(...all.map(wordsEm));
+
+      // Close to even is even: then the longer line comes first.
+      if (!best || widest <= best.widest * 1.05) {
+        best = { widest: Math.min(widest, best?.widest ?? widest), all };
+      }
+      return;
+    }
+
+    for (let to = from + 1; to <= words.length - left + 1; to += 1) {
+      take(to, left - 1, [...taken, words.slice(from, to).join(" ")]);
+    }
+  };
+
+  take(0, lines, []);
+
+  return best.all.join("\n");
 }
 
 /* --------------------------------------------------------------- shapes -- */
@@ -183,19 +223,33 @@ export const baselineFromBottom = (bottom, size, weight) =>
 export const baselineFromTop = (top, size, weight) =>
   top + (heavy(weight) ? 0.895 : 0.8465) * size;
 
-/** The card's name, or the exercise's, at the top left. It stays while loading. */
+const NAME_SIZE = 13;
+const NAME_TOP = 11;
+const NAME_LINE = 15;
+
+/**
+ * The card's name, or the exercise's, at the top left. It stays while loading.
+ * A long one gives back the extra size of large text before it is cut, and
+ * never breaks inside a word. `shrink` is for the cards' own names: they are
+ * always there in full.
+ */
 export function nameText(value, color, { frame, scale, right = 12, lines = 1, shrink = false }) {
   const room = frame.width - 12 - right;
-  const size = 13 * scale;
+  const wanted = NAME_SIZE * scale;
+  const fitted = shrink
+    ? fitLine(value, room, wanted)
+    : fitWord(value, room, fitLines(value, room, lines, wanted, Math.min(wanted, NAME_SIZE)));
+  const size = Math.max(9, fitted);
 
   return block(value, {
     keep: true,
     color,
     left: 12,
     width: room,
-    top: 11,
-    size: shrink ? Math.max(9, fitLine(value, room, size)) : size,
-    lineHeight: 15 * scale,
+    top: NAME_TOP,
+    size,
+    // The first line keeps its place beside a drawing whatever its size.
+    lineHeight: lines > 1 && size < wanted ? size * (NAME_LINE / NAME_SIZE) : NAME_LINE * scale,
     lines,
     letterSpacing: -0.1,
   });
@@ -219,17 +273,39 @@ export function numberText(
   });
 }
 
-/** What the card says instead of a number, from the bottom up. */
+/**
+ * What the card says instead of a number: from the bottom up, or from `top`
+ * down to `until`. It takes the height there is, so it never reaches the name.
+ */
 export function messageText(
   value,
   color,
-  { frame, scale, left = 12, right = 12, size = 14, lines = 2, bottom = 11, top, leading = 2, align }
+  {
+    frame,
+    scale,
+    left = 12,
+    right = 12,
+    size = 14,
+    lines = 2,
+    bottom = 11,
+    top,
+    until,
+    leading = 2,
+    align,
+  }
 ) {
   const room = frame.width - left - right;
-  // Bigger letters may take one more line, but never reach the name above.
-  const wanted = fitLines(value, room, lines, size * scale);
+  const height =
+    top === undefined
+      ? CARD_HEIGHT - bottom - (NAME_TOP + NAME_LINE * scale + 1)
+      : until - top;
+  let wanted = fitLines(value, room, lines, size * scale);
 
-  return block(value, {
+  while (wanted > 8 && countLines(value, room, wanted) * (wanted + leading) > height) {
+    wanted -= 0.5;
+  }
+
+  return block(breakLines(value, room, wanted), {
     color,
     left,
     width: room,

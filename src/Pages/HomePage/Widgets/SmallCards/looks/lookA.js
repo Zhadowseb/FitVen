@@ -97,7 +97,12 @@ export function oneRepMaxBlock({ data, frame, scale, colors, say, number }) {
         art([outline]),
         label(say.oneRepMax, 49.5, colors.accentText),
         nameText(data.exercise, colors.label, { frame, scale }),
-        messageText(say.oneRepMaxEmpty, colors.number, { frame, scale, right: room + 8 }),
+        messageText(say.oneRepMaxEmpty, colors.number, {
+          frame,
+          scale,
+          right: room + 8,
+          lines: 3,
+        }),
       ],
     };
   }

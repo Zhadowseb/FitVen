@@ -11,13 +11,11 @@ import {
 import { Circle, G, Path, Rect } from "react-native-svg";
 
 import { formatNumber, useTranslation } from "@localization";
-import { Colors } from "../../GlobalStyling/colors";
-import PassThroughSvg from "../PassThroughSvg";
+import { Colors } from "@resources/GlobalStyling/colors";
+import PassThroughSvg from "@resources/Components/PassThroughSvg";
 import { smallCardPalette } from "./palette";
-import { CARD_HEIGHT, CARD_RADIUS, cardFrame } from "./parts";
+import { CARD_HEIGHT, CARD_RADIUS } from "./parts";
 import { buildSmallCard } from "./smallCardModel";
-
-export { smallCardHeight } from "./parts";
 
 // How far under the middle of a line its baseline lies, in font sizes: half of
 // what the phone's own font has above the baseline less what it has below.
@@ -74,14 +72,13 @@ function Line({ item }) {
       {item.unit ? (
         <Text
           allowFontScaling={false}
-          style={{
-            fontSize: item.unit.size,
-            fontWeight: "700",
-            letterSpacing: 0,
-            color: item.unit.color,
-          }}
+          style={[styles.unit, { fontSize: item.unit.size, color: item.unit.color }]}
         >
-          {`\u00a0${item.unit.text}`}
+          {/* A space half as big again as the unit's own: five points at 13. */}
+          <Text allowFontScaling={false} style={{ fontSize: item.unit.size * 1.5 }}>
+            {"\u00a0"}
+          </Text>
+          {item.unit.text}
         </Text>
       ) : null}
     </Text>
@@ -104,6 +101,7 @@ function Block({ item }) {
           lineHeight: item.lineHeight,
           fontWeight: item.weight,
           letterSpacing: item.letterSpacing,
+          textAlign: item.align,
           color: item.color,
         },
       ]}
@@ -199,70 +197,59 @@ function Node({ item, width }) {
 }
 
 /**
- * One of the five small cards on Home, in one of its five looks.
- *
- * - `type`: "pr" | "orm" | "streak" | "total" | "followers"
- * - `look`: "A" to "E"; anything else is drawn as A
- * - `width`: the room it has. It is 104 high, and scaled down below 159 wide
- * - `data`: what homeCardsService returns for the card; undefined while loading
- *
- * It holds nothing that can be pressed: whoever places the card decides what a
- * press does, because on Home the same card can also be picked up and moved.
- * `surface` is the colour behind it, for the one look with holes in it.
+ * One small card in one of its five looks. It only draws: whoever holds it has
+ * the tap and says its label, see docs/HOME-WIDGETS.md.
  */
-function SmallCard({ type, look, width, data, surface, style }) {
+function SmallCard({ kind, look, width, height, state, data }) {
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
   const theme = Colors[colorScheme] ?? Colors.light;
   const { fontScale } = useWindowDimensions();
   const { t } = useTranslation();
   const accent = theme.primary;
-  const card = useMemo(
+  const { frame, background, border, nodes } = useMemo(
     () =>
-      data === undefined
-        ? null
-        : buildSmallCard({
-            type,
-            look,
-            data,
-            width,
-            fontScale,
-            t,
-            number: formatNumber,
-            colors: {
-              ...smallCardPalette({ theme, lightTheme: Colors.light, darkTheme: Colors.dark, isDark }),
-              ...(surface ? { background: surface } : null),
-            },
-          }),
+      buildSmallCard({
+        kind,
+        look,
+        state,
+        data,
+        width,
+        fontScale,
+        t,
+        number: formatNumber,
+        colors: smallCardPalette({
+          theme,
+          lightTheme: Colors.light,
+          darkTheme: Colors.dark,
+          isDark,
+        }),
+      }),
     // The accent themes change `theme` in place, so its colour is what tells.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [type, look, data, width, fontScale, t, theme, accent, isDark, surface]
+    [kind, look, state, data, width, fontScale, t, theme, accent, isDark]
   );
-  const frame = card?.frame ?? cardFrame(width);
 
   return (
-    <View style={[{ width: frame.outerWidth, height: frame.outerHeight }, style]}>
+    <View style={{ width, height }}>
       <View
-        accessible
-        accessibilityLabel={card?.label ?? t(`smallCards.title.${type}`)}
-        accessibilityState={{ busy: !card }}
         style={[
           styles.card,
           styles.clip,
           {
             width: frame.width,
-            backgroundColor: card?.background ?? theme.cardBackground,
+            backgroundColor: background,
             transform: frame.scale < 1 ? [{ scale: frame.scale }] : undefined,
           },
         ]}
       >
-        {card?.nodes.map((item, index) => (
+        {nodes.map((item, index) => (
           <Node key={index} item={item} width={frame.width} />
         ))}
-        {!card || card.border ? (
+        {border ? (
           <View
             pointerEvents="none"
-            style={[StyleSheet.absoluteFill, styles.edge, { borderColor: card?.border ?? theme.border }]}
+            style={[StyleSheet.absoluteFill, styles.edge, { borderColor: border }]}
           />
         ) : null}
       </View>
@@ -292,6 +279,10 @@ const styles = StyleSheet.create({
   text: {
     position: "absolute",
     includeFontPadding: false,
+  },
+  unit: {
+    fontWeight: "700",
+    letterSpacing: 0,
   },
   edge: {
     borderRadius: CARD_RADIUS,

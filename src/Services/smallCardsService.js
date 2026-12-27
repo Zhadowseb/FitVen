@@ -1,81 +1,118 @@
-// The numbers on Home's five small cards. Read once for all of them, however
-// many there are: every strength set and every finished workout, together.
-// The rules are in @utils/smallCardNumbers.
+// The numbers on Home's five small cards. What is on the phone is read once
+// for all of them, however many there are; the rules are in
+// @utils/smallCardNumbers, and the shapes in docs/HOME-WIDGETS.md.
 //
 // Followers live in the cloud. The last count is kept on this phone, by
 // account, so the card has something to say without a connection.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { programRepository } from "@repository";
-import { buildSmallCardNumbers } from "@utils/smallCardNumbers";
+import {
+  buildExerciseBests,
+  buildStreakNumbers,
+  countFreshFollowers,
+} from "@utils/smallCardNumbers";
+import { normalizeWorkoutRows } from "@utils/trophyRoom";
 import * as socialService from "./socialService";
 import * as statisticsService from "./statisticsService";
 
 const FOLLOWERS_KEY = "fitapp.small-cards.followers";
-/** The most faces any look has room for: the wall, at full width. */
-const FACE_LIMIT = 24;
+/** The most people a card is given. */
+const PEOPLE_LIMIT = 35;
 
 const followersKey = (userId) => `${FOLLOWERS_KEY}.${userId}`;
 
-/** Records, 1RMs, the streak and the total. All of it on the phone. */
-export async function getSmallCardNumbers(db, { now = Date.now() } = {}) {
-  const [setRows, workoutRows, sicknessRows] = await Promise.all([
-    statisticsService.getCompletedStrengthSets(db),
-    statisticsService.getCompletedWorkouts(db),
-    programRepository.getSicknessPeriods(db),
-  ]);
-
-  return buildSmallCardNumbers({ setRows, workoutRows, sicknessRows }, { now });
-}
-
-async function readKeptCount(userId) {
+async function partOf(name, work) {
   try {
-    const kept = await AsyncStorage.getItem(followersKey(userId));
-    const count = kept === null ? NaN : Number(kept);
+    return await work();
+  } catch (error) {
+    console.warn(`Could not read ${name} for Home's small cards:`, error);
 
-    return Number.isInteger(count) && count >= 0 ? count : null;
-  } catch {
     return null;
   }
 }
 
 /**
- * -> { count, people, fresh, offline }, never an error. `people` are picture
- * addresses, newest first, null for somebody without one; only asked for with
- * `withPeople`, because just three of the looks show faces. `fresh` is null:
- * there is no rule yet for who counts as new. Offline, `count` is the last
- * one known, or null.
+ * -> { exercises, streak, total }, never an error. Each is null when it could
+ * not be read, whatever happened to the others; smallCardContent makes a
+ * card's state and data from it.
  */
-export async function getFollowersCard({ userId, withPeople = false }) {
-  if (!userId) {
-    return { count: null, people: [], fresh: null, offline: true };
+export async function getSmallCardNumbers(db, { now = Date.now() } = {}) {
+  const workouts = statisticsService.getCompletedWorkouts(db);
+
+  const [exercises, streak, total] = await Promise.all([
+    partOf("records", async () =>
+      buildExerciseBests(await statisticsService.getCompletedStrengthSets(db), { now })
+    ),
+    partOf("the streak", async () => {
+      const [workoutRows, sicknessRows] = await Promise.all([
+        workouts,
+        programRepository.getSicknessPeriods(db),
+      ]);
+
+      return buildStreakNumbers(workoutRows, sicknessRows, { now });
+    }),
+    partOf("the total", async () => ({ count: normalizeWorkoutRows(await workouts).length })),
+  ]);
+
+  return { exercises, streak, total };
+}
+
+const followersCard = (count, people = [], fresh = null) => ({
+  state: count > 0 ? "ready" : "empty",
+  data: { count, fresh, people },
+});
+
+/**
+ * The last count this phone saw, for the time before the cloud answers.
+ * -> { state, data }; "loading" when there is none.
+ */
+export async function getKeptFollowersCard(userId) {
+  try {
+    const kept = userId ? await AsyncStorage.getItem(followersKey(userId)) : null;
+    const count = kept === null ? NaN : Number(kept);
+
+    if (Number.isInteger(count) && count >= 0) return followersCard(count);
+  } catch {
+    // The same as nothing kept.
   }
 
+  return { state: "loading", data: null };
+}
+
+/**
+ * -> { state, data }, never an error. Without a connection it is the kept
+ * count, with nobody's face and nobody new; "offline" only when none is kept.
+ */
+export async function getFollowersCard({ userId, now = Date.now() }) {
   try {
     const [{ followers }, profiles] = await Promise.all([
       socialService.getFollowCounts({ userId }),
-      withPeople
-        ? socialService
-            .getFollowers({ userId, currentUserId: userId, limit: FACE_LIMIT })
-            // Without the faces there is still a number to show.
-            .catch(() => [])
-        : [],
+      socialService
+        .getFollowers({ userId, currentUserId: userId, limit: PEOPLE_LIMIT })
+        // Without the faces there is still a number to show.
+        .catch(() => []),
     ]);
 
     AsyncStorage.setItem(followersKey(userId), String(followers)).catch(() => {});
 
-    return {
-      count: followers,
-      people: profiles.map((profile) => profile.avatarUrl ?? null),
-      fresh: null,
-      offline: false,
-    };
+    return followersCard(
+      followers,
+      profiles.map(({ id, username, avatarUrl }) => ({
+        id,
+        name: username ?? null,
+        avatarUrl: avatarUrl ?? null,
+      })),
+      countFreshFollowers(profiles, { now })
+    );
   } catch {
-    return { count: await readKeptCount(userId), people: [], fresh: null, offline: true };
+    const kept = await getKeptFollowersCard(userId);
+
+    return kept.data ? kept : { state: "offline", data: null };
   }
 }
 
-/** For when an account is deleted: nothing of it stays on the phone. */
+/** When an account is deleted, its count goes too. */
 export async function forgetFollowersCard(userId) {
-  await AsyncStorage.removeItem(followersKey(userId));
+  if (userId) await AsyncStorage.removeItem(followersKey(userId));
 }
