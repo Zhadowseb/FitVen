@@ -1,9 +1,11 @@
 -- The account's own word for whether it has been through the first start of the app.
 -- Not run yet.
 --
--- Run after 20260916140000_terms-of-use.sql, and as close to the release that has the
--- first start as possible: whoever signs up after this has run is asked, also when
--- they have used an older version of the app for a while by then.
+-- Run after 20260916140000_terms-of-use.sql. Run it just before the version that has the
+-- first start comes out. Not after: until it has run, that version asks for the column
+-- at every start and gets no answer it can keep. And not long before: whoever signs up
+-- from then on is shown the first start when they update, also when they have used the
+-- app for a while.
 --
 -- What it makes: profile_private.onboarding_state.
 --   null      an account from before this file: never shown the first start

@@ -13,7 +13,7 @@ import { firstStartService } from "@services";
 const SHOW_WAIT_AFTER_MS = 400;
 // The terms take this one's place when they are to be asked. They do not when their
 // own check failed, and then it is Home.
-const TERMS_WAIT_MS = 15000;
+const TERMS_WAIT_MS = 8000;
 
 /**
  * The first start in place of the navigation, for a new account (firstStartService).

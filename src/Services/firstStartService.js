@@ -26,8 +26,11 @@ import * as homeLayoutService from "./homeLayoutService";
 
 const TABLE = "profile_private";
 const keptKey = (userId) => `fitven.first-start.${userId}`;
-// Longer than this without an answer, and it is Home this time.
-const ACCOUNT_TIMEOUT_MS = 5000;
+// Longer than this without an answer when the app opens, and it is Home this time. Short,
+// because whoever has not been asked about on this phone waits for it, new or not.
+const START_TIMEOUT_MS = 2000;
+// Nobody waits for Home here: a tapped centre is being kept.
+const ACCOUNT_TIMEOUT_MS = 6000;
 const PHONE_TIMEOUT_MS = 2000;
 
 function within(promise, ms, late) {
@@ -57,14 +60,14 @@ async function keep(userId, kept) {
   }
 }
 
-async function askAccount(userId) {
+async function askAccount(userId, limit = ACCOUNT_TIMEOUT_MS) {
   const { data, error } = await within(
     supabase
       .from(TABLE)
       .select("onboarding_state, privacy_policy_version, terms_version, home_gym_id")
       .eq("user_id", userId)
       .maybeSingle(),
-    ACCOUNT_TIMEOUT_MS,
+    limit,
     { error: { code: "timeout" } }
   );
 
@@ -132,7 +135,7 @@ export async function checkFirstStart({ userId = null } = {}, release = HOME_REL
   }
 
   try {
-    const { answer, gymId } = await askAccount(userId);
+    const { answer, gymId } = await askAccount(userId, START_TIMEOUT_MS);
 
     if (answer === "terms") {
       return { view: "terms" };

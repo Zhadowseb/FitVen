@@ -414,7 +414,10 @@ check("a server that never answers is given up on", async () => {
   const service = loadAppModule("src/Services/firstStartService.js");
 
   world.net = "silent";
+  const began = Date.now();
   const answer = await quietly(() => service.checkFirstStart({ userId: "account-a" }, "on"));
+
+  assert.ok(Date.now() - began < 2600, "and soon: an old account may be the one waiting");
 
   assert.deepEqual(answer, { view: "home" });
 });
