@@ -177,6 +177,8 @@ test("two rows on one cloud row are noticed", () => {
 
   assert.strictEqual(report.haveSameCloudRow(rows, "cloud"), false);
   assert.strictEqual(report.haveSameCloudRow([...rows, { id: 5, cloud: "7" }], "cloud"), true);
+  assert.strictEqual(report.haveSameCloudRow([...rows, { id: 5, cloud: 9, cloud_id: 7 }], "cloud"), true);
+  assert.strictEqual(report.haveSameCloudRow([...rows, { id: 5, cloud: 7, deleted_at: "2026-01-01" }], "cloud"), false);
   assert.strictEqual(report.haveSameCloudRow(null, "cloud"), false);
 });
 
@@ -286,10 +288,13 @@ test("what leaves the phone, field by field", async () => {
   assert.strictEqual(url, "https://o1.ingest.de.sentry.io/api/42/envelope/");
   assert.strictEqual(request.credentials, "omit");
   assert.deepStrictEqual(Object.keys(event).sort(), [
-    "environment", "event_id", "exception", "fingerprint", "level", "platform", "release", "sdk", "tags", "timestamp",
+    "environment", "event_id", "exception", "fingerprint", "level", "platform", "release", "sdk", "tags", "timestamp", "user",
   ]);
   assert.match(event.event_id, /^[0-9a-f]{32}$/);
   assert.deepStrictEqual(event.sdk.settings, { infer_ip: "never" });
+  assert.deepStrictEqual(event.user, { ip_address: "0.0.0.0" }, "or Sentry looks up a city from the connection");
+  assert.deepStrictEqual(Object.keys(request.headers).sort(), ["Content-Type", "User-Agent", "X-Sentry-Auth"]);
+  assert.strictEqual(request.headers["User-Agent"], "fitven");
   assert.deepStrictEqual(event.tags, { kind: "promise", app_platform: "ios", code: "23505" });
   assert.strictEqual(event.exception.values[0].value, "23505");
   assertNoSecrets(request.body, "the request");

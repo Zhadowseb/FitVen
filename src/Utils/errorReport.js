@@ -262,14 +262,18 @@ export function buildSyncSignal(signal, table, { error, platform, version } = {}
   };
 }
 
-/** Do two of these local rows point at the same row in the cloud? */
+/**
+ * Do two of these local rows point at the same row in the cloud? The id is read
+ * the way the sync reads it (resolveSideBySideCloudId), and a deleted row does
+ * not count: nothing is written over by it.
+ */
 export function haveSameCloudRow(localRows, cloudIdColumn) {
   const seen = new Set();
 
   for (const row of localRows ?? []) {
-    const cloudId = row?.[cloudIdColumn];
+    const cloudId = row?.cloud_id ?? row?.[cloudIdColumn];
 
-    if (cloudId === null || cloudId === undefined || cloudId === "") {
+    if (row?.deleted_at || cloudId === null || cloudId === undefined || cloudId === "") {
       continue;
     }
 

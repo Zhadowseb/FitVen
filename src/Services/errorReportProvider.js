@@ -34,7 +34,11 @@ export function toEnvelope(report) {
     level: report.kind === "fatal" ? "fatal" : "error",
     environment: "production",
     ...(report.version ? { release: `fitven@${report.version}` } : null),
-    // Without this Sentry reads the phone's IP address off the connection.
+    // Sentry sees the phone's IP address on the connection. `infer_ip` stops it
+    // from being saved, but with no address in the report Sentry still uses it
+    // to look up a city and an internet provider. An address that is nobody's
+    // is looked up instead, and finds nothing.
+    user: { ip_address: "0.0.0.0" },
     sdk: { name: "fitven", version: "1", settings: { infer_ip: "never" } },
     tags: {
       kind: report.kind,
@@ -89,6 +93,8 @@ export async function sendReport(target, report) {
       credentials: "omit",
       headers: {
         "Content-Type": "application/x-sentry-envelope",
+        // The phone's own would name its system version.
+        "User-Agent": "fitven",
         "X-Sentry-Auth": `Sentry sentry_version=7, sentry_client=fitven/1, sentry_key=${target.publicKey}`,
       },
       body: toEnvelope(report),
