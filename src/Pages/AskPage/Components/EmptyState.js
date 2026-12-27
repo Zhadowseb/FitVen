@@ -3,7 +3,7 @@ import { useTranslation } from "@localization";
 
 import { Colors } from "@resources/GlobalStyling/colors";
 import { ThemedText } from "@resources/ThemedComponents";
-import Sparkle from "@resources/Icons/UI-icons/Sparkle";
+import AiIcon from "@resources/Icons/UI-icons/AiIcon";
 import styles from "../AskPageStyle";
 
 // Nothing asked yet: what this is, and four questions to start from. The rows
@@ -17,7 +17,7 @@ export default function EmptyState({ rows, onPick }) {
     <View style={styles.empty}>
       <View style={styles.emptyHead}>
         <View style={[styles.emptyIcon, { backgroundColor: theme.aiBox.surface }]}>
-          <Sparkle width={22} height={22} color={theme.aiBox.icon} thickness={2} />
+          <AiIcon width={30} height={30} />
         </View>
         <ThemedText style={styles.emptyTitle} setColor={theme.title}>
           {t("ask.empty.title")}

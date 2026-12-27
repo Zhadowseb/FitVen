@@ -1,12 +1,12 @@
 import { useEffect } from "react";
 import { ScrollView, TouchableOpacity, View, useColorScheme } from "react-native";
-import Svg, { Path } from "react-native-svg";
 import { useNavigation } from "@react-navigation/native";
 import { formatNumber, getLocaleTag, useTranslation } from "@localization";
 
 import { Colors } from "../../Resources/GlobalStyling/colors";
 import { ThemedText, ThemedView } from "../../Resources/ThemedComponents";
 import ScienceLink from "../../Resources/Components/ScienceLink";
+import AiIcon from "../../Resources/Icons/UI-icons/AiIcon";
 import ChevronLeft from "../../Resources/Icons/UI-icons/ChevronLeft";
 import { getArticleById } from "../../Resources/Knowledge";
 import { useAuth } from "../../Contexts/AuthContext";
@@ -211,20 +211,7 @@ export default function KnowledgeArticlePage({ route }) {
 
             {/* written by AI: last, after the sources */}
             <View style={[styles.aiBox, { backgroundColor: theme.aiBox.surface, borderColor: theme.aiBox.border }]}>
-              <Svg
-                width={14}
-                height={14}
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke={theme.aiBox.icon}
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                style={{ marginTop: 2 }}
-              >
-                <Path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />
-                <Path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />
-              </Svg>
+              <AiIcon width={20} height={20} />
               <ThemedText style={styles.aiText} setColor={theme.aiBox.text}>
                 <ThemedText style={[styles.aiText, styles.aiStrong]} setColor={theme.aiBox.strong}>
                   {t("knowledge.article.aiTitle")}

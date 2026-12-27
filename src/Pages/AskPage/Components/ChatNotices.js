@@ -4,7 +4,7 @@ import { useTranslation } from "@localization";
 
 import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
 import { ThemedText } from "@resources/ThemedComponents";
-import Sparkle from "@resources/Icons/UI-icons/Sparkle";
+import AiIcon from "@resources/Icons/UI-icons/AiIcon";
 import { screenStateForCode } from "@utils/askResponse";
 import { tiersWithQuestions } from "@utils/askTiers";
 import styles from "../AskPageStyle";
@@ -68,7 +68,7 @@ export function TypingIndicator() {
       style={styles.typingRow}
     >
       <View style={[styles.avatarTile, { backgroundColor: theme.aiBox.surface }]}>
-        <Sparkle width={15} height={15} color={theme.aiBox.icon} thickness={2} />
+        <AiIcon width={20} height={20} />
       </View>
       <View style={styles.typingDots}>
         {Array.from({ length: DOT_COUNT }, (_, index) => (

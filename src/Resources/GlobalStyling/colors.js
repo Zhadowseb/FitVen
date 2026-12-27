@@ -8,6 +8,9 @@ export const Colors = {
         // Accent for text and icons. On dark surfaces the accent itself is
         // legible; on light ones it is not, so the light palette darkens it.
         primaryText: "#F7742E",
+        // The light end of the AI icon's stars (Icons/UI-icons/AiIcon); the other
+        // end is primaryText. Follows the accent.
+        aiIconGlow: "#FFE3CC",
         primaryLight: "rgb(237, 178, 146)",
         primaryDark: "rgb(190, 74, 11)",
         ink: "#14100C",
@@ -127,7 +130,6 @@ export const Colors = {
         aiBox: {
             surface: "rgba(180, 156, 255, 0.10)",
             border: "rgba(180, 156, 255, 0.28)",
-            icon: "#B49CFF",
             text: "#C9BCFF",
             strong: "#E2DAFF",
         },
@@ -156,6 +158,7 @@ export const Colors = {
     light: {
         primary: "#F7742E",
         primaryText: "#B4470B",
+        aiIconGlow: "#CE6F33",
         primaryLight: "rgb(237, 178, 146)",
         primaryDark: "rgb(190, 74, 11)",
         ink: "#14100C",
@@ -248,7 +251,6 @@ export const Colors = {
         aiBox: {
             surface: "rgba(107, 79, 216, 0.08)",
             border: "rgba(107, 79, 216, 0.28)",
-            icon: "#6B4FD8",
             text: "#4B3A9E",
             strong: "#33227A",
         },
@@ -288,6 +290,7 @@ export const AccentThemes = {
         dark: {
             primary: "#F7742E",
             primaryText: "#F7742E",
+            aiIconGlow: "#FFE3CC",
             primaryLight: "rgb(237, 178, 146)",
             primaryDark: "rgb(190, 74, 11)",
             ink: "#14100C",
@@ -302,6 +305,7 @@ export const AccentThemes = {
         light: {
             primary: "#F7742E",
             primaryText: "#B4470B",
+            aiIconGlow: "#CE6F33",
             primaryLight: "rgb(237, 178, 146)",
             primaryDark: "rgb(190, 74, 11)",
             ink: "#14100C",
@@ -321,6 +325,7 @@ export const AccentThemes = {
         dark: {
             primary: "#C8F04A",
             primaryText: "#C8F04A",
+            aiIconGlow: "#F3FCD7",
             primaryLight: "rgb(222, 246, 146)",
             primaryDark: "rgb(140, 168, 52)",
             ink: "#12160A",
@@ -335,6 +340,7 @@ export const AccentThemes = {
         light: {
             primary: "#6E8F12",
             primaryText: "#5A7510",
+            aiIconGlow: "#7B9040",
             primaryLight: "rgb(222, 246, 146)",
             primaryDark: "rgb(140, 168, 52)",
             ink: "#12160A",
@@ -354,6 +360,7 @@ export const AccentThemes = {
         dark: {
             primary: "#8B7CF5",
             primaryText: "#8B7CF5",
+            aiIconGlow: "#E5E2FD",
             primaryLight: "rgb(168, 157, 246)",
             primaryDark: "rgb(77, 64, 168)",
             // Dark ink, as in the other themes' dark schemes: this purple is
@@ -370,6 +377,7 @@ export const AccentThemes = {
         light: {
             primary: "#6E5CF0",
             primaryText: "#5A48D6",
+            aiIconGlow: "#887BE1",
             primaryLight: "rgb(168, 157, 246)",
             primaryDark: "rgb(77, 64, 168)",
             // Pure white: #F5F4FF read 4.33:1 on this purple.
@@ -390,6 +398,7 @@ export const AccentThemes = {
         dark: {
             primary: "#FF7A7A",
             primaryText: "#FF7A7A",
+            aiIconGlow: "#FFE3CC",
             primaryLight: "rgb(255, 158, 158)",
             primaryDark: "rgb(179, 65, 65)",
             ink: "#2A0C0C",
@@ -404,6 +413,7 @@ export const AccentThemes = {
         light: {
             primary: "#E23B3B",
             primaryText: "#C22C2C",
+            aiIconGlow: "#D66942",
             primaryLight: "rgb(255, 158, 158)",
             primaryDark: "rgb(179, 65, 65)",
             // Darker than the dark scheme's ink, because this red is darker
