@@ -12,10 +12,11 @@
 
 const assert = require("assert");
 const {
-  USER, capAnswers, cloud, cloudRow, enqueueSync, expireSession, failNextWrite, fullSync, localNames, openWorkout, programService,
+  USER, capAnswers, cloud, cloudRow, enqueueSync, expireSession, failNextWrite, fullSync, load, localNames, openWorkout, programService,
   rows, seedWorkout, settle, signIn, startPhone, usePhone, watchRequests, weightliftingService,
   writeCount,
 } = require("./lib/syncPhones");
+const { initializeDatabase } = load("src/Database/db.js");
 
 console.info = console.warn = console.error = () => {};
 
@@ -245,6 +246,30 @@ for (const level of LEVELS) {
   };
 }
 
+// Edited before the first full sync, so that its version no longer says so.
+for (const level of LEVELS) {
+  for (const first of ["an upload", "a full sync", "a restart"]) {
+    cases[`${level.local} with a sync id start-up made up, edited here, then ${first}`] = async () => {
+      const { A, B } = await twoPhones();
+      const row = pick(B, level);
+      const before = LEVELS.map((each) => [rows(each.cloud).length, local(B, `SELECT 1 FROM "${each.local}"`).length]);
+      run(B, `UPDATE "${level.local}" SET sync_id = NULL, sync_version = 0 WHERE ${level.id} = ?`, row[level.id]);
+      await initializeDatabase(B);
+      editOn(B, level, row);
+      if (first === "a restart") await initializeDatabase(B);
+      usePhone("B");
+      if (first === "an upload") await enqueueSync(() => programService.pushDirtyStrengthHierarchyWithCloud(B));
+      await settle();
+      await sync("B", B, 2);
+      await sync("A", A, 2);
+      assert.deepStrictEqual(LEVELS.map((each) => [rows(each.cloud).length, local(B, `SELECT 1 FROM "${each.local}"`).length]), before, "doubled");
+      const [column, value] = level.edit;
+      assert.strictEqual(String(contentOf(A, level, row.sync_id)?.[column]), String(value), "the edit did not arrive");
+      await assertAtRest({ A, B }, "an edited made-up id");
+    };
+  }
+}
+
 const OLD_WORKOUT = "w11";
 const OLD_NAMES = ["Exercise B 10", "Exercise C 5"];
 const workoutBy = (db, syncId) => local(db, "SELECT workout_id AS id FROM Workout_Type_Instance WHERE sync_id = ?", syncId)[0]?.id;
@@ -437,6 +462,8 @@ for (const level of LEVELS.slice(4)) {
       const row = pick(B, level);
       const [other] = local(B, `SELECT * FROM "${level.local}" WHERE ${level.id} != ?`, row[level.id]);
       run(B, `UPDATE "${level.local}" SET sync_id = ?, cloud_id = ?, ${level.cloudId} = ? WHERE ${level.id} = ?`, row.sync_id, row.cloud_id, row.cloud_id, other[level.id]);
+      // The cloud row it had goes too, or that one comes back as a third.
+      removeFromCloud(level, other.cloud_id);
       if (shares.includes("gone")) cloud.tables[level.cloud] = rows(level.cloud).filter((each) => each.id !== row.cloud_id);
       const names = () => local(B, "SELECT workout_id AS id FROM Workout_Type_Instance ORDER BY 1").map(({ id }) => localNames(B, id)[0]);
       const before = names();
@@ -447,6 +474,34 @@ for (const level of LEVELS.slice(4)) {
       assert.notStrictEqual(both[0].cloud_id, both[1].cloud_id);
       for (const each of both) assert.strictEqual(cloudRow(level.cloud, each.cloud_id)?.sync_id, each.sync_id);
       await assertAtRest({ B }, "two rows apart");
+    };
+  }
+}
+
+// What the app does before a full sync must not write into a shared cloud row.
+for (const level of LEVELS.slice(4)) {
+  for (const path of ["an upload alone", "opening the workout"]) {
+    cases[`two of ${level.local} share a cloud row, and first comes ${path}`] = async () => {
+      const { B } = await twoPhones();
+      const row = pick(B, level);
+      const [other] = local(B, `SELECT * FROM "${level.local}" WHERE ${level.id} != ?`, row[level.id]);
+      run(B, `UPDATE "${level.local}" SET sync_id = ?, cloud_id = ?, ${level.cloudId} = ? WHERE ${level.id} = ?`, row.sync_id, row.cloud_id, row.cloud_id, other[level.id]);
+      removeFromCloud(level, other.cloud_id);
+      editOn(B, level, other);
+      const image = takenImage(level, row.cloud_id);
+      const names = () => local(B, "SELECT workout_id AS id FROM Workout_Type_Instance ORDER BY 1").map(({ id }) => localNames(B, id));
+      const before = names();
+      usePhone("B");
+      if (path === "an upload alone") await enqueueSync(() => programService.pushDirtyStrengthHierarchyWithCloud(B));
+      else for (const { id } of local(B, "SELECT workout_id AS id FROM Workout_Type_Instance")) await openWorkout(B, id);
+      await settle();
+      assert.strictEqual(takenImage(level, row.cloud_id), image, "the other's cloud row was written to");
+      assert.deepStrictEqual(names(), before);
+      await sync("B", B, 3);
+      assert.strictEqual(takenImage(level, row.cloud_id), image, "written to by the full sync");
+      assert.deepStrictEqual(names(), before);
+      assertInCloud(B, "apart");
+      await assertAtRest({ B }, "apart");
     };
   }
 }
@@ -463,24 +518,14 @@ const counts = () => LEVELS.map((level) => rows(level.cloud).length);
 const dirty = (db) => LEVELS.reduce((sum, level) => sum + local(db, `SELECT 1 FROM "${level.local}" WHERE needs_sync = 1`).length, 0);
 
 for (const level of LEVELS) {
-  // The only program: with none left in the cloud there is nothing to tell a
-  // real answer by. It waits until there is another one.
-  const isOnly = level.local === "Program" || level.local === "Mesocycle" || level.local === "Microcycle";
-
-  cases[`${level.local} gone from the cloud: ${isOnly ? "left alone while the cloud has no other" : "it goes up again with all under it"}`] = async () => {
+  cases[`${level.local} gone from the cloud: it goes up again with all under it`] = async () => {
     const { A, B } = await twoPhones();
     const row = pick(B, level);
     const before = counts();
     const tree = treeOf(B, level, row);
     removeFromCloud(level, row.cloud_id);
-    const without = counts();
     await sync("B", B, 3);
     assert.deepStrictEqual(treeOf(B, level, row), tree);
-    if (isOnly) {
-      assert.deepStrictEqual(counts().slice(0, 3), without.slice(0, 3));
-      assert.ok(contentOf(B, level, row.sync_id));
-      return;
-    }
     assert.deepStrictEqual(counts(), before);
     assertInCloud(B, "after it was gone");
     await sync("A", A, 2);
@@ -488,6 +533,32 @@ for (const level of LEVELS) {
     await assertAtRest({ A, B }, "after it was gone");
   };
 }
+
+cases["only the program's own row is gone, and it was the only one"] = async () => {
+  const { A, B } = await twoPhones();
+  const before = counts();
+  cloud.tables.Program = [];
+  await sync("B", B, 3);
+  await sync("A", A, 2);
+  assert.deepStrictEqual(counts(), before);
+  assertInCloud(B, "the only program");
+  const C = await startPhone();
+  await sync("C", C, 2);
+  assert.strictEqual(local(C, "SELECT 1 FROM Workout_Type_Instance WHERE label = 'Workout X'").length, 1, "a new phone gets its workout");
+  await assertAtRest({ A, B, C }, "the only program");
+};
+
+cases["the cloud shows nothing at all: nothing goes up again until it does"] = async () => {
+  const { B } = await twoPhones();
+  LEVELS.forEach((level) => { cloud.tables[level.cloud] = []; });
+  await sync("B", B, 2);
+  assert.strictEqual(dirty(B), 0);
+  usePhone("B");
+  await programService.createQuickWorkout(B, { workoutType: "Resistance", label: "Newest" });
+  await settle();
+  await sync("B", B, 3);
+  assertInCloud(B, "after the next workout");
+};
 
 cases["marked as deleted is not gone: another phone's delete stays"] = async () => {
   const { A, B } = await twoPhones();

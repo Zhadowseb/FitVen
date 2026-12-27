@@ -7,6 +7,7 @@ import { runningSchemaSql } from './schema/running';
 import { locationSchemaSql } from './schema/location';
 import { stepsSchemaSql } from './schema/steps';
 import { SQLITE_UUID_SQL } from "../Utils/syncUtils";
+import { rememberMadeUpSyncIds } from "./madeUpSyncIds";
 import { withTransaction } from "./transaction";
 
 const DEFAULT_WORKOUT_TYPES = [
@@ -2000,4 +2001,5 @@ export async function initializeDatabase(db) {
   await migrateLegacyVisibleColumnDefaults(db);
 
   await initializeWeightliftingData(db);
+  await rememberMadeUpSyncIds(db);
 }

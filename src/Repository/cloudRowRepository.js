@@ -74,6 +74,22 @@ export function readCloudLink(tableName, row, cloudRow = null) {
   };
 }
 
+/** The rows on this phone that share a row's cloud row or sync id, itself included. */
+export async function getRowsSharingLink(db, tableName, localId) {
+  const { table, id, cloudId } = TABLES[tableName];
+
+  return db.getAllAsync(
+    `SELECT other.*
+     FROM "${table}" own
+     JOIN "${table}" other
+       ON other.${id} = own.${id}
+       OR other.sync_id = own.sync_id
+       OR COALESCE(other.cloud_id, other.${cloudId}) = COALESCE(own.cloud_id, own.${cloudId})
+     WHERE own.${id} = ?;`,
+    [localId]
+  );
+}
+
 /** The cloud row that the row's parent on this phone points at, or null. */
 export async function getParentCloudId(db, tableName, localId) {
   const { table, id, parent, parentId } = TABLES[tableName];

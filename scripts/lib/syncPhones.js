@@ -131,7 +131,13 @@ function runQuery(table, query) {
     result = result.slice(0, Math.min(query.limit ?? Infinity, answerCap));
   }
 
-  const copies = result.map((row) => ({ ...row }));
+  // Only what was asked for, as the cloud answers.
+  const columns = (query.columns ?? "*").split(",").map((column) => column.trim().replace(/"/g, ""));
+  const copies = result.map((row) =>
+    columns.includes("*") || columns.some((column) => /[(:]/.test(column))
+      ? { ...row }
+      : Object.fromEntries(columns.map((column) => [column, row[column] ?? null]))
+  );
   return query.single
     ? { data: copies[0] ?? null, error: null }
     : { data: copies, error: null };
@@ -142,7 +148,7 @@ function from(table) {
   const filter = (test) => (query.filters.push(test), builder);
   const write = (op) => (payload) => ((query.op = op), (query.payload = payload), builder);
   const builder = {
-    select: (_columns, options) => ((query.head = options?.head), builder),
+    select: (columns, options) => ((query.columns = columns), (query.head = options?.head), builder),
     eq: (column, value) => filter((row) => same(row[column], value)),
     neq: (column, value) => filter((row) => !same(row[column], value)),
     in: (column, values) => filter((row) => values.some((value) => same(value, row[column]))),

@@ -14,6 +14,7 @@
 // A record that was deleted on another phone, after its cloud row had been taken
 // over, comes back this way: the cloud no longer knows it was deleted. Chosen on
 // purpose - one delete too many to do again, rather than a workout lost.
+import { FIRST_REAL_VERSION, isMadeUpSyncId } from "@database/madeUpSyncIds";
 import { cloudRowRepository } from "@repository";
 import {
   isInheritedCloudDelete,
@@ -41,18 +42,16 @@ const IDENTITY = {
   set: { entity: "Set", keys: ["set_number"], parentKey: "cloud_exercise_instance_id" },
 };
 
-// A version is the time of the edit in seconds. Start-up gives a row without
-// one a 1 (backfillSyncStateColumns in Database/db.js); a sync may count on
-// from there, and never gets near a time.
-const FIRST_REAL_VERSION = 1_000_000;
-
 /**
  * Whether this row's sync id was made up on this phone. Start-up gives a row
  * without one a random id too, and every phone makes up its own for the same
- * record. A row that was created or edited in the app has a real version.
+ * record (Database/madeUpSyncIds.js).
  */
 function hasMadeUpSyncId(localRow) {
-  return normalizeSyncVersion(localRow?.sync_version, 0) < FIRST_REAL_VERSION;
+  return (
+    normalizeSyncVersion(localRow?.sync_version, 0) < FIRST_REAL_VERSION ||
+    isMadeUpSyncId(localRow?.sync_id)
+  );
 }
 
 /**
@@ -76,13 +75,15 @@ export function isSameCloudRecord({ tableName, localRow, cloudRow, parentCloudId
   const { entity, keys, parentKey } = IDENTITY[tableName];
   const mine = buildSnapshot(entity, localRow);
   const theirs = buildSnapshot(entity, cloudRow);
+  // What a request did not ask for, or a row does not have, is not known: that
+  // never makes the two different.
+  const differs = (first, second) => first !== null && second !== null && first !== second;
+  const theirParent = parentKey ? normalizeOptionalInteger(cloudRow?.[parentKey], null) : null;
 
   return (
-    keys.every((key) => mine[key] !== null && mine[key] === theirs[key]) &&
-    (!parentKey ||
-      (parentCloudId !== null &&
-        normalizeOptionalInteger(parentCloudId, null) ===
-          normalizeOptionalInteger(cloudRow?.[parentKey], null)))
+    !keys.some((key) => differs(mine[key] ?? null, theirs[key] ?? null)) &&
+    // A parent without a cloud row is known: theirs is another.
+    (theirParent === null || normalizeOptionalInteger(parentCloudId, null) === theirParent)
   );
 }
 
@@ -117,17 +118,84 @@ async function sharesSyncIdOnly(db, { tableName, localRow, cloudRow }) {
   return cloudRowRepository.isOutsidePrograms(db, tableName, localId);
 }
 
+// Columns the cloud may not have yet, or an older app left empty: not known,
+// rather than different.
+const MAYBE_NOT_KNOWN = new Set(["weight_mode", "rest_counted", "started_from"]);
+
+/** Whether a phone's row and a cloud row say the same, wherever they lie. */
+function saysTheSame({ tableName, localRow, cloudRow }) {
+  const { entity } = IDENTITY[tableName];
+  const mine = buildSnapshot(entity, localRow);
+  const theirs = buildSnapshot(entity, cloudRow);
+
+  return Object.keys(mine).every(
+    (key) =>
+      /^(cloud|local)_/.test(key) ||
+      cloudRow[key] === undefined ||
+      JSON.stringify(mine[key]) === JSON.stringify(theirs[key]) ||
+      (MAYBE_NOT_KNOWN.has(key) && (cloudRow[key] ?? null) === null)
+  );
+}
+
+/**
+ * Two rows on one phone are two records, also when they share a cloud row or a
+ * sync id. -> the one that keeps it: the one that says what the cloud row says,
+ * or has its date, or else the newest. The others get a sync id of their own
+ * and go up as new, so that they are apart before another phone has a say.
+ */
+function chooseKeeper({ tableName, sharing, cloudRow = null }) {
+  const rank = (localRow) => {
+    const { entity, hasFixedDate } = IDENTITY[tableName];
+    const { localId } = cloudRowRepository.readCloudLink(tableName, localRow);
+    const hasItsDate =
+      hasFixedDate && buildSnapshot(entity, localRow).date === buildSnapshot(entity, cloudRow).date;
+
+    return [
+      cloudRow && saysTheSame({ tableName, localRow, cloudRow }) ? 1 : 0,
+      cloudRow && hasItsDate ? 1 : 0,
+      normalizeSyncVersion(localRow.sync_version, 0),
+      localId,
+    ];
+  };
+  const isBefore = (first, second) => {
+    const at = first.findIndex((value, index) => value !== second[index]);
+    return at !== -1 && first[at] > second[at];
+  };
+
+  return sharing
+    .filter((row) => !cloudRow || syncIdsAllowSameRecord(row.sync_id, cloudRow.sync_id))
+    .reduce((best, row) => (best && !isBefore(rank(row), rank(best)) ? best : row), null);
+}
+
+function keepsAgainstRows({ tableName, localRow, sharing, cloudRow = null }) {
+  if (sharing.length < 2) {
+    return true;
+  }
+
+  const idOf = (row) => cloudRowRepository.readCloudLink(tableName, row).localId;
+  const keeper = chooseKeeper({ tableName, sharing, cloudRow });
+
+  return keeper === null || idOf(keeper) === idOf(localRow);
+}
+
 /**
  * Before an upload uses the cloud row a phone's row points at, or one with its
  * sync id. -> { keeps, syncId }. When it may not be used, the phone's row has
- * let go of it, and `syncId` is what the row is called now.
+ * let go of it, and `syncId` is what the row is called now. `sharing`: the rows
+ * here that share its cloud row or sync id, itself included, if known.
  */
-export async function keepsCloudRow(db, { tableName, localRow, cloudRow }) {
+export async function keepsCloudRow(db, { tableName, localRow, cloudRow, sharing = null }) {
   const syncId = normalizeSyncId(localRow?.sync_id);
   const { localId } = cloudRowRepository.readCloudLink(tableName, localRow);
 
   if (syncIdsAllowSameRecord(syncId, cloudRow?.sync_id)) {
-    if (!(await sharesSyncIdOnly(db, { tableName, localRow, cloudRow }))) {
+    const rows =
+      sharing ?? (await cloudRowRepository.getRowsSharingLink(db, tableName, localId));
+
+    if (
+      !(await sharesSyncIdOnly(db, { tableName, localRow, cloudRow })) &&
+      keepsAgainstRows({ tableName, localRow, sharing: rows, cloudRow })
+    ) {
       return { keeps: true, syncId };
     }
 
@@ -141,8 +209,9 @@ export async function keepsCloudRow(db, { tableName, localRow, cloudRow }) {
     ? await cloudRowRepository.getParentCloudId(db, tableName, localId)
     : null;
 
+  // The id it has in the cloud is the one the other phones know.
   if (isSameCloudRecord({ tableName, localRow, cloudRow, parentCloudId })) {
-    return { keeps: true, syncId };
+    return { keeps: true, syncId: normalizeSyncId(cloudRow.sync_id) };
   }
 
   await cloudRowRepository.letGoOfCloudRow(db, tableName, localId);
@@ -153,38 +222,6 @@ export async function keepsCloudRow(db, { tableName, localRow, cloudRow }) {
 export async function letGoOfStaleLink(db, { tableName, localRow }) {
   const { localId } = cloudRowRepository.readCloudLink(tableName, localRow);
   await cloudRowRepository.letGoOfCloudRow(db, tableName, localId);
-}
-
-/** Whether a phone's row and a cloud row say the same, wherever they lie. */
-function saysTheSame({ tableName, localRow, cloudRow }) {
-  const { entity } = IDENTITY[tableName];
-  const mine = buildSnapshot(entity, localRow);
-  const theirs = buildSnapshot(entity, cloudRow);
-
-  return Object.keys(mine).every(
-    (key) => /^(cloud|local)_/.test(key) || mine[key] === theirs[key]
-  );
-}
-
-/**
- * Two rows on one phone are two records, also when they share a cloud row or a
- * sync id. The one that says what the cloud row says keeps it, or else the
- * newest. The others get a sync id of their own and go up as new. Done at every
- * sync, so that the two are apart before another phone has a say.
- */
-async function splitRowsThatShare(db, { tableName, localRows, cloudRow = null }) {
-  const [, ...others] = [...localRows].sort(
-    (a, b) =>
-      (cloudRow
-        ? Number(saysTheSame({ tableName, localRow: b, cloudRow })) -
-          Number(saysTheSame({ tableName, localRow: a, cloudRow }))
-        : 0) || normalizeSyncVersion(b.sync_version, 0) - normalizeSyncVersion(a.sync_version, 0)
-  );
-
-  for (const localRow of others) {
-    const { localId } = cloudRowRepository.readCloudLink(tableName, localRow);
-    await cloudRowRepository.letGoOfCloudRow(db, tableName, localId, { newSyncId: true });
-  }
 }
 
 /**
@@ -218,6 +255,7 @@ async function letGoOfGoneRows(db, { tableName, userId, cloudRows, localRows }) 
     userId,
     cloudIds: [...candidates.values()],
     witnessId: normalizeOptionalInteger(cloudRows?.[0]?.id, null),
+    tables: Object.keys(IDENTITY),
   });
 
   for (const [localId, id] of candidates) {
@@ -238,8 +276,7 @@ export async function loadRowsToMatch(db, { tableName, userId, cloudRows, load }
   const localRows = await load();
   const cloudRowsById = new Map();
   const cloudRowsBySyncId = new Map();
-  const rowsByCloudRow = new Map();
-  const rowsBySyncId = new Map();
+  const rowsByLink = new Map();
   const unmatched = [];
   let letGo = false;
 
@@ -248,19 +285,36 @@ export async function loadRowsToMatch(db, { tableName, userId, cloudRows, load }
     cloudRowsBySyncId.set(normalizeSyncId(cloudRow.sync_id), cloudRow);
   }
 
+  const linksOf = (localRow) => {
+    const { cloudId } = cloudRowRepository.readCloudLink(tableName, localRow);
+    const syncId = normalizeSyncId(localRow.sync_id);
+    return [cloudId !== null && `cloud ${cloudId}`, syncId && `sync ${syncId}`].filter(Boolean);
+  };
+
   for (const localRow of localRows) {
+    for (const link of linksOf(localRow)) {
+      rowsByLink.set(link, [...(rowsByLink.get(link) ?? []), localRow]);
+    }
+  }
+
+  for (const localRow of localRows) {
+    const sharing = [...new Set(linksOf(localRow).flatMap((link) => rowsByLink.get(link)))];
     const { cloudId } = cloudRowRepository.readCloudLink(tableName, localRow);
     const syncId = normalizeSyncId(localRow.sync_id);
     const linkedRow = cloudRowsById.get(normalizeOptionalInteger(cloudId, null));
     const cloudRow = linkedRow ?? (syncId ? cloudRowsBySyncId.get(syncId) : null);
 
     if (!cloudRow) {
-      unmatched.push(localRow);
-      if (syncId) {
-        rowsBySyncId.set(syncId, [...(rowsBySyncId.get(syncId) ?? []), localRow]);
+      const namesakes = syncId ? rowsByLink.get(`sync ${syncId}`) : [];
+
+      if (keepsAgainstRows({ tableName, localRow, sharing: namesakes })) {
+        unmatched.push(localRow);
+      } else {
+        const { localId } = cloudRowRepository.readCloudLink(tableName, localRow);
+        await cloudRowRepository.letGoOfCloudRow(db, tableName, localId, { newSyncId: true });
+        letGo = true;
       }
-    } else if ((await keepsCloudRow(db, { tableName, localRow, cloudRow })).keeps) {
-      rowsByCloudRow.set(cloudRow, [...(rowsByCloudRow.get(cloudRow) ?? []), localRow]);
+    } else if ((await keepsCloudRow(db, { tableName, localRow, cloudRow, sharing })).keeps) {
       // Found by its sync id while it still points at another: only one of its
       // two cloud ids would follow (cloudRowRepository.js).
       if (!linkedRow && cloudId !== null) {
@@ -268,20 +322,6 @@ export async function loadRowsToMatch(db, { tableName, userId, cloudRows, load }
         letGo = true;
       }
     } else {
-      letGo = true;
-    }
-  }
-
-  for (const [cloudRow, sharing] of rowsByCloudRow) {
-    if (sharing.length > 1) {
-      await splitRowsThatShare(db, { tableName, localRows: sharing, cloudRow });
-      letGo = true;
-    }
-  }
-
-  for (const sharing of rowsBySyncId.values()) {
-    if (sharing.length > 1) {
-      await splitRowsThatShare(db, { tableName, localRows: sharing });
       letGo = true;
     }
   }

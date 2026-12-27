@@ -346,7 +346,7 @@ export async function ensureProgramCloudIdentity(db, userId, localProgram) {
     db,
     localRow: localProgram,
     tableName: PROGRAM_CLOUD_TABLE,
-    selectColumns: "id, local_program_id, sync_id, sync_version, deleted_at",
+    selectColumns: PROGRAM_CLOUD_SYNC_SELECT,
     userId,
     cloudId: currentCloudProgramId,
     syncId,
@@ -410,7 +410,7 @@ export async function ensureMesocycleCloudIdentity(db, userId, localMesocycle) {
     db,
     localRow: localMesocycle,
     tableName: MESOCYCLE_CLOUD_TABLE,
-    selectColumns: "id, local_mesocycle_id, sync_id, sync_version, deleted_at",
+    selectColumns: MESOCYCLE_CLOUD_SYNC_SELECT,
     userId,
     cloudId: currentCloudMesocycleId,
     syncId,
@@ -478,7 +478,7 @@ export async function ensureMicrocycleCloudIdentity(db, userId, localMicrocycle)
     db,
     localRow: localMicrocycle,
     tableName: MICROCYCLE_CLOUD_TABLE,
-    selectColumns: "id, local_microcycle_id, sync_id, sync_version, deleted_at",
+    selectColumns: MICROCYCLE_CLOUD_SYNC_SELECT,
     userId,
     cloudId: currentCloudMicrocycleId,
     syncId,
@@ -536,7 +536,7 @@ export async function ensureDayCloudIdentity(db, userId, localDay) {
     db,
     localRow: localDay,
     tableName: DAY_CLOUD_TABLE,
-    selectColumns: "id, local_day_id, sync_id, sync_version, deleted_at",
+    selectColumns: DAY_CLOUD_SYNC_SELECT,
     userId,
     cloudId: currentCloudDayId,
     syncId,
@@ -604,8 +604,7 @@ export async function ensureWorkoutTypeInstanceCloudIdentity(db, userId, localWo
     db,
     localRow: localWorkout,
     tableName: WORKOUT_TYPE_INSTANCE_CLOUD_TABLE,
-    selectColumns:
-      "id, local_workout_type_instance_id, sync_id, sync_version, deleted_at",
+    selectColumns: WORKOUT_TYPE_INSTANCE_CLOUD_SYNC_SELECT,
     userId,
     cloudId: currentCloudWorkoutTypeInstanceId,
     syncId,
@@ -710,8 +709,7 @@ export async function ensureExerciseInstanceCloudIdentity(db, userId, localExerc
     db,
     localRow: localExercise,
     tableName: EXERCISE_INSTANCE_CLOUD_TABLE,
-    selectColumns:
-      "id, local_exercise_instance_id, sync_id, sync_version, deleted_at",
+    selectColumns: EXERCISE_INSTANCE_CLOUD_SYNC_SELECT,
     userId,
     cloudId: currentCloudExerciseInstanceId,
     syncId,
@@ -1393,7 +1391,8 @@ async function lookUpCloudRecord({
       return { record: data, localNumberTaken: false, syncId, isLinkStale };
     }
 
-    isLinkStale = Boolean(db) && !data;
+    // A row that points at none comes as 0 (parseCloudSetId and its like).
+    isLinkStale = Boolean(db) && Number(cloudId) > 0 && !data;
   }
 
   if (syncId) {
