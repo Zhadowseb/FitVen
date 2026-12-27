@@ -334,14 +334,55 @@ export async function cancelScheduledNotification(notificationId) {
   await Notifications.cancelScheduledNotificationAsync(notificationId);
 }
 
-async function requestNotificationPermission() {
+// Whether the phone's question about notifications may be put now. By itself
+// the app asks once per installation; somebody switching notifications on is
+// asked again, for as long as the phone will still show it.
+//
+// iPhone knows by itself: undetermined until it has been answered. Android
+// does not. On 13 and up the status is "denied" both before the first question
+// and after a no, so the activity channel is what tells them apart: it is made
+// right before the question (as every earlier version did), stays until the
+// app is uninstalled, and is not part of a backup. So never make that channel
+// without asking or having permission.
+async function mayAskForNotifications(permission, askedByUser) {
+  if (Platform.OS !== "android") {
+    return permission?.status === "undetermined";
+  }
+
+  const channel = await Notifications.getNotificationChannelAsync(
+    ACTIVITY_NOTIFICATION_CHANNEL_ID
+  );
+
+  return !channel || (askedByUser && permission?.canAskAgain !== false);
+}
+
+async function askForNotificationPermission({ askedByUser }) {
   const existingPermission = await Notifications.getPermissionsAsync();
 
-  if (isPermissionGranted(existingPermission)) {
+  if (
+    !isPermissionGranted(existingPermission) &&
+    !(await mayAskForNotifications(existingPermission, askedByUser))
+  ) {
     return existingPermission;
   }
 
-  return Notifications.requestPermissionsAsync();
+  await ensureAndroidNotificationChannel();
+
+  return isPermissionGranted(existingPermission)
+    ? existingPermission
+    : Notifications.requestPermissionsAsync();
+}
+
+let permissionInFlight = null;
+
+// One at a time: a second caller while the question is up gets its answer
+// rather than a question of its own.
+function requestNotificationPermission(options) {
+  permissionInFlight ??= askForNotificationPermission(options).finally(() => {
+    permissionInFlight = null;
+  });
+
+  return permissionInFlight;
 }
 
 async function getNotificationPermission() {
@@ -520,9 +561,15 @@ export function clearLastNotificationResponse() {
   }
 }
 
+/**
+ * Registers this phone for the user's pushes, if it may show them.
+ * `askedByUser`: they have just switched notifications on, so the phone's
+ * question may be put again after a no.
+ */
 export async function registerPushTokenForUser({
   user,
   devicePushToken = null,
+  askedByUser = false,
 } = {}) {
   if (!user?.id) {
     return { skipped: true, reason: "signed_out" };
@@ -532,9 +579,7 @@ export async function registerPushTokenForUser({
     return { skipped: true, reason: "unsupported_platform" };
   }
 
-  await ensureAndroidNotificationChannel();
-
-  const permission = await requestNotificationPermission();
+  const permission = await requestNotificationPermission({ askedByUser });
 
   if (!isPermissionGranted(permission)) {
     return { skipped: true, reason: "permission_denied" };
@@ -776,7 +821,7 @@ export async function setWorkoutStartNotificationMode({
     let registrationResult = null;
 
     try {
-      registrationResult = await registerPushTokenForUser({ user });
+      registrationResult = await registerPushTokenForUser({ user, askedByUser: true });
     } catch (registrationError) {
       console.warn(
         "Push token registration failed while saving the notification mode:",
