@@ -58,6 +58,11 @@ import ThreeDots from "../../../../Resources/Icons/UI-icons/ThreeDots";
 import ScreenOn from "@resources/Icons/UI-icons/ScreenOn";
 import { useWorkoutKeepAwake } from "./useWorkoutKeepAwake";
 
+// The glow at the top: a soft light from the top right corner, 260 x 210 in
+// radius (the gradient fills the box), placed by styles.topGlow.
+const TOP_GLOW_WIDTH = 520;
+const TOP_GLOW_HEIGHT = 420;
+
 const Resistance = ({
   workout_id,
   date,
@@ -694,30 +699,33 @@ const Resistance = ({
     colorScheme === "dark" ? "rgba(255,255,255,0.06)" : "rgba(15,17,22,0.05)";
   const progressTrackColor =
     colorScheme === "dark" ? "rgba(255,255,255,0.08)" : "rgba(15,17,22,0.08)";
-  const glowOpacity = colorScheme === "dark" ? 0.22 : 0.12;
+  const glowOpacity = colorScheme === "dark" ? 0.24 : 0.13;
 
   return (
     <ThemedView safe={false} style={{ flex: 1 }}>
+      {/* The top area runs up under the status bar in the card's colour, so
+          there is no line where the screen's top meets it. The glow is a soft
+          light from the top right corner: it starts behind the status bar and
+          is tied to the screen's edge, not to the buttons, so it looks the
+          same whatever the status bar's height. */}
       <View
         style={[
-          styles.statusBarStrip,
-          { height: insets.top, backgroundColor: theme.background },
+          styles.topArea,
+          { backgroundColor: cardSurface, paddingTop: insets.top },
         ]}
-      />
-
-      <View style={[styles.topArea, { backgroundColor: cardSurface }]}>
+      >
         <PassThroughSvg
           style={styles.topGlow}
-          width={280}
-          height={230}
+          width={TOP_GLOW_WIDTH}
+          height={TOP_GLOW_HEIGHT}
         >
           <Defs>
             <RadialGradient id="workoutGlow" cx="50%" cy="50%" r="50%">
               <Stop offset="0%" stopColor={primaryColor} stopOpacity={glowOpacity} />
-              <Stop offset="72%" stopColor={primaryColor} stopOpacity={0} />
+              <Stop offset="80%" stopColor={primaryColor} stopOpacity={0} />
             </RadialGradient>
           </Defs>
-          <Rect width={280} height={230} fill="url(#workoutGlow)" />
+          <Rect width={TOP_GLOW_WIDTH} height={TOP_GLOW_HEIGHT} fill="url(#workoutGlow)" />
         </PassThroughSvg>
 
         <View style={styles.navRow}>

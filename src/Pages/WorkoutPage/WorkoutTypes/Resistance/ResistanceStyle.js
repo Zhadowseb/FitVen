@@ -31,28 +31,28 @@ export default StyleSheet.create({
 
 
 
-  statusBarStrip: {
-    width: "100%",
-  },
-
   topArea: {
     width: "100%",
     overflow: "hidden",
     position: "relative",
   },
 
+  // The light from the top right corner: its centre sits 5 above the screen
+  // and 35 in from the right edge (Resistance.js, TOP_GLOW_WIDTH/HEIGHT).
   topGlow: {
     position: "absolute",
-    top: -140,
-    right: -90,
+    top: -215,
+    right: -225,
   },
 
+  // The status bar's own height is the space above the buttons; the row adds
+  // only a little, now that the top area runs up under the status bar.
   navRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
     paddingHorizontal: 16,
-    paddingTop: 14,
+    paddingTop: 4,
   },
 
   // The buttons never shrink: a title too long for the row gives way
