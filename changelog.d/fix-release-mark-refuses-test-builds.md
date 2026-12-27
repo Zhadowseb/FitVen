@@ -1,0 +1,2 @@
+### Added
+- **`npm run release:mark` refuses a test build.** Marking one would have tagged it as a store release and moved `production` to it, and the next hotfix would have started from work nobody has released. It is told by where the commit comes from, so nobody has to remember a label: it is not in `master`, and it holds work from `master` that users do not have, or a build profile that turns the new Home on. A release from `master` and a hotfix from `production` are marked as before, and the message says what to do.

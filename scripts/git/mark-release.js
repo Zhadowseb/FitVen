@@ -18,6 +18,8 @@
 // that master does not have (a hotfix nobody merged back), and moving production
 // would throw it away.
 //
+// A build that was only for testing is refused as well: see testBuildReason.
+//
 // The commit is not guessed: a build's commit is in `eas build:list --json`
 // (`gitCommitHash`), and a tag on the wrong one is worse than no tag. Nothing is
 // pushed without --push, and nothing is ever force-pushed. Only the user says a
@@ -66,6 +68,59 @@ function productionCommit(repo) {
 
 const isAncestor = (repo, ancestor, descendant) => git(repo, ["merge-base", "--is-ancestor", ancestor, descendant]).ok;
 
+/** The build profiles in eas.json, as it was at that commit. */
+function buildProfiles(repo, sha) {
+  try {
+    return JSON.parse(git(repo, ["show", `${sha}:eas.json`]).out).build ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Why a commit looks like a test build, or null when it is a release.
+ *
+ * Nobody has to remember to label a test: where the commit comes from tells.
+ * - A normal release is built from master, so master has the commit.
+ * - A hotfix is marked before it is merged, so master does not have it. But it
+ *   starts from what users have, so all it shares with master is already in
+ *   production.
+ * - A test build is collected on a branch from master, so it holds work from
+ *   master that is not released, and master does not have the commit.
+ *
+ * Right after a release master and production are the same place, and a test
+ * branch starts where a hotfix does. A build profile that turns the new Home on
+ * gives it away then.
+ */
+function testBuildReason(repo, sha, current) {
+  // Users already have it: the same mark again, or the other platform's older build.
+  if (current && isAncestor(repo, sha, current)) {
+    return null;
+  }
+
+  const master = ["refs/remotes/origin/master", "refs/heads/master"].find(
+    (ref) => git(repo, ["rev-parse", "--verify", "--quiet", ref]).ok
+  );
+
+  if (!master) {
+    return "there is no master here to compare it with";
+  }
+
+  if (isAncestor(repo, sha, master)) {
+    return null;
+  }
+
+  const shared = git(repo, ["merge-base", sha, master]).out;
+
+  if (!current || !shared || !isAncestor(repo, shared, current)) {
+    return "it is not in master, and it holds work from master that is not released";
+  }
+
+  const profile = Object.entries(buildProfiles(repo, sha)).find(([, settings]) => settings?.env?.EXPO_PUBLIC_NEW_HOME === "1");
+
+  return profile ? `it is not in master, and its build profile "${profile[0]}" turns the new Home on for testing` : null;
+}
+
 /**
  * What marking would do, without doing it:
  * { tag, commit, tagExists, production: { from, to, action } } or { error }.
@@ -100,6 +155,18 @@ function plan(repo, { platform, version, commit }) {
   }
 
   const current = productionCommit(repo);
+  const testReason = testBuildReason(repo, sha, current);
+
+  if (testReason) {
+    return {
+      error:
+        `${sha.slice(0, 8)} looks like a test build: ${testReason}. Nothing was tagged, and ${PRODUCTION} was not moved.\n` +
+        "  - A test build is never marked. In Play Console it stays under internal testing.\n" +
+        "  - A release: run git fetch origin and try again. Still refused? Merge the work into master, and build from there.\n" +
+        "  - A hotfix: start it from origin/production, without merging master or a branch from master into it.",
+    };
+  }
+
   let action;
 
   if (!current) {
@@ -227,7 +294,7 @@ function main() {
   console.log(`Made locally. To publish it: ${publish.join(" && ")}`);
 }
 
-module.exports = { plan, apply, productionCommit };
+module.exports = { plan, apply, productionCommit, testBuildReason };
 
 if (require.main === module) {
   main();
