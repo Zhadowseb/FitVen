@@ -8,9 +8,18 @@ name: CI
 # vaere den, der blokerer. Derfor denne, som er kedelig og kort og ikke maa
 # roeres for at goere en koersel groen.
 
+# Alle PR'er, ogsaa dem hvis base er en anden arbejdsbranch. Med et filter paa
+# `branches` fik en PR oven paa en anden slet ingen koersel, og 10 af 20 aabne
+# PR'er stod uden et eneste tjek.
+#
+# `edited` er den haendelse, GitHub sender, naar en PR faar en ny base. Uden den
+# ville "npm test" staa groen fra den gamle base, og kravet paa master ser kun
+# paa commit'en. Den kommer ogsaa, naar titel eller tekst rettes. Det koster en
+# ekstra koersel, og den maa ikke spares vaek med et `if` paa jobbet: et job, der
+# springes over, taeller som bestaaet.
 on:
   pull_request:
-    branches: [master, "release/**"]
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [master, "release/**"]
 
