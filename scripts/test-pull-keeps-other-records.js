@@ -444,6 +444,43 @@ cases["a new workout gets the numbers of an old one the cloud holds without sync
   await assertAtRest({ A, B, C }, "a new workout with old numbers");
 };
 
+// An older build put a new exercise in an old one's row and place, and gave it the
+// old one's sync id. Nothing renames an exercise, so two names are two exercises.
+for (const edited of [false, true]) {
+  cases[`an exercise with the sync id of this one but another name is another, ${edited ? "also when this one is edited" : "this one untouched"}`] = async () => {
+    const { A, B } = await twoPhones();
+    const level = LEVELS[5];
+    const row = pick(B, level);
+    const names = localNames(B, row.workout_type_instance_id);
+    // Phone A holds the new one: it is what A sees in that place.
+    const taken = cloudRow("exercise_instance", row.cloud_exercise_instance_id);
+    const version = now();
+    Object.assign(taken, { exercise_name: "Exercise F", sync_version: version });
+    run(A, "UPDATE Exercise_Instance SET exercise_name = 'Exercise F', sync_version = ? WHERE sync_id = ?", version, row.sync_id);
+    if (edited) editOn(B, level, row);
+    await sync("B", B, 2);
+    await sync("A", A, 2);
+    await sync("B", B, 2);
+    for (const db of [A, B]) {
+      const [workout] = local(db, "SELECT workout_id AS id FROM Workout_Type_Instance WHERE label = 'Workout X'");
+      const found = localNames(db, workout.id).map((each) => each.replace(/ [^ ]*$/, ""));
+      for (const name of [...names.map((each) => each.replace(/ [^ ]*$/, "")), "Exercise F"]) assert.ok(found.includes(name), `${name} is lost`);
+      assertInCloud(db, "two names");
+    }
+    await assertAtRest({ A, B }, "two names");
+  };
+}
+
+cases["a name corrected in the catalogue does not double the exercise"] = async () => {
+  const { A, B } = await twoPhones();
+  const before = counts();
+  const row = pick(B, LEVELS[5]);
+  cloudRow("exercise_instance", row.cloud_exercise_instance_id).exercise_name = "Exercise AA";
+  await sync("B", B, 2);
+  await sync("A", A, 2);
+  assert.deepStrictEqual(counts(), before);
+};
+
 const OLD_WORKOUT = "w11";
 const OLD_NAMES = ["Exercise B 10", "Exercise C 5"];
 const workoutBy = (db, syncId) => local(db, "SELECT workout_id AS id FROM Workout_Type_Instance WHERE sync_id = ?", syncId)[0]?.id;

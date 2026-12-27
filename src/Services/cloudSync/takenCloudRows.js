@@ -33,15 +33,17 @@ import {
 import { loadQueuedDeletes } from "./ownDeletes";
 
 // What says which one of its kind a record is, by the table's name in the cloud.
+// `fixedKey` is what nothing in the app changes once the row is made.
 const IDENTITY = {
   Program: { entity: "Program", keys: ["start_date"] },
   Mesocycle: { entity: "Mesocycle", keys: ["mesocycle_number"], parentKey: "cloud_program_id" },
   Microcycle: { entity: "Microcycle", keys: ["microcycle_number"], parentKey: "cloud_mesocycle_id" },
-  Day: { entity: "Day", keys: ["weekday", "date"], hasFixedDate: true },
-  workout_type_instance: { entity: "WorkoutTypeInstance", keys: ["workout_type", "date"], hasFixedDate: true },
+  Day: { entity: "Day", keys: ["weekday", "date"], fixedKey: "date" },
+  workout_type_instance: { entity: "WorkoutTypeInstance", keys: ["workout_type", "date"], fixedKey: "date" },
   exercise_instance: {
     entity: "ExerciseInstance",
     keys: ["exercise_name"],
+    fixedKey: "exercise_name",
     parentKey: "cloud_workout_type_instance_id",
   },
   set: { entity: "Set", keys: ["set_number"], parentKey: "cloud_exercise_instance_id" },
@@ -116,20 +118,29 @@ export function acceptNumberMatch(localRow, cloudRow, tableName) {
  * Whether two rows with the same sync id are two records all the same. An older
  * build gave a new row the sync id of the old one it took over, so an equal id
  * does not settle it. A day or a workout outside the programs never changes its
- * date, so with two dates they are two. (Moving a program does move its days.)
+ * date, and an exercise never its name, so with two of those they are two. (Moving
+ * a program does move its days. A name corrected in the catalogue reaches the
+ * cloud's rows without a new version, so on the same version they are one.)
  */
 async function sharesSyncIdOnly(db, { tableName, localRow, cloudRow }) {
-  const { entity, hasFixedDate } = IDENTITY[tableName];
+  const { entity, fixedKey } = IDENTITY[tableName];
 
-  if (!hasFixedDate) {
+  if (!fixedKey) {
     return false;
   }
 
-  const mine = buildSnapshot(entity, localRow).date;
-  const theirs = buildSnapshot(entity, cloudRow).date;
+  const mine = buildSnapshot(entity, localRow)[fixedKey];
+  const theirs = buildSnapshot(entity, cloudRow)[fixedKey];
 
-  if (!mine || !theirs || mine === theirs) {
+  if (!mine || !theirs || String(mine).toLowerCase() === String(theirs).toLowerCase()) {
     return false;
+  }
+
+  if (fixedKey !== "date") {
+    return (
+      normalizeSyncVersion(localRow.sync_version, 0) !==
+      normalizeSyncVersion(cloudRow.sync_version, 0)
+    );
   }
 
   const { localId } = cloudRowRepository.readCloudLink(tableName, localRow);
@@ -154,19 +165,20 @@ function saysTheSame({ tableName, localRow, cloudRow }) {
 /**
  * Two rows on one phone are two records, also when they share a cloud row or a
  * sync id. -> the one that keeps it: the one that says what the cloud row says,
- * or has its date, or else the newest. The others get a sync id of their own
+ * or has its date or name, or else the newest. The others get a sync id of their own
  * and go up as new, so that they are apart before another phone has a say.
  */
 function chooseKeeper({ tableName, sharing, cloudRow = null }) {
   const rank = (localRow) => {
-    const { entity, hasFixedDate } = IDENTITY[tableName];
+    const { entity, fixedKey } = IDENTITY[tableName];
     const { localId } = cloudRowRepository.readCloudLink(tableName, localRow);
-    const hasItsDate =
-      hasFixedDate && buildSnapshot(entity, localRow).date === buildSnapshot(entity, cloudRow).date;
+    const isAlike =
+      fixedKey &&
+      buildSnapshot(entity, localRow)[fixedKey] === buildSnapshot(entity, cloudRow)[fixedKey];
 
     return [
       cloudRow && saysTheSame({ tableName, localRow, cloudRow }) ? 1 : 0,
-      cloudRow && hasItsDate ? 1 : 0,
+      cloudRow && isAlike ? 1 : 0,
       normalizeSyncVersion(localRow.sync_version, 0),
       localId,
     ];
