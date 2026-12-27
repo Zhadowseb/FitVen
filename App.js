@@ -87,7 +87,9 @@ import { AuthProvider, useAuth } from './src/Contexts/AuthContext';
 import { ThemeModeProvider, useThemeMode } from './src/Contexts/ThemeContext';
 import { LocalizationProvider, t, useTranslation } from './src/Localization';
 import { ExerciseViewSettingsProvider } from './src/Contexts/ExerciseViewSettingsContext';
+import { RunningWorkoutContext } from './src/Contexts/RunningWorkoutContext';
 import { WorkoutBarInsetContext } from './src/Contexts/WorkoutBarInsetContext';
+import { nextRunningWorkout } from './src/Utils/runningWorkout';
 import PrivacyConsentGate from "./src/Resources/Components/PrivacyConsentGate/PrivacyConsentGate";
 import ToastHost, { showToast } from "./src/Resources/Components/Toast/Toast";
 import SetEditorKeyboardToolbar from "./src/Resources/Components/SetEditorBar/SetEditorBar";
@@ -164,6 +166,12 @@ function RootNavigator() {
   const [currentRouteName, setCurrentRouteName] = useState(null);
   // What the floating workout bar covers of the screens under it.
   const [workoutBarInset, setWorkoutBarInset] = useState(0);
+  // The workout in progress, as the same bar reads it: for Home's start card.
+  const [runningWorkout, setRunningWorkout] = useState(null);
+  const keepRunningWorkout = useCallback(
+    (workout) => setRunningWorkout((before) => nextRunningWorkout(before, workout)),
+    []
+  );
 
   const navTheme =
     colorScheme === "dark"
@@ -387,6 +395,7 @@ function RootNavigator() {
   return (
     <KeyboardProvider>
       <WorkoutBarInsetContext.Provider value={workoutBarInset}>
+      <RunningWorkoutContext.Provider value={runningWorkout}>
       <View style={{ flex: 1, backgroundColor: theme.background }}>
         <View style={{ flex: 1 }}>
           <NavigationContainer
@@ -500,6 +509,7 @@ function RootNavigator() {
             currentRouteName={currentRouteName}
             navigationRef={navigationRef}
             onWorkoutBarInsetChange={setWorkoutBarInset}
+            onWorkoutInProgress={keepRunningWorkout}
           />
         ) : null}
 
@@ -507,6 +517,7 @@ function RootNavigator() {
             exercises" on the screen you went back to. */}
         {isAuthenticated ? <ToastHost /> : null}
       </View>
+      </RunningWorkoutContext.Provider>
       </WorkoutBarInsetContext.Provider>
 
       {/* Gives every field - numeric ones included - a Done button, and the

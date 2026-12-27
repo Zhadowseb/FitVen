@@ -164,6 +164,7 @@ function ThemedBottomNavigation({
   currentRouteName,
   navigationRef,
   onWorkoutBarInsetChange,
+  onWorkoutInProgress,
 }) {
   const db = useSQLiteContext();
   const colorScheme = useColorScheme();
@@ -678,6 +679,7 @@ function ThemedBottomNavigation({
 
         const workout = await workoutService.getWorkoutInProgress(db);
         setActiveWorkoutTimer(workout ?? null);
+        onWorkoutInProgress?.(workout ?? null);
         setStartableWorkout(
           workout
             ? null
@@ -694,7 +696,7 @@ function ThemedBottomNavigation({
     } finally {
       activeWorkoutLoadRef.current = false;
     }
-  }, [db]);
+  }, [db, onWorkoutInProgress]);
 
   // This bar is mounted for the whole signed-in session, and its interval used
   // to run at 1 Hz regardless: a SQLite query and a state update - which
