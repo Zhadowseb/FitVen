@@ -1,13 +1,14 @@
 // The list somebody picks a card's exercise from, on Home. Pure: the numbers are
 // smallCardsService's and the catalog weightliftingService's.
+import { isOnHome } from "./homeWidgets";
 import { exerciseKey } from "./smallCardNumbers";
 
 const same = (left, right) => exerciseKey(left) === exerciseKey(right);
 
 /**
  * -> { withRecord, withoutRecord }, each in order of the name shown. Only an
- * exercise with a record can be picked, and for "My record" only one that is
- * not on Home already. `status` is "chosen", "onHome", "free" or "noRecord".
+ * exercise with a record can be picked, and only one that no card of the same
+ * `kind` on Home is about. `status` is "chosen", "onHome", "free" or "noRecord".
  */
 export function buildExerciseChoices({
   kind,
@@ -37,9 +38,7 @@ export function buildExerciseChoices({
     if (chosen && same(name, chosen)) return "chosen";
     if (!best) return "noRecord";
 
-    return kind === "pr" && onHome.some((item) => item?.kind === "pr" && same(item.exercise, name))
-      ? "onHome"
-      : "free";
+    return isOnHome(onHome, { kind, exercise: name }) ? "onHome" : "free";
   };
   const shown = [...rows.entries()]
     .map(([key, row]) => ({ key, ...row, label: nameOf(row.name), status: statusOf(row) }))

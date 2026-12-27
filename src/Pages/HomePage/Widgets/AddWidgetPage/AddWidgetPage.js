@@ -58,11 +58,12 @@ export default function AddWidgetPage({ visible, group, layout, home, width, onA
     }
   }, [group, visible]);
 
+  // A card about an exercise asks which first; Home can hold several of them.
   const add = (kind) => {
     if (HOME_WIDGETS[kind].many) {
       setPicking({ kind, exercise: null });
     } else {
-      onAdd(kind, HOME_WIDGETS[kind].exercise ? best : null);
+      onAdd(kind, null);
     }
   };
 

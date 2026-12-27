@@ -10,7 +10,7 @@ import { CardGear } from "../CardSettings";
 import { Colors } from "@resources/GlobalStyling/colors";
 import Close from "@resources/Icons/UI-icons/Close";
 import { ThemedText } from "@resources/ThemedComponents";
-import { cardName } from "@utils/homeCardTexts";
+import { nameOfCard } from "@utils/homeCardTexts";
 import { MARKS_ROOM, hasGear, isWide, nextSize } from "@utils/homeEditing";
 import { sizeOf } from "@utils/homeWidgets";
 
@@ -31,7 +31,7 @@ export default function CardMarks({ item, rect, pageWidth, editing, drag, place,
   const theme = Colors[colorScheme] ?? Colors.light;
   const { id, w, h } = rect;
   const isHalf = !isWide(w, pageWidth);
-  const name = cardName(item.kind, t);
+  const name = nameOfCard(item, t);
   const gear = hasGear(item.kind);
   const ring = { boxShadow: `0px 0px 0px 2.5px ${theme.background}` };
   const size =

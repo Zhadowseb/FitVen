@@ -518,9 +518,12 @@ function adding() {
 
   assert.equal(pr.look, "E");
   // Two with a gear: it opens the card's settings, and what is picked is kept at once.
-  const gears = page.nodes().filter((node) => node.props?.accessibilityLabel === t("smallCards.settings.open", { title: cardName("pr", t) }));
+  // A screen reader tells the two apart.
+  for (const exercise of ["Squat", "Bench Press"]) {
+    const title = `${cardName("pr", t)}, ${exercise}`;
 
-  assert.equal(gears.length, 2);
+    assert.equal(page.nodes().filter((node) => node.props?.accessibilityLabel === t("smallCards.settings.open", { title })).length, 1, title);
+  }
   page.editing.openSettings(pr.id);
   assert.equal(page.draw().editing.settingsOf, pr.id);
   page.editing.change(pr.id, { look: "B" });
@@ -566,42 +569,43 @@ function thePage() {
   }
 
   draw("training", own()).button("days").props.onPress();
-  draw("you", own()).button("orm").props.onPress();
-  assert.deepEqual(added, [["days", null], ["orm", "Squat"]]);
-  // A record is about an exercise, which is asked for first.
+  assert.deepEqual(added, [["days", null]]);
+  // A record and a 1RM are about an exercise, which is asked for first.
   // It is put on Home when the list has left the screen, and not before.
-  let isOpen = true;
-  const page = drawTree(
-    React.createElement(AddWidgetPage, {
-      visible: isOpen,
-      group: "you",
-      layout: own(),
-      width: 360,
-      home: { ...homeOf({ small: { numbers: { exercises, streak: null, total: null }, followers: null } }), navigation: { navigate() {} } },
-      onAdd: (...what) => added.push(what),
-      onClose() {},
-    })
-  );
-  const again = () => page.layout({ width: 360, height: 700 });
-  const list = () => page.nodes().filter((node) => node.type === "Modal").at(-1).props;
-  const row = () => page.nodes().find((node) => node.type === "SectionList").props;
+  for (const kind of ["pr", "orm"]) {
+    const before = added.length;
+    const page = drawTree(
+      React.createElement(AddWidgetPage, {
+        visible: true,
+        group: "you",
+        layout: own(),
+        width: 360,
+        home: { ...homeOf({ small: { numbers: { exercises, streak: null, total: null }, followers: null } }), navigation: { navigate() {} } },
+        onAdd: (...what) => added.push(what),
+        onClose() {},
+      })
+    );
+    const again = () => page.layout({ width: 360, height: 700 });
+    const list = () => page.nodes().filter((node) => node.type === "Modal").at(-1).props;
+    const row = () => page.nodes().find((node) => node.type === "SectionList").props;
 
-  assert.equal(list().visible, false);
-  page.nodes().find((node) => node.props?.accessibilityLabel === t(`${E}addA11y`, { name: cardName("pr", t) })).props.onPress();
-  again();
-  assert.equal(list().visible, true);
-  assert.equal(added.length, 2);
+    assert.equal(list().visible, false);
+    page.nodes().find((node) => node.props?.accessibilityLabel === t(`${E}addA11y`, { name: cardName(kind, t) })).props.onPress();
+    again();
+    assert.equal(list().visible, true);
+    assert.equal(added.length, before);
 
-  const [{ data }] = row().sections;
+    const [{ data }] = row().sections;
 
-  assert.equal(data[0].name, "Squat");
-  row().renderItem({ item: data[0] }).props.onPick("Squat");
-  assert.equal(added.length, 2);
-  again();
-  assert.equal(list().visible, false);
-  assert.deepEqual(added.slice(2), [["pr", "Squat"]]);
-  again();
-  assert.equal(added.length, 3, "once");
+    assert.equal(data[0].name, "Squat");
+    row().renderItem({ item: data[0] }).props.onPick("Squat");
+    assert.equal(added.length, before);
+    again();
+    assert.equal(list().visible, false);
+    assert.deepEqual(added.slice(before), [[kind, "Squat"]]);
+    again();
+    assert.equal(added.length, before + 1, "once");
+  }
 }
 
 // The whole page, with a phone that answers nothing: Home still comes, and the button on

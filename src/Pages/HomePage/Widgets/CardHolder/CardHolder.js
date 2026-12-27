@@ -13,7 +13,7 @@ import { GOES } from "../Editing/moves";
 import { useTurn } from "../Editing/useWobbleClock";
 import { CardTextContext } from "@contexts/CardTextContext";
 import { Colors } from "@resources/GlobalStyling/colors";
-import { cardName } from "@utils/homeCardTexts";
+import { nameOfCard } from "@utils/homeCardTexts";
 import { hasGear, isWide, nextSize, wobbleOf } from "@utils/homeEditing";
 import { MAX_CARD_TEXT } from "@utils/homeWidgets";
 
@@ -149,7 +149,7 @@ export default function CardHolder({
 function EditField({ item, isChosen, editing }) {
   const { t } = useTranslation();
   const { id, kind } = item;
-  const name = cardName(kind, t);
+  const name = nameOfCard(item, t);
   const actions = {
     up: () => editing.step(id, -1),
     down: () => editing.step(id, 1),

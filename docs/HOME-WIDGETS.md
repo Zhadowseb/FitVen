@@ -173,7 +173,8 @@ A tap is not the card's: one table, `HOME_WIDGET_TAPS` in
 `src/Utils/homeWidgets.js`, says where each kind leads. Where the five small cards lead is
 approved: My record to the exercise's statistics, Estimated 1RM to its calculator, Weeks in a
 row to statistics, Workouts in total to the calendar, and Followers to the list of followers.
-Back from all of them is Home, where the page was; `fromHome` tells `SocialPage` so. A record
+Back from all of them is Home, where the page was; `fromHome` tells `SocialPage` so, also from "See all" on
+the friends. A record
 or a 1RM without an exercise opens the card's settings, where it is chosen. While Home is
 edited a tap only chooses the card.
 
@@ -218,8 +219,10 @@ chosen; the page changes the card (`changeCard`) and keeps the layout.
 | | `onChange({ look })` or `onChange({ exercise })`: at once, on every tap. The sheet stays open and there is no Save. `onClose()`. `onHeight(height)`: how much of the screen it covers, again when that changes and 0 when it closes, so the page can scroll the card clear of it. |
 | `ChooseExercise` | The exercise list on its own, for adding a card: `visible`, `kind`, `numbers`, `exerciseNameOf`, `onHome`, `onPick(storedName)`, `onClose()`, `onDismiss()`. With `chosen` and `isChange` it is the one the sheet opens. |
 
-Only an exercise with a record can be chosen, and as "My record" only one that is
-not on Home already (`src/Utils/exerciseChoices.js`). The sheet and the list are
+Home can hold several "My record" and several "Estimated 1RM" (`many` in `homeWidgets.js`),
+each about its own exercise. Only an exercise with a record can be chosen, and not one that a
+card of the same kind already has (`src/Utils/exerciseChoices.js`); the two kinds do not
+stand in each other's way. The sheet and the list are
 never open at the same time: iOS drops a modal shown over one that is leaving. So
 when a card has been added, open its settings from the list's `onDismiss`, not from
 `onPick`.

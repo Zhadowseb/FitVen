@@ -57,7 +57,7 @@ export const HOME_WIDGETS = {
   // Its height is `lines`, not a size.
   note: { sizes: [], startLines: 4 },
   pr: { sizes: [HALF, WIDE], startLook: "E", exercise: true, many: true },
-  orm: { sizes: [HALF, WIDE], startLook: "D", exercise: true },
+  orm: { sizes: [HALF, WIDE], startLook: "D", exercise: true, many: true },
   streak: { sizes: [HALF], startLook: "D" },
   total: { sizes: [HALF], startLook: "D" },
   followers: { sizes: [HALF, WIDE], startLook: "D" },

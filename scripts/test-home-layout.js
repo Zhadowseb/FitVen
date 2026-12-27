@@ -91,6 +91,30 @@ test("a new card has its start look written on it, an old one without is A", () 
   assert.equal("look" in W.newItem("friends", { id: "x" }), false);
 });
 
+test("several estimated 1RM, each about its own exercise", () => {
+  // As it was kept when there could only be one.
+  const old = JSON.stringify({ v: 1, width: 360, snap: true, items: [{ id: "orm-1", kind: "orm", size: "S", look: "D", exercise: "Squat", col: "left", y: 16 }] });
+  const { status, layout } = K.readLayout(old);
+
+  assert.equal(status, "ok");
+  assert.equal(JSON.stringify(layout), old);
+
+  const boardOf = (from) => ({ layout: from, rects: K.toRects(from, 360), width: 360, text: 1, heights: {} });
+  const one = boardOf(layout);
+
+  for (const exercise of ["Squat", " squat ", "SQUAT"]) assert.equal(E.addCard(one, { kind: "orm", exercise, id: "orm-2" }), null, exercise);
+
+  const two = E.addCard(E.addCard(one, { kind: "orm", exercise: "Deadlift", id: "orm-2" }).board, { kind: "pr", exercise: "Squat", id: "pr-1" }).board;
+
+  assert.deepEqual(two.layout.items.map((item) => [item.kind, item.exercise]), [["orm", "Squat"], ["orm", "Deadlift"], ["pr", "Squat"]]);
+  assert.deepEqual(K.readLayout(JSON.stringify(two.layout)).layout, two.layout);
+
+  const removed = E.removeCard(two, "orm-1");
+
+  assert.deepEqual(removed.board.layout.items.map((item) => item.id), ["orm-2", "pr-1"]);
+  assert.equal(E.undoEdit(removed.board, removed.undo).layout.items.length, 3);
+});
+
 test("a tap leads somewhere the app has, and nowhere without an exercise", () => {
   assert.deepEqual(W.tapTarget({ kind: "pr", exercise: "Squat" }), {
     screen: "RecordsExercisePage",

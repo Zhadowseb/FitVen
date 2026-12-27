@@ -53,11 +53,11 @@ const LEADS = {
 };
 
 /** Home with one card on it. `tap()` is a tap on it, `card()` its holder. */
-function homeWith(item, small) {
+function homeWith(item, small, others = [], more = {}) {
   const went = [];
   const chose = [];
   const boardRef = { current: null };
-  let layout = { v: 1, width: 360, snap: true, items: [{ id: "a", col: item.size === "S" ? "left" : "full", y: 16, ...item }] };
+  let layout = { v: 1, width: 360, snap: true, items: [{ id: "a", col: item.size === "S" ? "left" : "full", y: 16, ...item }, ...others] };
   let editing;
 
   function Page() {
@@ -70,6 +70,7 @@ function homeWith(item, small) {
       training: { people: [], cheers: {} }, refreshKey: 0, whenIdle: (run) => run, small,
       navigation: { navigate: (...to) => went.push(to) },
       onChooseExercise: (id) => chose.push(id),
+      ...more,
     };
 
     return React.createElement(HomeBoard, { layout, home, editing, drag, boardRef, onAdd() {} });
@@ -85,6 +86,15 @@ function homeWith(item, small) {
     went,
     chose,
     edit: () => { editing.start(); draw(); },
+    text: () => drawn.text(),
+    // The one that has this text in it.
+    button(text) {
+      let node = drawn.nodes().find((one) => one.text === text);
+
+      while (node && !node.props?.onPress) node = node.parent;
+      return node;
+    },
+    labels: () => drawn.nodes().map((node) => node.props?.accessibilityLabel),
     chosen: () => (draw(), editing.chosen),
     card: () => (draw(), drawn.nodes().find((node) => Array.isArray(node.props?.gesture?.gestures))),
     // Everything on the card that a finger can press.
@@ -120,6 +130,38 @@ function whereTheyLead() {
     });
   }
   assert.equal(drawn, 8 * 5, "three of them also have a wide card, and all have five looks");
+}
+
+// Two of a kind: each has its own number and leads to its own exercise.
+function severalOfAKind() {
+  const deadlift = { weight: 150, reps: 3 };
+  const numbers = { ...NUMBERS, exercises: new Map([...NUMBERS.exercises, ["deadlift", { name: "Deadlift", record: 160, recordAt: 0, oneRepMax: { value: 165.5, set: deadlift } }]]) };
+  const page = homeWith({ kind: "orm", size: "S", exercise: "Squat" }, { numbers, followers: FOLLOWERS }, [
+    { id: "b", kind: "orm", size: "S", look: "D", col: "right", y: 16, exercise: "Deadlift" },
+  ]);
+  const buttons = page.buttons();
+
+  assert.ok(page.text().includes("104.5") && page.text().includes("165.5"));
+  buttons.forEach((button) => button.props.onPress());
+  assert.deepEqual(page.went, [LEADS.orm, [LEADS.orm[0], { exerciseName: "Deadlift", ...deadlift }]]);
+  assert.equal(new Set(buttons.map((button) => button.props.accessibilityLabel)).size, 2);
+
+  // Told apart by a screen reader while Home is edited, too.
+  page.edit();
+  for (const exercise of ["Squat", "Deadlift"]) {
+    const name = `${translate("smallCards.title.orm")}, ${exercise}`;
+
+    assert.ok(page.labels().includes(name), name);
+    assert.ok(page.labels().includes(translate("home.widgets.edit.remove", { name })));
+  }
+}
+
+function seeAllFriends() {
+  const people = [{ id: "b", displayName: "Sam", activityState: "rest" }];
+  const page = homeWith({ kind: "friends", size: "W" }, null, [], { people });
+
+  page.button(translate("common.seeAll")).props.onPress();
+  assert.deepEqual(page.went, [["SocialPage", { open: "following", fromHome: true }]]);
 }
 
 function withNothingYet() {
@@ -158,6 +200,7 @@ async function backFromTheFollowers() {
   const { socialService } = loadAppModule("src/Services/index.js");
 
   socialService.getFollowCounts = async () => ({ followers: 1, following: 0 });
+  socialService.getFollowing = async () => [];
   socialService.getFollowers = async () => [{ id: "b", username: "sam", displayName: "Sam" }];
 
   const SocialPage = loadAppModule("src/Pages/SocialPage/SocialPage.js").default;
@@ -182,6 +225,10 @@ async function backFromTheFollowers() {
   assert.deepEqual(nav.calls, [["goBack"]], "from Home it is one step back to Home");
   sam(await open({ open: "followers", fromHome: true })).props.onPress();
   assert.deepEqual(nav.calls, [["replace", "PublicProfilePage", { userId: "b" }]], "and from a profile too");
+
+  // The friends' "See all" is the other list from Home, and behaves the same.
+  back(await open({ open: "following", fromHome: true }));
+  assert.deepEqual(nav.calls, [["goBack"]]);
 
   // From the profile page it is as it was.
   back(await open({ open: "followers" }));
@@ -211,6 +258,8 @@ function backFromTheRest() {
 
 Promise.resolve()
   .then(whereTheyLead)
+  .then(severalOfAKind)
+  .then(seeAllFriends)
   .then(withNothingYet)
   .then(backFromTheRest)
   .then(backFromTheFollowers)

@@ -54,7 +54,7 @@ export function FriendsWidget({ width, height, home, editing = false }) {
         <FriendsRow
           rows={rows}
           onSeeAll={
-            editing ? undefined : () => navigation.navigate("SocialPage", { open: "following" })
+            editing ? undefined : () => navigation.navigate("SocialPage", { open: "following", fromHome: true })
           }
           onOpenPerson={(person) => navigation.navigate("PublicProfilePage", { userId: person.id })}
           onFindFriends={editing ? undefined : () => navigation.navigate("SocialUserListPage")}
