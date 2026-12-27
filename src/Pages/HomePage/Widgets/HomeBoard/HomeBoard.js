@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { formatNumber, useTranslation } from "@localization";
@@ -37,9 +37,10 @@ function stepsOf(item) {
  * edited it is there like the rest.
  *
  * `editing` is useHomeEditing's and `drag` useCardDrag's; without them Home can only be
- * looked at. `boardRef` is told where the cards stand, which is what an edit starts from.
+ * looked at. `boardRef` is told where the cards stand, which is what an edit starts from,
+ * and `onPlaced` that they do.
  */
-export default function HomeBoard({ layout, home, editing = null, drag = null, boardRef = null, onAdd }) {
+export default function HomeBoard({ layout, home, editing = null, drag = null, boardRef = null, onPlaced, onAdd }) {
   const { t } = useTranslation();
   const reduceMotion = useReduceMotion();
   const [width, setWidth] = useState(0);
@@ -76,6 +77,14 @@ export default function HomeBoard({ layout, home, editing = null, drag = null, b
       size: stepsOf(all.find((item) => item.id === editing?.chosen)),
     });
   });
+
+  const isPlaced = layout !== null && width > 0;
+
+  useEffect(() => {
+    if (isPlaced) {
+      onPlaced?.();
+    }
+  }, [isPlaced, onPlaced]);
 
   // A card that is dragged to the bottom pushes the others further down.
   const bottom = rects.length > 0 ? maxBottom(rects) : 0;

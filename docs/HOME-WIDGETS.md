@@ -140,6 +140,9 @@ A card draws. It does not load, navigate, save or know where it stands.
 | `choose` | The card has no exercise, or it no longer exists | "Choose an exercise" in place of the number |
 | `offline` | Only the cloud knows, and nothing is kept on the phone | "Shown when you are online" |
 
+How `loading`, `choose` and `offline` look, and the quiet card in place of one that fails
+(`CardGuard.js`), is approved by the owner. `scripts/test-home-taps.js` holds which shows when.
+
 **Rules**
 
 - One root `View` of `width` x `height`. The five small cards are 104 high; under
@@ -357,6 +360,9 @@ A drag ends there too, once (`dropCard`).
 
 - **It starts** when a finger has rested on a card for half a second, from the first tip, and
   when a widget is added. All the cards are marked and the one that was held is chosen.
+- **The settings can start it** (`EditHomeTile.js`): Home gets the param `edit`, takes it off
+  again, and begins at the top with every card marked and none chosen. A Home without cards
+  only shows the box that adds one.
 - **It ends** with Done, a tap on the empty space, the phone's back button, another tab or
   page, and when the last card has been removed.
 - **Cards that hide themselves** come out when the finger lets go, not while it holds a card.

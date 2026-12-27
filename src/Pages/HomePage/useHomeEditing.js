@@ -119,11 +119,17 @@ export default function useHomeEditing({ boardRef, drag, keep, scroll, onAdded, 
           follow(board().closed, board().rects);
         }
       },
-      /** From a tip or a screen reader, without a finger on a card. */
-      start(id = null) {
+      /**
+       * From a tip, a screen reader or the settings, without a finger on a card. With
+       * `stay` the page does not follow the cards as the hidden ones come out.
+       */
+      start(id = null, { stay = false } = {}) {
         if (board()) {
           mark(id);
-          follow(board().closed, board().rects);
+
+          if (!stay) {
+            follow(board().closed, board().rects);
+          }
         }
       },
       choose(id) {

@@ -44,6 +44,7 @@ import {
 } from "@resources/ThemedComponents";
 import AccentThemePicker from "./Components/AccentThemePicker";
 import AskFitvenSwitch from "./Components/AskFitvenSwitch";
+import EditHomeTile from "./Components/EditHomeTile";
 import InsetDivider from "./Components/InsetDivider";
 import ProfileAvatarButton from "./Components/ProfileAvatarButton";
 import SectionEyebrow from "./Components/SectionEyebrow";
@@ -697,6 +698,7 @@ export default function ProfilePage() {
                 onPress={() => navigation.navigate("MusicSettingsPage")}
               />
             </View>
+            <EditHomeTile />
             {/* Only for an account whose is_admin is set by hand in the
                 database. Hiding it is not what keeps the data private - the
                 policies behind every query the dashboard makes are. */}

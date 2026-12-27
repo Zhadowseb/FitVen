@@ -1,6 +1,6 @@
 // Where a tap on each of the five small cards leads (HOME_WIDGET_TAPS), through the real
 // board: approved, so a change here is a decision and not a slip. And the way back from
-// the list of followers.
+// the list of followers. Also what a card says while its number is missing.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -32,6 +32,7 @@ React.createContext = (initial) =>
 const HomeBoard = loadAppModule("src/Pages/HomePage/Widgets/HomeBoard/HomeBoard.js").default;
 const useCardDrag = loadAppModule("src/Pages/HomePage/Widgets/Editing/useCardDrag.js").default;
 const useHomeEditing = loadAppModule("src/Pages/HomePage/useHomeEditing.js").default;
+const { HOME_CARDS } = loadAppModule("src/Pages/HomePage/Widgets/homeCards.js");
 const { HOME_WIDGETS, LOOKS } = loadAppModule("src/Utils/homeWidgets.js");
 const { translate } = loadAppModule("src/Localization/i18n.js");
 
@@ -87,6 +88,7 @@ function homeWith(item, small, others = [], more = {}) {
     chose,
     edit: () => { editing.start(); draw(); },
     text: () => drawn.text(),
+    nodes: () => drawn.nodes(),
     // The one that has this text in it.
     button(text) {
       let node = drawn.nodes().find((one) => one.text === text);
@@ -130,6 +132,90 @@ function whereTheyLead() {
     });
   }
   assert.equal(drawn, 8 * 5, "three of them also have a wide card, and all have five looks");
+}
+
+// The approved four: loading is the name alone, and only what cannot get its number asks
+// for something.
+function whatIsMissing() {
+  const says = (item, small) => homeWith(item, small).text().join(" ").replace(/\s+/g, " ").trim();
+  const choose = translate("smallCards.chooseExercise");
+  const offline = translate("smallCards.followersOffline");
+  let drawn = 0;
+
+  for (const kind of Object.keys(LEADS)) {
+    const about = HOME_WIDGETS[kind].exercise;
+
+    eachCard(kind, (item) => {
+      const name = translate(`smallCards.title.${kind}`);
+      const note = JSON.stringify(item);
+      const with_ = { ...item, exercise: about ? "Squat" : undefined };
+
+      for (const nothing of [null, { numbers: null, followers: null }]) {
+        assert.equal(says(with_, nothing), name, note);
+      }
+
+      const there = { numbers: NUMBERS, followers: FOLLOWERS };
+      const full = says(with_, there);
+
+      // Not read as text: one look draws its number with lamps.
+      assert.ok(homeWith(with_, there).nodes().length > homeWith(with_, null).nodes().length, note);
+      assert.ok(!full.includes(choose) && !full.includes(offline), note);
+      drawn++;
+
+      if (about) {
+        // Whether the numbers are there or not: it is the exercise that is missing.
+        for (const small of [null, { numbers: NUMBERS, followers: FOLLOWERS }]) {
+          const text = says(item, small);
+
+          assert.ok(text.includes(choose) && !/\d{2}/.test(text), `${note} ${text}`);
+        }
+      }
+
+      if (kind === "followers") {
+        assert.ok(says(item, { numbers: NUMBERS, followers: { state: "offline", data: null } }).includes(offline), note);
+      }
+    });
+  }
+  assert.ok(drawn >= 25);
+}
+
+// A card that cannot be drawn leaves a quiet one in its place, and the rest are as they were.
+function oneThatFails() {
+  const { total } = HOME_CARDS;
+  const { error } = console;
+  const errors = [];
+  const others = [
+    { id: "b", kind: "streak", size: "S", look: "D", col: "right", y: 16 },
+    { id: "c", kind: "pr", size: "S", look: "E", col: "left", y: 136, exercise: "Squat" },
+  ];
+  const draw = () => homeWith({ kind: "total", size: "S", look: "D" }, { numbers: NUMBERS, followers: FOLLOWERS }, others);
+  const places = (page) => page.nodes().filter((node) => Array.isArray(node.props?.gesture?.gestures)).map(({ style: { left, top, width, height } }) => [left, top, width, height]);
+  const whole = places(draw());
+
+  console.error = (...what) => errors.push(what);
+  HOME_CARDS.total = () => {
+    throw new Error("made up");
+  };
+
+  try {
+    const page = draw();
+    const failed = translate("home.widgets.cardFailed");
+
+    assert.equal(page.text().filter((text) => text === failed).length, 1);
+    assert.ok(!page.text().includes("40"));
+    for (const name of ["streak", "pr"]) assert.ok(page.text().includes(translate(`smallCards.title.${name}`)) || name === "pr", name);
+    assert.ok(page.text().includes("100") && page.text().includes("3"));
+    assert.deepEqual(places(page), whole);
+    assert.equal(whole.length, 3);
+    assert.ok(errors.length > 0 && errors.every(([what]) => what.includes("the card a")));
+
+    // It can still be taken away.
+    page.edit();
+    assert.ok(page.labels().includes(translate("home.widgets.edit.remove", { name: translate("smallCards.title.total") })));
+  } finally {
+    HOME_CARDS.total = total;
+    console.error = error;
+  }
 }
 
 // Two of a kind: each has its own number and leads to its own exercise.
@@ -258,6 +344,8 @@ function backFromTheRest() {
 
 Promise.resolve()
   .then(whereTheyLead)
+  .then(whatIsMissing)
+  .then(oneThatFails)
   .then(severalOfAKind)
   .then(seeAllFriends)
   .then(withNothingYet)

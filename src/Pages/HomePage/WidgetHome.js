@@ -11,7 +11,7 @@ import {
   useColorScheme,
   useWindowDimensions,
 } from "react-native";
-import { NavigationContext, useFocusEffect, useNavigation } from "@react-navigation/native";
+import { NavigationContext, useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import { useTranslation } from "@localization";
 
 import styles from "./HomePageStyle";
@@ -55,6 +55,8 @@ export default function WidgetHome() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
   const navigation = useNavigation();
+  // The settings ask for Home to be edited (EditHomeTile).
+  const isAskedToEdit = Boolean(useRoute().params?.edit);
   const { width, height: windowHeight } = useWindowDimensions();
   const { user } = useAuth();
   const userId = user?.id ?? null;
@@ -80,6 +82,8 @@ export default function WidgetHome() {
   // what a sheet hides of the bottom. Where it is scrolled to is drag.v.scrollY.
   const page = useRef({ height: 0, top: 0, covered: 0 }).current;
   const [sheetHeight, setSheetHeight] = useState(0);
+  const [isPlaced, setIsPlaced] = useState(false);
+  const handlePlaced = useCallback(() => setIsPlaced(true), []);
   // The group the page that adds widgets opens on, or null while it is closed.
   const [adding, setAdding] = useState(null);
   const { tip, choose: chooseTip, finish: finishTip, restart: restartTips } = useHomeTip({
@@ -153,7 +157,7 @@ export default function WidgetHome() {
       }
     },
   });
-  const { end, isOn: isEditing, settingsOf, whenIdle } = editing;
+  const { end, start: startEditing, isOn: isEditing, settingsOf, whenIdle } = editing;
 
   isEditingRef.current = isEditing;
 
@@ -168,6 +172,38 @@ export default function WidgetHome() {
 
   // Another tab, or another screen on top: it is over, as with Done.
   useFocusEffect(useCallback(() => end, [end]));
+
+  const askedRef = useRef(false);
+
+  askedRef.current = isAskedToEdit;
+
+  // Left again before the cards were there: the next visit is an ordinary one.
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        if (askedRef.current) {
+          navigation.setParams({ edit: undefined });
+        }
+      },
+      [navigation]
+    )
+  );
+
+  useEffect(() => {
+    if (!isAskedToEdit || !isPlaced || !hasLayout || !boardRef.current) {
+      return;
+    }
+
+    // Once, or it would begin again the next time Home is drawn from the start.
+    navigation.setParams({ edit: undefined });
+    drag.v.scrollY.value = 0;
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+
+    // Without a card there is nothing to mark, and the box that adds one is all there is.
+    if (boardRef.current.rects.length > 0) {
+      startEditing(null, { stay: true });
+    }
+  }, [drag, hasLayout, isAskedToEdit, isPlaced, navigation, scrollRef, startEditing]);
 
   useEffect(() => {
     drag.v.lift.value = workoutBar;
@@ -376,8 +412,9 @@ export default function WidgetHome() {
                   layout={layout}
                   home={home}
                   editing={editing}
-                drag={drag}
+                  drag={drag}
                   boardRef={boardRef}
+                  onPlaced={handlePlaced}
                   onAdd={() => setAdding("social")}
                 />
               </NavigationContext.Provider>

@@ -6,6 +6,7 @@
 - **A picture of either Home** for the first start to show, drawn with the real cards.
 - **Training now on the new Home:** the friends who are training, each with a cheer. It is only there when somebody is, and a cheer that could not be sent can be tried again on the button.
 - **Editing the new Home:** hold a card and all of them can be removed, get another size, or another look. What was removed can be undone, and "Add widget" shows every card as it will look. A card is moved by dragging it. A tap on a small card opens what it is about, and back is Home again.
+- **"Edit Home" in the settings,** for whoever has the new Home: all the cards are marked at once, without having to know that they can be held.
 - **Estimated 1RM can be on the new Home several times,** each with its own exercise, like My record.
 - **Short tips on the new Home,** one at a time and at most one new a day. Closing one is not the same as removing the card.
 - **On the new Home a friend who is training has a dot on the face,** and comes first.

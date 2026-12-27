@@ -31,8 +31,11 @@ function inert(known = {}) {
   });
 }
 
-/** Stand-ins for react-native and what draws with it. Call before loading the component. */
-function stubReactNative({ width = 360, height = 800, fontScale = 1, scheme = "dark", os = "android" } = {}) {
+/**
+ * Stand-ins for react-native and what draws with it. Call before loading the component.
+ * `more` is what a test wants to answer for itself.
+ */
+function stubReactNative({ width = 360, height = 800, fontScale = 1, scheme = "dark", os = "android", more = {} } = {}) {
   const names = ["View", "Text", "Image", "ScrollView", "Pressable", "TouchableOpacity", "TextInput", "ActivityIndicator", "FlatList", "SectionList", "Modal", "RefreshControl"];
   const svg = ["Svg", "Path", "Circle", "Rect", "G", "Line", "Defs", "LinearGradient", "RadialGradient", "Stop", "Ellipse", "ClipPath", "Mask", "Text"];
   const size = { width, height, fontScale, scale: 2 };
@@ -52,6 +55,7 @@ function stubReactNative({ width = 360, height = 800, fontScale = 1, scheme = "d
       announceForAccessibility() {},
     },
     Appearance: { getColorScheme: () => scheme, addChangeListener: () => ({ remove() {} }) },
+    ...more,
   }));
   // Both threads are one here, and every movement is over at once.
   const same_ = (value) => value;
@@ -243,7 +247,21 @@ function drawTree(element) {
     } else if (type === React.Fragment) {
       draw(props.children, `${where}/f`, parent);
     } else if (typeof type === "function" && type.prototype?.isReactComponent) {
-      draw(new type(props).render(), `${where}/${type.name}`, parent);
+      const here = `${where}/${type.name}`;
+      const one = new type(props);
+      const [drawn, parts] = [nodes.length, effects.length];
+
+      try {
+        draw(one.render(), here, parent);
+      } catch (error) {
+        // What a class that catches does in React: what it had drawn goes, and it draws again.
+        if (!type.getDerivedStateFromError) throw error;
+        nodes.length = drawn;
+        effects.length = parts;
+        one.state = { ...one.state, ...type.getDerivedStateFromError(error) };
+        one.componentDidCatch?.(error);
+        draw(one.render(), here, parent);
+      }
     } else if (typeof type === "function") {
       const here = `${where}/${type.name}`;
 
@@ -253,9 +271,14 @@ function drawTree(element) {
 
       hooks = kept.get(here);
       at = 0;
-      const drawn = type(props);
+      let drawn;
 
-      [hooks, at] = before;
+      try {
+        drawn = type(props);
+      } finally {
+        [hooks, at] = before;
+      }
+
       draw(drawn, here, parent);
     } else if (type?.type || type?.render) {
       draw({ type: type.type ?? ((given) => type.render(given, null)), props }, where, parent);
@@ -265,8 +288,11 @@ function drawTree(element) {
       const before = contexts;
 
       contexts = new Map(contexts).set(context, props.value);
-      draw(props.children, `${where}/c`, parent);
-      contexts = before;
+      try {
+        draw(props.children, `${where}/c`, parent);
+      } finally {
+        contexts = before;
+      }
     }
   };
   const render = () => {
