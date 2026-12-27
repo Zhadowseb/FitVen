@@ -48,8 +48,29 @@ const failNextWrite = (nth) => { failAt = nth; };
 let writes = 0;
 const writeCount = () => writes;
 
+// Who is signed in in the app, and who the cloud takes the requests to be from.
+// The two differ when a session has expired: the app still has the user, the
+// cloud sees nobody, and answers a read with no rows and no error.
+let signedIn = USER;
+let cloudSees = USER;
+const signIn = (userId) => { signedIn = cloudSees = userId; };
+const expireSession = () => { cloudSees = null; };
+// The cloud answers with this many rows at most.
+let answerCap = Infinity;
+const capAnswers = (count) => { answerCap = count; };
+// Requests to look at as they pass; one that returns true fails.
+let onRequest = null;
+const watchRequests = (watch) => { onRequest = watch; };
+
 function runQuery(table, query) {
   requests += 1;
+  if (onRequest?.(table, query)) return { data: null, error: { message: "no connection" } };
+  if (cloudSees !== USER) {
+    query.filters.push((row) => row.user_id === cloudSees);
+    if ([].concat(query.payload ?? []).some((row) => row.user_id !== undefined && row.user_id !== cloudSees)) {
+      return { data: null, error: { code: "42501", message: "row-level security" } };
+    }
+  }
   if (query.op !== "select" && table !== WATCHERS) writes += 1;
   if (query.op !== "select" && failAt > 0 && (failAt -= 1) === 0) {
     failAt = Infinity;
@@ -107,10 +128,16 @@ function runQuery(table, query) {
       );
     }
     if (query.head) return { count: result.length, error: null };
-    if (query.limit != null) result = result.slice(0, query.limit);
+    result = result.slice(0, Math.min(query.limit ?? Infinity, answerCap));
   }
 
-  const copies = result.map((row) => ({ ...row }));
+  // Only what was asked for, as the cloud answers.
+  const columns = (query.columns ?? "*").split(",").map((column) => column.trim().replace(/"/g, ""));
+  const copies = result.map((row) =>
+    columns.includes("*") || columns.some((column) => /[(:]/.test(column))
+      ? { ...row }
+      : Object.fromEntries(columns.map((column) => [column, row[column] ?? null]))
+  );
   return query.single
     ? { data: copies[0] ?? null, error: null }
     : { data: copies, error: null };
@@ -121,7 +148,7 @@ function from(table) {
   const filter = (test) => (query.filters.push(test), builder);
   const write = (op) => (payload) => ((query.op = op), (query.payload = payload), builder);
   const builder = {
-    select: (_columns, options) => ((query.head = options?.head), builder),
+    select: (columns, options) => ((query.columns = columns), (query.head = options?.head), builder),
     eq: (column, value) => filter((row) => same(row[column], value)),
     neq: (column, value) => filter((row) => !same(row[column], value)),
     in: (column, values) => filter((row) => values.some((value) => same(value, row[column]))),
@@ -171,11 +198,13 @@ function seedWorkout({ id, number, date, exercises }) {
 // ---- the phone -------------------------------------------------------------
 
 const auth = {
-  getSession: async () => ({ data: { session: { user: { id: USER } } }, error: null }),
-  getUser: async () => ({ data: { user: { id: USER } }, error: null }),
+  getSession: async () => ({ data: { session: signedIn ? { user: { id: signedIn } } : null }, error: null }),
+  getUser: async () => ({ data: { user: signedIn ? { id: signedIn } : null }, error: null }),
   onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
 };
 const stored = {};
+let storageWorks = true;
+const breakStorage = (isBroken) => { storageWorks = !isBroken; };
 stubModule("@supabase/supabase-js", {
   createClient: () => ({ auth, from, rpc: async () => ({ data: null, error: null }), functions: { invoke: async () => ({ data: null, error: null }) } }),
   processLock() {},
@@ -183,7 +212,7 @@ stubModule("@supabase/supabase-js", {
 stubModule("react-native", { Platform: { OS: "android" }, AppState: { addEventListener: () => ({ remove() {} }) }, I18nManager: {}, NativeModules: {} });
 stubModule("@react-native-async-storage/async-storage", {
   __esModule: true,
-  default: { getItem: async (key) => stored[key] ?? null, setItem: async (key, value) => { stored[key] = value; }, removeItem: async () => {}, getAllKeys: async () => [], multiRemove: async () => {} },
+  default: { getItem: async (key) => stored[key] ?? null, setItem: async (key, value) => { if (!storageWorks) throw new Error("the storage is full"); stored[key] = value; }, removeItem: async () => {}, getAllKeys: async () => [], multiRemove: async () => {} },
 });
 stubModule("expo-constants", { default: {} });
 stubModule("react-native-url-polyfill/auto", {});
@@ -218,7 +247,8 @@ function openPhone() {
 
   return {
     sqlite,
-    databasePath: "test",
+    // As App.js opens it: a file of the user's own.
+    databasePath: `/data/SQLite/datab-user-${USER}.db`,
     execAsync: async (sql) => sqlite.exec(sql),
     runAsync: async (sql, ...params) => {
       const result = sqlite.prepare(sql).run(...bind(params));
@@ -289,7 +319,7 @@ const localNames = (db, workoutId) =>
 const cloudRow = (table, id) => rows(table).find((row) => row.id === id);
 
 module.exports = {
-  OLD_VERSION, WATCHERS, cloud, cloudRow, enqueueSync, failNextWrite, fullSync, load, localExercises, localNames,
+  OLD_VERSION, USER, WATCHERS, breakStorage, capAnswers, cloud, cloudRow, enqueueSync, expireSession, failNextWrite, fullSync, load, localExercises, localNames,
   openPhone, openWorkout, startPhone, prepareWorkoutForSummaryPost, programService, requestCount, rows,
-  seedWorkout, settle, usePhone, weightliftingService, writeCount,
+  seedWorkout, settle, signIn, stored, usePhone, watchRequests, weightliftingService, writeCount,
 };

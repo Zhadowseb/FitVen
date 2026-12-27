@@ -43,6 +43,7 @@ import {
   restCountedColumn,
   setDecimalColumns,
 } from "./cloudSync/cloudSyncShared";
+import { acceptCloudIdMatch, acceptNumberMatch } from "./cloudSync/takenCloudRows";
 import {
   hasSetDecimals,
   resolveCloudSetDecimals,
@@ -51,7 +52,6 @@ import { carriedRestOf, withKnownRestCounted } from "@utils/restCountUp";
 import { withTransaction } from "./shared";
 import * as restCountUpService from "./restCountUpService";
 import {
-  acceptLocalIdMatch,
   isConfirmedCloudDelete,
   syncIdsAllowSameRecord,
   createNextSyncVersion,
@@ -3564,19 +3564,24 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
       }
 
       // By the sync id, then the cloud id, and only then by a local id - and a
-      // local id only when the sync ids agree (acceptLocalIdMatch): a phone
+      // local id only when nothing else speaks against (acceptNumberMatch): a phone
       // that started over reuses the numbers of the old phone's rows.
       const cloudExerciseSyncId = normalizeSyncId(cloudExercise?.sync_id);
       const localExercise =
         localExercisesBySyncId.get(cloudExerciseSyncId) ??
-        localExercisesByCloudId.get(cloudExerciseInstanceId) ??
-        acceptLocalIdMatch(
+        acceptCloudIdMatch(localExercisesByCloudId.get(cloudExerciseInstanceId), cloudExercise, {
+          tableName: EXERCISE_INSTANCE_CLOUD_TABLE,
+          parentCloudId: cloudWorkoutTypeInstanceId,
+        }) ??
+        acceptNumberMatch(
           localExercisesByRemoteLocalId.get(remoteLocalExerciseInstanceId),
-          cloudExerciseSyncId
+          cloudExercise,
+          EXERCISE_INSTANCE_CLOUD_TABLE
         ) ??
-        acceptLocalIdMatch(
+        acceptNumberMatch(
           localExercisesByLocalId.get(remoteLocalExerciseInstanceId),
-          cloudExerciseSyncId
+          cloudExercise,
+          EXERCISE_INSTANCE_CLOUD_TABLE
         ) ??
         null;
 
@@ -3852,9 +3857,12 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
       const cloudSetSyncId = normalizeSyncId(cloudSet?.sync_id);
       const localSet =
         localSetsBySyncId.get(cloudSetSyncId) ??
-        localSetsByCloudId.get(cloudSetId) ??
-        acceptLocalIdMatch(localSetsByRemoteLocalId.get(remoteLocalSetId), cloudSetSyncId) ??
-        acceptLocalIdMatch(localSetsByLocalId.get(remoteLocalSetId), cloudSetSyncId) ??
+        acceptCloudIdMatch(localSetsByCloudId.get(cloudSetId), cloudSet, {
+          tableName: SET_CLOUD_TABLE,
+          parentCloudId: cloudExerciseInstanceId,
+        }) ??
+        acceptNumberMatch(localSetsByRemoteLocalId.get(remoteLocalSetId), cloudSet, SET_CLOUD_TABLE) ??
+        acceptNumberMatch(localSetsByLocalId.get(remoteLocalSetId), cloudSet, SET_CLOUD_TABLE) ??
         null;
 
       if (

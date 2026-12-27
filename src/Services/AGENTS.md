@@ -13,6 +13,7 @@ Business logic and multi-step flows. The cloud sync engine is
 cloudSyncFields.js  the field tables: how a row is normalised, compared, uploaded
 cloudSyncShared.js  identity, watcher/cascade, local deletes
 ownDeletes.js       which cloud rows a delete here may take with it
+takenCloudRows.js   a cloud row another record has taken over: who keeps it, who lets go
 programSync.js      ─┐
 mesocycleSync.js     │ each syncs its parent first, so the chain runs
 microcycleSync.js    │ parent to child and the modules stay acyclic

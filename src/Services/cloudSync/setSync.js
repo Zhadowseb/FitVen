@@ -9,7 +9,6 @@ import { notifyWorkoutDataChanged } from "@utils/workoutDataEvents";
 import { hasSetDecimals, resolveCloudSetDecimals } from "@utils/setDecimals";
 import { withKnownRestCounted } from "@utils/restCountUp";
 import {
-  acceptLocalIdMatch,
   isConfirmedCloudDelete,
   normalizeDeletedAt,
   normalizeSyncId,
@@ -29,7 +28,6 @@ import {
   createParentCloudIdCache,
   ensureExerciseInstanceCloudIdentity,
   findForeignParentIds,
-  getAuthenticatedUserId,
   getComparableSetSnapshot,
   isCloudSnapshotDeleted,
   isLeftoverCloudDelete,
@@ -44,6 +42,13 @@ import {
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
+import { getAuthenticatedUserId } from "./syncUser";
+import {
+  acceptNumberMatch,
+  clearInheritedMark,
+  loadRowsToMatch,
+  settleParent,
+} from "./takenCloudRows";
 import { loadQueuedDeletes } from "./ownDeletes";
 import { syncExerciseInstancesWithCloud } from "./exerciseInstanceSync";
 
@@ -125,6 +130,7 @@ export async function uploadDirtySets(
     const syncResult = await restCountedColumn.withFallback(() =>
       setDecimalColumns.withFallback(() =>
         syncDirtyLocalRowToCloud({
+          db,
           tableName: SET_CLOUD_TABLE,
           selectColumns: restCountedColumn.selectColumns(SET_CLOUD_SYNC_SELECT),
           userId,
@@ -206,7 +212,12 @@ export async function reconcileSetsFromCloud(db, userId) {
   setDecimalColumns.learnFrom(cloudSets);
 
   const [localSets, localExercises] = await Promise.all([
-    weightliftingRepository.getSetsForCloudSync(db),
+    loadRowsToMatch(db, {
+      tableName: SET_CLOUD_TABLE,
+      userId,
+      cloudRows: cloudSets,
+      load: () => weightliftingRepository.getSetsForCloudSync(db),
+    }),
     weightliftingRepository.getExercisesForCloudSync(db),
   ]);
 
@@ -233,9 +244,9 @@ export async function reconcileSetsFromCloud(db, userId) {
       resolveSideBySideCloudId(localExercise, "cloud_exercise_instance_id")
     );
 
+    localExercisesById.set(Number(localExercise.exercise_instance_id), localExercise);
     if (cloudExerciseInstanceId !== null) {
       localExercisesByCloudId.set(cloudExerciseInstanceId, localExercise);
-      localExercisesById.set(Number(localExercise.exercise_instance_id), localExercise);
     }
   }
 
@@ -337,25 +348,12 @@ export async function reconcileSetsFromCloud(db, userId) {
       }
 
       // The sync id first, as the exercises are matched.
-      const localSet =
+      let localSet =
         localSetsBySyncId.get(cloudSyncId) ??
         localSetsByCloudId.get(cloudSetId) ??
-        acceptLocalIdMatch(localSetsByRemoteLocalId.get(localSetId), cloudSyncId) ??
-        acceptLocalIdMatch(localSetsByLocalId.get(localSetId), cloudSyncId) ??
+        acceptNumberMatch(localSetsByRemoteLocalId.get(localSetId), cloudSet, SET_CLOUD_TABLE) ??
+        acceptNumberMatch(localSetsByLocalId.get(localSetId), cloudSet, SET_CLOUD_TABLE) ??
         null;
-      // Two exercises here can point at the same cloud row (an older build let
-      // a new one take over an old one's). A set that already sits in one of
-      // them stays there, or the old weights land in the newer exercise.
-      const ownExercise = localSet
-        ? localExercisesById.get(Number(localSet.exercise_instance_id))
-        : null;
-      const parentExercise =
-        ownExercise &&
-        parseCloudExerciseInstanceId(
-          resolveSideBySideCloudId(ownExercise, "cloud_exercise_instance_id")
-        ) === cloudExerciseInstanceId
-          ? ownExercise
-          : exerciseForCloudId;
 
       // A cloud row that does not say whether its rest was counted keeps the
       // phone's flag (withKnownRestCounted).
@@ -376,6 +374,11 @@ export async function reconcileSetsFromCloud(db, userId) {
 
         if (localSet) {
           if (shouldKeepLocalEntityForCloudTombstone(localSet, cloudSet)) {
+            await clearInheritedMark(db, {
+              tableName: SET_CLOUD_TABLE,
+              localRow: localSet,
+              cloudRow: cloudSet,
+            });
             continue;
           }
 
@@ -389,6 +392,21 @@ export async function reconcileSetsFromCloud(db, userId) {
       if (!localSet && foreignExerciseIds.has(cloudExerciseInstanceId)) {
         continue;
       }
+
+      // Two exercises here can point at the same cloud row (an older build let
+      // a new one take over an old one's). A set that already sits in one of
+      // them stays there, or the old weights land in the newer exercise.
+      let parentExercise;
+
+      ({ parent: parentExercise, localRow: localSet } = await settleParent(db, {
+        tableName: SET_CLOUD_TABLE,
+        parentTableName: EXERCISE_INSTANCE_CLOUD_TABLE,
+        localRow: localSet,
+        cloudRow: cloudSet,
+        ownParent: localExercisesById.get(Number(localSet?.exercise_instance_id)),
+        cloudParent: exerciseForCloudId,
+        isCloudNewer: localSet !== null && compareEntitySyncVersions(localSet, cloudSet) < 0,
+      }));
 
       if (!localSet) {
         const result = await weightliftingRepository.createSetFromCloud(db, {
@@ -618,7 +636,7 @@ async function syncSetsWithCloudInternal(db) {
     );
   }
 
-  const userId = await getAuthenticatedUserId();
+  const userId = await getAuthenticatedUserId(db);
 
   if (!userId) {
     return {

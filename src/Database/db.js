@@ -1677,6 +1677,27 @@ async function repairCloudParentForeignKeySyncState(db) {
   });
 }
 
+// Few phones have such rows, and only then is the sync's code needed here.
+async function rememberMadeUpSyncIds(db) {
+  const found = await db.getFirstAsync(
+    `SELECT 1 AS found WHERE ${[
+      "Program",
+      "Mesocycle",
+      "Microcycle",
+      "Day",
+      "Workout_Type_Instance",
+      "Exercise_Instance",
+      "Set",
+    ]
+      .map((table) => `EXISTS (SELECT 1 FROM "${table}" WHERE cloud_id IS NOT NULL AND sync_version < 1000000)`)
+      .join(" OR ")};`
+  );
+
+  if (found) {
+    await require("../Services/cloudSync/madeUpSyncIds").rememberMadeUpSyncIds(db);
+  }
+}
+
 export async function initializeDatabase(db) {
   await migrateWeightliftingTableNames(db);
   await migrateWorkoutTableName(db);
@@ -1996,4 +2017,5 @@ export async function initializeDatabase(db) {
   await migrateLegacyVisibleColumnDefaults(db);
 
   await initializeWeightliftingData(db);
+  await rememberMadeUpSyncIds(db);
 }

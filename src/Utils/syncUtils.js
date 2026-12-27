@@ -37,19 +37,6 @@ export function syncIdsAllowSameRecord(firstSyncId, secondSyncId) {
   return !first || !second || first === second;
 }
 
-/**
- * The row a local id matched, or null when its sync id says it is another
- * record. `row` is the matched row (local or cloud); `otherSyncId` is the
- * sync id of the row it is being matched to.
- */
-export function acceptLocalIdMatch(row, otherSyncId) {
-  if (!row) {
-    return null;
-  }
-
-  return syncIdsAllowSameRecord(row.sync_id, otherSyncId) ? row : null;
-}
-
 // How far sync_version may lie before deleted_at and still be one delete: the
 // two are stamped one after the other, and sync_version is in whole seconds.
 const CONFIRMED_DELETE_SLACK_SECONDS = 2;

@@ -1,0 +1,2 @@
+### Fixed
+- **A second phone no longer loses a workout whose place in the cloud was taken.** An older version could write a new workout over an old one in the cloud. Another phone that still had the old one lost it on its next sync, or wrote it over the new one. Now the old one stays on that phone and goes up again as its own, with its exercises and sets. The same goes for sets, exercises, days, weeks, blocks and programs.

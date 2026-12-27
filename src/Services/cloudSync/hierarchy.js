@@ -1,7 +1,7 @@
 // Pushes the whole strength hierarchy in one pass, parent before child.
 // This is what SetSync mounts; there is deliberately no per-level component.
 import { weightliftingRepository } from "@repository";
-import { getAuthenticatedUserId } from "./cloudSyncShared";
+import { getAuthenticatedUserId } from "./syncUser";
 import { uploadDirtyDays } from "./daySync";
 import {
   processQueuedExerciseInstanceDeletes,
@@ -29,7 +29,7 @@ import {
 } from "./workoutTypeInstanceSync";
 
 async function pushDirtyProgramHierarchyWithCloudInternal(db) {
-  const userId = await getAuthenticatedUserId();
+  const userId = await getAuthenticatedUserId(db);
 
   if (!userId) {
     return {

@@ -3,11 +3,11 @@ import { supabase } from "@database/supaBaseClient";
 import { programRepository } from "@repository";
 import { withTransaction } from "@services/shared";
 import {
-  getAuthenticatedUserId,
   normalizeBooleanFlag,
   normalizeWorkoutLabel,
   normalizeWorkoutType,
 } from "./cloudSyncShared";
+import { getAuthenticatedUserId } from "./syncUser";
 
 const WORKOUT_TYPE_CLOUD_TABLE = "workout_type";
 
@@ -38,7 +38,7 @@ export async function getSelectableWorkoutTypes(db) {
 }
 
 export async function syncWorkoutTypesWithCloud(db) {
-  const userId = await getAuthenticatedUserId();
+  const userId = await getAuthenticatedUserId(db);
 
   if (!userId) {
     return getSelectableWorkoutTypes(db);

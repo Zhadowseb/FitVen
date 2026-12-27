@@ -12,7 +12,7 @@
 const assert = require("assert");
 const {
   WATCHERS, cloud, cloudRow, enqueueSync, failNextWrite, fullSync, load,
-  localExercises, localNames, openPhone, programService, requestCount, rows,
+  localExercises, localNames, startPhone, programService, requestCount, rows,
   seedWorkout, settle, usePhone, weightliftingService,
 } = require("./lib/syncPhones");
 const { isConfirmedCloudDelete } = load("src/Utils/syncUtils.js");
@@ -47,8 +47,8 @@ async function twoPhones() {
   cloud.tables = {};
   seedWorkout({ id: OLD, number: 3, date: "2030-01-01", exercises: [[21, "Exercise B", 10], [22, "Exercise C", 5]] });
   seedWorkout({ id: RECENT, number: 40, date: "2030-01-02", exercises: [[24, "Exercise A", 30], [25, "Exercise B", 20]] });
-  const A = openPhone();
-  const B = openPhone();
+  const A = await startPhone();
+  const B = await startPhone();
   await sync("A", A);
   await sync("B", B);
   usePhone("A");
@@ -317,8 +317,16 @@ const tests = {
       assert.deepStrictEqual(oldNames(B), OLD_EXERCISES, "the old workout lost its exercises on the other phone");
       assert.ok(oldInCloud(), "the old workout's rows were deleted in the cloud");
       assert.ok(!local(A, "SELECT 1 FROM Workout_Type_Instance WHERE workout_id = ?", today).length);
-      assert.ok(cloudRow("workout_type_instance", OLD).is_deleting, "the newer workout should be deleted");
-      assert.strictEqual(underWorkout(OLD)[1][1].length, 2, "the newer workout's own exercises should be gone");
+      // The old workout has a cloud row of its own by now, with its exercises in
+      // it. So nothing holds on to the row the newer one had, and it is gone
+      // once both phones have heard of the delete.
+      const emptied = cloudRow("workout_type_instance", OLD);
+      assert.ok(!emptied || emptied.is_deleting, "the newer workout should be deleted");
+      assert.strictEqual(underWorkout(OLD)[1][1].length, 0, "something still lies under the newer workout");
+      const own = rows("workout_type_instance").filter((row) => row.sync_id === `w${OLD}`);
+      assert.strictEqual(own.length, 1, "the old workout has one row of its own");
+      assert.ok(!own[0].is_deleting && !own[0].deleted_at);
+      assert.deepStrictEqual(underWorkout(own[0].id)[1][1], [21, 22]);
     }
   },
 
@@ -529,7 +537,7 @@ const tests = {
     await settle();
     await bothPhones(phones);
     assert.ok(isConfirmedCloudDelete(cloudRow("workout_type_instance", cloudId)));
-    const fresh = openPhone();
+    const fresh = await startPhone();
     await sync("C", fresh, 2);
     for (const db of [A, B, fresh]) {
       assert.strictEqual(workoutBy(db, syncId), undefined);

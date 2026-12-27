@@ -9,7 +9,6 @@ import {
 import { withTransaction } from "@services/shared";
 import { startBackgroundSync } from "@services/syncScheduler";
 import {
-  acceptLocalIdMatch,
   isConfirmedCloudDelete,
   normalizeDeletedAt,
   normalizeSyncId,
@@ -24,7 +23,6 @@ import {
   buildCloudProgramPayload,
   claimCloudWatchers,
   compareEntitySyncVersions,
-  getAuthenticatedUserId,
   getComparableProgramSnapshot,
   isCloudSnapshotDeleted,
   parseCloudProgramId,
@@ -33,6 +31,12 @@ import {
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
+import { getAuthenticatedUserId } from "./syncUser";
+import {
+  acceptNumberMatch,
+  clearInheritedMark,
+  loadRowsToMatch,
+} from "./takenCloudRows";
 import { loadQueuedDeletes, loadRowsUnder } from "./ownDeletes";
 
 export async function processQueuedProgramDeletes(db, userId) {
@@ -80,6 +84,7 @@ export async function uploadDirtyPrograms(db, userId) {
     }
 
     const syncResult = await syncDirtyLocalRowToCloud({
+      db,
       tableName: PROGRAM_CLOUD_TABLE,
       selectColumns: PROGRAM_CLOUD_SYNC_SELECT,
       userId,
@@ -139,7 +144,12 @@ async function reconcileProgramsFromCloud(db, userId) {
     cloudRecords: cloudPrograms,
   });
 
-  const localPrograms = await programRepository.getProgramsForCloudSync(db);
+  const localPrograms = await loadRowsToMatch(db, {
+    tableName: PROGRAM_CLOUD_TABLE,
+    userId,
+    cloudRows: cloudPrograms,
+    load: () => programRepository.getProgramsForCloudSync(db),
+  });
   const localProgramsByCloudId = new Map();
   const localProgramsBySyncId = new Map();
   const localProgramsByRemoteLocalId = new Map();
@@ -184,7 +194,7 @@ async function reconcileProgramsFromCloud(db, userId) {
       const localProgram =
         localProgramsByCloudId.get(cloudProgramId) ??
         localProgramsBySyncId.get(cloudSyncId) ??
-        acceptLocalIdMatch(localProgramsByRemoteLocalId.get(comparableCloudProgram.local_program_id), cloudSyncId) ??
+        acceptNumberMatch(localProgramsByRemoteLocalId.get(comparableCloudProgram.local_program_id), cloudProgram, PROGRAM_CLOUD_TABLE) ??
         null;
 
       if (isCloudSnapshotDeleted(cloudProgram)) {
@@ -202,6 +212,11 @@ async function reconcileProgramsFromCloud(db, userId) {
           if (
             shouldKeepLocalEntityForCloudTombstone(localProgram, cloudProgram)
           ) {
+            await clearInheritedMark(db, {
+              tableName: PROGRAM_CLOUD_TABLE,
+              localRow: localProgram,
+              cloudRow: cloudProgram,
+            });
             continue;
           }
 
@@ -365,7 +380,7 @@ async function reconcileProgramsFromCloud(db, userId) {
 }
 
 async function syncProgramsWithCloudInternal(db) {
-  const userId = await getAuthenticatedUserId();
+  const userId = await getAuthenticatedUserId(db);
 
   if (!userId) {
     return {

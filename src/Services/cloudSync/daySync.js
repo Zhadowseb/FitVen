@@ -6,13 +6,13 @@ import { programRepository } from "@repository";
 import { withTransaction } from "@services/shared";
 import { startBackgroundSync } from "@services/syncScheduler";
 import {
-  acceptLocalIdMatch,
   isConfirmedCloudDelete,
   normalizeDeletedAt,
   normalizeSyncId,
   normalizeSyncVersion,
 } from "@utils/syncUtils";
 import {
+  MICROCYCLE_CLOUD_TABLE,
   DAY_CLOUD_SYNC_SELECT,
   DAY_CLOUD_TABLE,
   ackCloudDeletionCascade,
@@ -23,7 +23,6 @@ import {
   deleteLocalDayHierarchy,
   createParentCloudIdCache,
   ensureMicrocycleCloudIdentity,
-  getAuthenticatedUserId,
   getComparableDaySnapshot,
   getDayIdentityKey,
   getStandaloneDayIdentityKey,
@@ -38,6 +37,13 @@ import {
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
+import { getAuthenticatedUserId } from "./syncUser";
+import {
+  acceptNumberMatch,
+  clearInheritedMark,
+  loadRowsToMatch,
+  settleParent,
+} from "./takenCloudRows";
 import { loadRowsUnder } from "./ownDeletes";
 import { syncMicrocyclesWithCloud } from "./microcycleSync";
 
@@ -118,6 +124,7 @@ export async function uploadDirtyDays(
     }
 
     const syncResult = await syncDirtyLocalRowToCloud({
+      db,
       tableName: DAY_CLOUD_TABLE,
       selectColumns: DAY_CLOUD_SYNC_SELECT,
       userId,
@@ -190,12 +197,20 @@ async function reconcileDaysFromCloud(db, userId) {
 
   const [localPrograms, localDays, localMicrocycles, localMesocycles] = await Promise.all([
     programRepository.getProgramsForCloudSync(db),
-    programRepository.getDaysForCloudSync(db),
+    loadRowsToMatch(db, {
+      tableName: DAY_CLOUD_TABLE,
+      userId,
+      cloudRows: cloudDays,
+      load: () => programRepository.getDaysForCloudSync(db),
+    }),
     programRepository.getMicrocyclesForCloudSync(db),
     programRepository.getMesocyclesForCloudSync(db),
   ]);
   const localProgramsById = new Map(
     localPrograms.map((program) => [program.program_id, program])
+  );
+  const localMicrocyclesById = new Map(
+    localMicrocycles.map((microcycle) => [microcycle.microcycle_id, microcycle])
   );
   const localMicrocyclesByCloudId = new Map();
   const localMesocyclesById = new Map(
@@ -250,6 +265,21 @@ async function reconcileDaysFromCloud(db, userId) {
     }
   }
 
+  // Two phones can each have made a day for the same date. Once both are in the
+  // cloud they are two, and both are kept: the workouts of one that is dropped
+  // have no day to lie on here, and never arrive. A day that is not uploaded yet
+  // joins the one that is there.
+  const liveCloudDayIds = new Set(
+    (cloudDays ?? []).filter((day) => !isCloudSnapshotDeleted(day)).map((day) => Number(day.id))
+  );
+  const findDayByIdentity = (cloudDayId, identityKey, isStandalone) => {
+    const localDay = identityKey ? localDaysByIdentityKey.get(identityKey) : null;
+    const linkedId = resolveSideBySideCloudId(localDay, "cloud_day_id");
+    const isAnother = linkedId !== cloudDayId && liveCloudDayIds.has(linkedId);
+
+    return isStandalone && isAnother ? null : localDay;
+  };
+
   let downloadedCount = 0;
   const pendingDeletionAcks = [];
 
@@ -263,10 +293,10 @@ async function reconcileDaysFromCloud(db, userId) {
         null
       );
       const isStandaloneCloudDay = cloudMicrocycleId === null;
-      const parentMicrocycle = isStandaloneCloudDay
+      let parentMicrocycle = isStandaloneCloudDay
         ? null
         : localMicrocyclesByCloudId.get(cloudMicrocycleId);
-      const parentMesocycle = isStandaloneCloudDay
+      let parentMesocycle = isStandaloneCloudDay
         ? null
         : localMesocyclesById.get(parentMicrocycle?.mesocycle_id);
       const comparableCloudDay = getComparableDaySnapshot(cloudDay);
@@ -320,12 +350,12 @@ async function reconcileDaysFromCloud(db, userId) {
         continue;
       }
 
-      const localDay =
+      let localDay =
         localDaysByCloudId.get(cloudDayId) ??
         localDaysBySyncId.get(cloudSyncId) ??
-        acceptLocalIdMatch(localDaysByRemoteLocalId.get(localDayId), cloudSyncId) ??
-        acceptLocalIdMatch(localDaysByLocalId.get(localDayId), cloudSyncId) ??
-        (identityKey ? localDaysByIdentityKey.get(identityKey) : null) ??
+        acceptNumberMatch(localDaysByRemoteLocalId.get(localDayId), cloudDay, DAY_CLOUD_TABLE) ??
+        acceptNumberMatch(localDaysByLocalId.get(localDayId), cloudDay, DAY_CLOUD_TABLE) ??
+        findDayByIdentity(cloudDayId, identityKey, isStandaloneCloudDay) ??
         null;
 
       if (isCloudSnapshotDeleted(cloudDay)) {
@@ -341,6 +371,11 @@ async function reconcileDaysFromCloud(db, userId) {
 
         if (localDay) {
           if (shouldKeepLocalEntityForCloudTombstone(localDay, cloudDay)) {
+            await clearInheritedMark(db, {
+              tableName: DAY_CLOUD_TABLE,
+              localRow: localDay,
+              cloudRow: cloudDay,
+            });
             continue;
           }
 
@@ -355,6 +390,20 @@ async function reconcileDaysFromCloud(db, userId) {
 
         continue;
       }
+
+      // The parent it has here, not always the one the cloud says.
+      const cloudParent = parentMicrocycle;
+
+      ({ parent: parentMicrocycle, localRow: localDay } = await settleParent(db, {
+        tableName: DAY_CLOUD_TABLE,
+        parentTableName: MICROCYCLE_CLOUD_TABLE,
+        localRow: localDay,
+        cloudRow: cloudDay,
+        ownParent: localMicrocyclesById.get(localDay?.microcycle_id),
+        cloudParent,
+        isCloudNewer: localDay !== null && compareEntitySyncVersions(localDay, cloudDay) < 0,
+      }));
+      parentMesocycle = localMesocyclesById.get(parentMicrocycle?.mesocycle_id) ?? null;
 
       if (!localDay) {
         const result = await programRepository.createDayFromCloud(db, {
@@ -537,7 +586,7 @@ async function reconcileDaysFromCloud(db, userId) {
 async function syncDaysWithCloudInternal(db) {
   await syncMicrocyclesWithCloud(db);
 
-  const userId = await getAuthenticatedUserId();
+  const userId = await getAuthenticatedUserId(db);
 
   if (!userId) {
     return {
