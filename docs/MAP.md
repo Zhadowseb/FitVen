@@ -94,7 +94,7 @@ Top to bottom:
 1. Exercise catalog and custom exercises: `getExerciseStorage()`,
    `createCustomExercise()`
 2. Personal records and history: `getPersonalRecordExerciseSummaries()`,
-   `getExerciseHistoryTable()`, `getHeaviestLift()`
+   `getExerciseHistoryPage()`, `getHeaviestLift()`
 3. Exercise library, recents, favourites: `getExerciseLibraryEntries()`,
    `syncExerciseLibraryFromCloud()`, `setExerciseFavourite()`,
    `syncExerciseFavouritesWithCloud()`

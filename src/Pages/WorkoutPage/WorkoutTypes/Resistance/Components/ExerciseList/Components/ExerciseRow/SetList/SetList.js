@@ -213,7 +213,7 @@ const SetList = ({
   onWorkoutMetadataChange,
   // The weight steppers (1e): one step for this exercise, the exercise's own
   // weight mode (a bodyweight exercise has none), and the last weight from
-  // the history panel when it has been read - where + starts on an empty set
+  // the history sheet when it has been read - where + starts on an empty set
   // with nothing above it.
   weightStep = DEFAULT_WEIGHT_STEP,
   // The step when the person has chosen none, and what changes the one they

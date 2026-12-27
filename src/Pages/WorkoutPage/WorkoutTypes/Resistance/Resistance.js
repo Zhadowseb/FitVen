@@ -106,6 +106,7 @@ const Resistance = ({
   // not scroll with it, however far up or down it wanders.
   const setEditorDragging = useSetEditorDragging();
   const [exerciseCount, setExerciseCount] = useState(0);
+  const [topAreaBottom, setTopAreaBottom] = useState(null);
   // BUG-13: finishing a workout changed nothing on screen except the
   // play/pause button disappearing. The most important action in the app
   // ended with no acknowledgement at all, so it now hands back what was
@@ -906,6 +907,13 @@ const Resistance = ({
         </View>
       </View>
 
+      {/* Where the top area ends, for the history sheet: it opens below the
+          clock, whatever is in the header and however large the text is. */}
+      <View
+        collapsable={false}
+        onLayout={(event) => setTopAreaBottom(event.nativeEvent.layout.y)}
+      />
+
       <ThemedKeyboardProtection
         scroll
         bottomOffset={96}
@@ -1030,6 +1038,7 @@ const Resistance = ({
             collapsedSetsVisible={showCollapsedSets}
             collapsedCardLayout={collapsedExerciseCardLayout}
             isWorkoutDone={isDone}
+            topAreaBottom={topAreaBottom}
           />
         </View>
 

@@ -235,9 +235,32 @@ export function calendarDaysBetween(from, to) {
   return Math.round((end.getTime() - start.getTime()) / 86400000);
 }
 
+const RELATIVE_WORDS = {
+  days: "time.daysAgo",
+  weeks: "time.weeksAgo",
+  months: "time.monthsAgo",
+};
+const SHORT_RELATIVE_WORDS = {
+  days: "workout.history.daysAgoShort",
+  weeks: "workout.history.weeksAgoShort",
+  months: "workout.history.monthsAgoShort",
+};
+
 // The app's one way of saying how long ago a day was. The words come from
 // Localization/locales/*/time.js in the language the user chose.
 export function formatRelativeDay(at, now = Date.now()) {
+  return relativeDay(at, now, RELATIVE_WORDS);
+}
+
+/**
+ * The same in short words, for the narrow date column of the exercise history:
+ * "13 mdr. siden". A screen reader gets formatRelativeDay's.
+ */
+export function formatRelativeDayShort(at, now = Date.now()) {
+  return relativeDay(at, now, SHORT_RELATIVE_WORDS);
+}
+
+function relativeDay(at, now, words) {
   const days = calendarDaysBetween(at, now);
 
   if (days === null) {
@@ -253,14 +276,14 @@ export function formatRelativeDay(at, now = Date.now()) {
   }
 
   if (days < 7) {
-    return t("time.daysAgo", { count: days });
+    return t(words.days, { count: days });
   }
 
   if (days < 31) {
-    return t("time.weeksAgo", { count: Math.floor(days / 7) });
+    return t(words.weeks, { count: Math.floor(days / 7) });
   }
 
-  return t("time.monthsAgo", { count: Math.max(1, Math.floor(days / 30)) });
+  return t(words.months, { count: Math.max(1, Math.floor(days / 30)) });
 }
 
 export function formatTimeAgo(value) {

@@ -26,18 +26,19 @@ import {
 } from "@resources/ThemedComponents";
 import { useTranslation } from "@localization";
 import PanelSettingsModal from "./PanelSettingsModal";
-import ExerciseHistoryPanel from "./ExerciseHistoryPanel";
+import ExerciseHistorySheet from "./ExerciseHistorySheet";
 import ExerciseNotePanel from "./ExerciseNotePanel";
 import WeightModeTabs from "./WeightModeTabs";
 import UndoToast from "./SetList/UndoToast";
 import { shouldStoreExpandedHeight } from "./expandedHeightRule";
+import useExerciseHistorySheet from "./useExerciseHistorySheet";
 import { weightliftingService } from "@services";
+import { lastHistoryWeight } from "@utils/exerciseHistoryTable";
 import { orderSetsForDisplay } from "@utils/setTypes";
 import {
   PER_SIDE,
   formatWeightNumber,
   pickTabWeight,
-  toggleWeight,
   weightModeOf,
 } from "@utils/weightMode";
 import { getWeightStep } from "@utils/weightStep";
@@ -82,6 +83,8 @@ const ExerciseRow = ({
   // A finished workout shows how its weights were written, but is not
   // converted from here.
   isWorkoutDone = false,
+  // Where the workout's clock and set count end, from the top of the screen.
+  topAreaBottom = null,
 }) => {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
@@ -90,15 +93,10 @@ const ExerciseRow = ({
   const [visibleColumns, setVisibleColumns] = useState(exercise.visibleColumns);
   const [exerciseNote, setExerciseNote] = useState(exercise.note ?? "");
   const [panelModalVisible, setPanelModalVisible] = useState(false);
-  // One area under the title, shared by the note and the history, and only
-  // one of them at a time. Pressing the open one's icon closes it. With both
-  // shut there is nothing between the header and the sets.
-  const [openPanel, setOpenPanel] = useState(null); // null | "note" | "history"
-  const [exerciseHistory, setExerciseHistory] = useState(null);
-  const [heaviestLift, setHeaviestLift] = useState(null);
+  // The note's area under the title. Shut, there is nothing between the header
+  // and the sets. The history opens as a sheet over the workout instead.
+  const [notePanelOpen, setNotePanelOpen] = useState(false);
   const [previousNote, setPreviousNote] = useState(null);
-  const [historyLoading, setHistoryLoading] = useState(false);
-  const [historyLoadError, setHistoryLoadError] = useState(false);
   const [addingSet, setAddingSet] = useState(false);
   const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
   const [restUnitRequestKey, setRestUnitRequestKey] = useState(0);
@@ -123,6 +121,11 @@ const ExerciseRow = ({
   const onDragEndRef = useRef(onDragEnd);
 
   const db = useSQLiteContext();
+  const historySheet = useExerciseHistorySheet(db, {
+    exerciseId: exercise.exercise_id,
+    exerciseName: exercise.exercise_name,
+    isCardOpen: isExpanded,
+  });
   const { collapsedExerciseView } = useExerciseViewSettings();
   const usesClassicCollapsedCard = collapsedCardLayout === "classic";
 
@@ -321,18 +324,15 @@ const ExerciseRow = ({
   }, [exercise.note]);
 
   useEffect(() => {
-    setOpenPanel(null);
-    setExerciseHistory(null);
-    setHeaviestLift(null);
+    setNotePanelOpen(false);
     setPreviousNote(null);
-    setHistoryLoadError(false);
   }, [exercise.exercise_id, exercise.exercise_name]);
 
-  // The panels belong to the open card. Folding it shuts them - the note
-  // panel saves on the way out.
+  // The note panel belongs to the open card. Folding it shuts the panel, which
+  // saves on the way out.
   useEffect(() => {
     if (!isExpanded) {
-      setOpenPanel(null);
+      setNotePanelOpen(false);
     }
   }, [isExpanded]);
 
@@ -524,32 +524,15 @@ const ExerciseRow = ({
       setTypedWeightStep(undefined);
     }
   };
-  // Last time's last weight, when the history panel has read it - converted
-  // into this workout's mode - for + on an empty set with nothing above it.
-  // Only what is already loaded: a press never waits for a query.
-  const historyWeight = (() => {
-    const session = exerciseHistory?.sessions?.[0];
-    const last = session?.sets?.[session.sets.length - 1];
-
-    return last ? toggleWeight(last.weight, session.weightMode, weightMode) : null;
-  })();
+  // Last time's last weight, when the history has been opened - converted into
+  // this workout's mode - for + on an empty set with nothing above it. Only
+  // what is already loaded: a press never waits for a query.
+  const historyWeight = lastHistoryWeight(historySheet.sessions, weightMode);
 
   const dismissWeightModeUndo = () => {
     clearTimeout(weightModeUndoTimerRef.current);
     weightModeUndoTimerRef.current = null;
     setWeightModeUndo(null);
-  };
-
-  // The heaviest lift in the history panel is in the exercise's mode, which
-  // a switch changes: read again now if the panel is open, else next time.
-  const refreshHistoryForWeightMode = () => {
-    if (openPanel === "history") {
-      loadExerciseHistory();
-      return;
-    }
-
-    setExerciseHistory(null);
-    setHeaviestLift(null);
   };
 
   // Every set in this workout converted, both modes set, and a line with
@@ -579,7 +562,7 @@ const ExerciseRow = ({
       await updateUI?.();
 
       if (undo) {
-        refreshHistoryForWeightMode();
+        historySheet.forgetBest();
       }
     } catch (error) {
       // One transaction: nothing changed, and the tabs still say so.
@@ -602,7 +585,7 @@ const ExerciseRow = ({
     try {
       await weightliftingService.undoExerciseWeightModeSwitch(db, undo);
       await updateUI?.();
-      refreshHistoryForWeightMode();
+      historySheet.forgetBest();
     } catch (error) {
       console.error("Error undoing the weight mode switch", error);
       Alert.alert(t("workout.weightMode.undoFailed"), t("workout.page.tryAgain"));
@@ -631,35 +614,6 @@ const ExerciseRow = ({
     });
   })();
 
-  const loadExerciseHistory = async () => {
-    if (historyLoading) {
-      return;
-    }
-
-    try {
-      setHistoryLoading(true);
-      setHistoryLoadError(false);
-
-      const [history, heaviest] = await Promise.all([
-        weightliftingService.getExerciseHistoryTable(db, {
-          exerciseId: exercise.exercise_id,
-          exerciseName: exercise.exercise_name,
-          limit: 3,
-        }),
-        weightliftingService.getHeaviestLift(db, exercise.exercise_name),
-      ]);
-
-      setExerciseHistory(history);
-      setHeaviestLift(heaviest);
-    } catch (error) {
-      console.error("Error loading exercise history", error);
-      setHistoryLoadError(true);
-      setExerciseHistory(null);
-    } finally {
-      setHistoryLoading(false);
-    }
-  };
-
   const loadPreviousNote = async () => {
     try {
       setPreviousNote(
@@ -675,18 +629,12 @@ const ExerciseRow = ({
     }
   };
 
-  const togglePanel = (panel) => {
-    const next = openPanel === panel ? null : panel;
-
-    if (next === "history" && !exerciseHistory && !historyLoading) {
-      loadExerciseHistory();
-    }
-
-    if (next === "note") {
+  const toggleNotePanel = () => {
+    if (!notePanelOpen) {
       loadPreviousNote();
     }
 
-    setOpenPanel(next);
+    setNotePanelOpen(!notePanelOpen);
   };
 
   // On a folded card the note icon opens the card on its note, since the
@@ -694,7 +642,7 @@ const ExerciseRow = ({
   const openNoteFromCollapsed = () => {
     onToggleExpanded?.();
     loadPreviousNote();
-    setOpenPanel("note");
+    setNotePanelOpen(true);
   };
 
   const isDone = Number(exercise.done) === 1;
@@ -871,20 +819,20 @@ const ExerciseRow = ({
                 activeOpacity={0.88}
                 accessibilityRole="button"
                 accessibilityLabel={t("workout.note.title")}
-                accessibilityState={{ expanded: openPanel === "note" }}
+                accessibilityState={{ expanded: notePanelOpen }}
                 hitSlop={6}
                 style={[
                   styles.actionButton,
-                  openPanel === "note" && { backgroundColor: activeIconSurface },
+                  notePanelOpen && { backgroundColor: activeIconSurface },
                 ]}
                 onPress={() =>
-                  handleCardPress(isExpanded ? () => togglePanel("note") : openNoteFromCollapsed)
+                  handleCardPress(isExpanded ? toggleNotePanel : openNoteFromCollapsed)
                 }
               >
                 <Note
                   width={18}
                   height={18}
-                  color={hasNote || openPanel === "note" ? primaryTextColor : quietText}
+                  color={hasNote || notePanelOpen ? primaryTextColor : quietText}
                 />
               </TouchableOpacity>
             )}
@@ -894,13 +842,13 @@ const ExerciseRow = ({
                 activeOpacity={0.88}
                 accessibilityRole="button"
                 accessibilityLabel={t("workout.history.title")}
-                accessibilityState={{ expanded: openPanel === "history" }}
+                accessibilityState={{ expanded: historySheet.visible }}
                 hitSlop={6}
                 style={[
                   styles.actionButton,
-                  openPanel === "history" && { backgroundColor: activeIconSurface },
+                  historySheet.visible && { backgroundColor: activeIconSurface },
                 ]}
-                onPress={() => handleCardPress(() => togglePanel("history"))}
+                onPress={() => handleCardPress(historySheet.open)}
               >
                 <ReplayHistory width={18} height={18} color={replayIconColor} />
               </TouchableOpacity>
@@ -948,24 +896,9 @@ const ExerciseRow = ({
           </View>
         </View>
 
-        {/* Nothing sits between the header and the sets unless one of the
-            two icons has opened its panel. */}
-        {isExpanded && openPanel === "history" && (
-          <View onTouchStart={stopCardDragPropagation}>
-            <ExerciseHistoryPanel
-              history={exerciseHistory}
-              heaviestLift={heaviestLift}
-              isLoading={historyLoading}
-              hasError={historyLoadError}
-              exerciseName={exercise.exercise_name}
-              onClose={() => setOpenPanel(null)}
-              surface={setListSurface}
-              border={cardBorder}
-            />
-          </View>
-        )}
-
-        {isExpanded && openPanel === "note" && (
+        {/* Nothing sits between the header and the sets unless the note is
+            open. */}
+        {isExpanded && notePanelOpen && (
           <View onTouchStart={stopCardDragPropagation}>
             <ExerciseNotePanel
               note={exerciseNote}
@@ -1181,6 +1114,13 @@ const ExerciseRow = ({
       </View>
       </View>
 
+      {/* Outside the card: a touch in a modal still reaches the views it is
+          written inside, and the card's long press starts a drag. */}
+      <ExerciseHistorySheet
+        sheet={historySheet}
+        exerciseName={exercise.exercise_name}
+        topAreaBottom={topAreaBottom}
+      />
       <PanelSettingsModal
         visible={panelModalVisible}
         currentColumns={visibleColumns}
