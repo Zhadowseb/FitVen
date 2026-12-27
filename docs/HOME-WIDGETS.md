@@ -209,7 +209,7 @@ chosen; the page changes the card (`changeCard`) and keeps the layout.
 | | What it is given |
 |---|---|
 | `CardGear` | Nothing. Only the drawing, 30 x 30: the page has the tap (at least 44 x 44) and says `smallCards.settings.open`. On the five small cards and no others. |
-| `CardSettings` | `item`: the card in the layout, `null` when closed. `content`: its `{ state, data }`, so the five looks show the person's own number. `numbers`: from `getSmallCardNumbers`. `exerciseNameOf(storedName)`: the name to show. `onHome`: the layout's items. |
+| `CardSettings` | `item`: the card in the layout, `null` when closed. `content`: its `{ state, data }`, so the five looks show the person's own number. `numbers`: from `getSmallCardNumbers`. `exerciseNameOf(storedName)`: the name to show, the stored one without it, as everywhere else in the app. `onHome`: the layout's items. |
 | | `onChange({ look })` or `onChange({ exercise })`: at once, on every tap. The sheet stays open and there is no Save. `onClose()`. `onHeight(height)`: how much of the screen it covers, again when that changes and 0 when it closes, so the page can scroll the card clear of it. |
 | `ChooseExercise` | The exercise list on its own, for adding a card: `visible`, `kind`, `numbers`, `exerciseNameOf`, `onHome`, `onPick(storedName)`, `onClose()`, `onDismiss()`. With `chosen` and `isChange` it is the one the sheet opens. |
 
@@ -372,7 +372,8 @@ real finger, a real sheet or an old phone behaves:
 
 - Holding a card, on Android and iPhone: that a scroll does not start it, and that a button
   under the finger does nothing when it is let go.
-- The wobble with twelve cards on an old phone.
+- The wobble with twelve cards on an old phone; that a removed card fades and the rest slide
+  up, also after Done.
 - The settings sheet over the cards; the way from it to the exercise list and back on iPhone;
   the search field with the keyboard up; the body figures.
 - At 320 wide with text at 1.3: "Gutes Training!" on half a card, "Tag seit dem letzten Mal",

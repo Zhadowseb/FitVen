@@ -33,7 +33,7 @@ function inert(known = {}) {
 
 /** Stand-ins for react-native and what draws with it. Call before loading the component. */
 function stubReactNative({ width = 360, height = 800, fontScale = 1, scheme = "dark", os = "android" } = {}) {
-  const names = ["View", "Text", "Image", "ScrollView", "Pressable", "TouchableOpacity", "TextInput", "ActivityIndicator", "FlatList", "Modal", "RefreshControl"];
+  const names = ["View", "Text", "Image", "ScrollView", "Pressable", "TouchableOpacity", "TextInput", "ActivityIndicator", "FlatList", "SectionList", "Modal", "RefreshControl"];
   const svg = ["Svg", "Path", "Circle", "Rect", "G", "Line", "Defs", "LinearGradient", "RadialGradient", "Stop", "Ellipse", "ClipPath", "Mask", "Text"];
   const size = { width, height, fontScale, scale: 2 };
   const asIs = (list) => Object.fromEntries(list.map((name) => [name, name]));

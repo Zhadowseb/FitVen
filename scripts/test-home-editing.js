@@ -6,13 +6,15 @@ const loadAppModule = require("./lib/loadAppModule");
 const { React, drawTree, inert, stubReactNative } = require("./lib/drawTree");
 
 stubReactNative({ width: 360 });
+let kept = null;
+const db = { getAllAsync: async () => [], getFirstAsync: async () => null };
 loadAppModule.stubModule("@supabase/supabase-js", inert());
 loadAppModule.stubModule("@react-native-async-storage/async-storage", {
   __esModule: true,
-  default: { getItem: async () => null, getAllKeys: async () => [], setItem: async () => {}, multiRemove: async () => {}, removeItem: async () => {} },
+  default: { getItem: async (key) => (key.startsWith("fitven.home.layout.") ? kept : null), getAllKeys: async () => [], setItem: async () => {}, multiRemove: async () => {}, removeItem: async () => {} },
 });
-loadAppModule.stubModule("@react-navigation/native", inert({ useNavigation: () => ({ navigate() {} }), useFocusEffect: () => {}, useRoute: () => ({}) }));
-loadAppModule.stubModule("expo-sqlite", inert({ useSQLiteContext: () => ({}) }));
+loadAppModule.stubModule("@react-navigation/native", inert({ NavigationContext: React.createContext(), useNavigation: () => ({ navigate() {} }), useFocusEffect: () => {}, useRoute: () => ({}) }));
+loadAppModule.stubModule("expo-sqlite", inert({ useSQLiteContext: () => db }));
 
 const HomeBoard = loadAppModule("src/Pages/HomePage/Widgets/HomeBoard/HomeBoard.js").default;
 const AddWidgetPage = loadAppModule("src/Pages/HomePage/Widgets/AddWidgetPage/AddWidgetPage.js").default;
@@ -319,8 +321,69 @@ function thePage() {
   draw("you", own()).button("orm").props.onPress();
   assert.deepEqual(added, [["days", null], ["orm", "Squat"]]);
   // A record is about an exercise, which is asked for first.
-  draw("you", own()).button("pr").props.onPress();
+  // It is put on Home when the list has left the screen, and not before.
+  let isOpen = true;
+  const page = drawTree(
+    React.createElement(AddWidgetPage, {
+      visible: isOpen,
+      group: "you",
+      layout: own(),
+      width: 360,
+      home: { ...homeOf({ small: { numbers: { exercises, streak: null, total: null }, followers: null } }), navigation: { navigate() {} } },
+      onAdd: (...what) => added.push(what),
+      onClose() {},
+    })
+  );
+  const again = () => page.layout({ width: 360, height: 700 });
+  const list = () => page.nodes().filter((node) => node.type === "Modal").at(-1).props;
+  const row = () => page.nodes().find((node) => node.type === "SectionList").props;
+
+  assert.equal(list().visible, false);
+  page.nodes().find((node) => node.props?.accessibilityLabel === t(`${E}addA11y`, { name: cardName("pr", t) })).props.onPress();
+  again();
+  assert.equal(list().visible, true);
   assert.equal(added.length, 2);
+
+  const [{ data }] = row().sections;
+
+  assert.equal(data[0].name, "Squat");
+  row().renderItem({ item: data[0] }).props.onPick("Squat");
+  assert.equal(added.length, 2);
+  again();
+  assert.equal(list().visible, false);
+  assert.deepEqual(added.slice(2), [["pr", "Squat"]]);
+  again();
+  assert.equal(added.length, 3, "once");
+}
+
+// The whole page, with a phone that answers nothing: Home still comes, and the button on
+// it opens the list of widgets, whether Home has the friends or nothing at all.
+async function theWholePage() {
+  const WidgetHome = loadAppModule("src/Pages/HomePage/WidgetHome.js").default;
+
+  for (const items of [null, []]) {
+    kept = items && JSON.stringify({ v: 1, width: 360, snap: true, items });
+    if (!items) kept = JSON.stringify({ ...L.startLayout(360, "own"), picked: true });
+
+    const page = drawTree(React.createElement(WidgetHome));
+    const again = () => page.layout({ width: 360, height: 700 });
+    const lists = () => page.nodes().filter((node) => node.type === "Modal" && node.props.visible);
+
+    // The tip has half a second to answer.
+    for (let turn = 0; turn < 14; turn++) {
+      await wait(50);
+      again();
+    }
+
+    const button = page.nodes().find((node) => node.props?.accessibilityLabel === t("home.widgets.add") || (node.props?.onPress && page.nodes().some((one) => one.text === t("home.widgets.add") && one.parent?.parent === node)));
+
+    assert.ok(button, items ? "on Here is empty" : "on Build your own");
+    assert.equal(lists().length, 0);
+    button.props.onPress();
+    again();
+    assert.equal(lists().length, 1);
+    assert.ok(page.text().includes(t("home.widgets.groups.social")));
+  }
 }
 
 function numbers() {
@@ -351,6 +414,7 @@ function numbers() {
 
 hold()
   .then(() => [removing, comingAndGoing, choosing, adding, thePage, numbers].forEach((run) => run()))
+  .then(theWholePage)
   .then(() => console.log("Home editing: hold, remove, undo, size, add and settings, and hiding never changes what is kept."))
   .then(() => process.exit(0))
   .catch((error) => {
