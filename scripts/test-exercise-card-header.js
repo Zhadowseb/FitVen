@@ -84,7 +84,7 @@ const rule = loadAppModule(`${ROW}/exerciseNameRule.js`);
 
   assert.ok(/const hasNote = hasNoteText\(note\);/.test(sheet) && /\{hasNote \? <NoteBadge/.test(sheet));
   assert.ok(/hasNote \? t\("workout\.note\.titleWritten"\) : t\("workout\.setType\.note"\)/.test(sheet));
-  assert.ok(/actionButtonColors\(theme, noteOpen\)/.test(sheet), "a set's note button lights up for a note again");
+  assert.ok(/actionButtonColors\(theme, noteOpen\)/.test(sheet) && !/hasNote \? \{|hasNote \|\|/.test(sheet), "a set's note button lights up for a note again");
 
   // The set row's own note icon, in the column that can be turned on.
   assert.ok(
@@ -101,6 +101,46 @@ const rule = loadAppModule(`${ROW}/exerciseNameRule.js`);
   // It can be told from the button, the card and its own "!" in both themes.
   const { Colors } = loadAppModule("src/Resources/GlobalStyling/colors.js");
   const { contrastRatio } = loadAppModule("src/Utils/categoryFormat.js");
+
+  // The buttons follow the accent, whatever it is: readable on every card, the
+  // same for a note or none, and an open one told from a shut one.
+  const colors = loadAppModule("src/Resources/GlobalStyling/colors.js");
+  const { mixHexColors } = loadAppModule("src/Utils/colorMix.js");
+  const { actionButtonColors } = loadAppModule(`${ROW}/actionButtonColors.js`);
+
+  for (const accent of Object.keys(colors.AccentThemes)) {
+    colors.applyAccentTheme(accent);
+
+    for (const scheme of ["dark", "light"]) {
+      const theme = colors.Colors[scheme];
+      const shut = actionButtonColors(theme, false);
+      const open = actionButtonColors(theme, true);
+      const cards = {
+        card: theme.cardBackground,
+        done: mixHexColors(theme.background, theme.secondary, 0.07),
+        record: mixHexColors(theme.background, scheme === "dark" ? "#F2C14E" : "#C08A12", 0.05),
+      };
+
+      assert.ok(shut.ink === theme.primaryText && open.ink === shut.ink, "the button is not in the accent");
+      assert.deepStrictEqual(shut.surface, { backgroundColor: colors.withAlpha(theme.primary, 0.1), borderColor: colors.withAlpha(theme.primary, 0.35) });
+      assert.deepStrictEqual(open.surface, { backgroundColor: colors.withAlpha(theme.primary, 0.24), borderColor: colors.withAlpha(theme.primary, 0.9) });
+
+      for (const [name, card] of Object.entries(cards)) {
+        for (const share of [0.1, 0.24]) {
+          const ratio = contrastRatio(shut.ink, mixHexColors(card, theme.primary, share));
+
+          assert.ok(ratio >= 3, `${accent}, ${scheme}, ${name}: the icon is ${ratio.toFixed(2)}:1`);
+        }
+      }
+
+      // The word "Note" in a set's sheet, on the sheet's own colour.
+      assert.ok(contrastRatio(shut.ink, mixHexColors(cards.card, theme.primary, 0.1)) >= 4.5, `${accent}, ${scheme}: the word is hard to read`);
+      // The "!" on its yellow, which no accent changes.
+      assert.ok(contrastRatio(theme.planned, scheme === "dark" ? theme.background : theme.title) >= 4.5);
+    }
+  }
+
+  colors.applyAccentTheme("ember");
 
   assert.ok(contrastRatio(Colors.dark.planned, Colors.dark.cardBackground) >= 3);
   assert.ok(contrastRatio(Colors.light.planned, Colors.light.cardBackground) >= 3);

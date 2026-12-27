@@ -9,6 +9,8 @@ import NoteBadge from "./NoteBadge";
 import { actionButtonColors } from "./actionButtonColors";
 
 function CardAction({ Icon, label, isOpen, disabled, onPress, theme, children }) {
+  const { surface, ink } = actionButtonColors(theme, isOpen);
+
   return (
     <TouchableOpacity
       activeOpacity={0.75}
@@ -20,9 +22,9 @@ function CardAction({ Icon, label, isOpen, disabled, onPress, theme, children })
       style={styles.touch}
     >
       <View
-        style={[styles.button, actionButtonColors(theme, isOpen)]}
+        style={[styles.button, surface]}
       >
-        <Icon width={15} height={15} color={theme.title} />
+        <Icon width={15} height={15} color={ink} />
         {children}
       </View>
     </TouchableOpacity>
@@ -32,7 +34,7 @@ function CardAction({ Icon, label, isOpen, disabled, onPress, theme, children })
 /**
  * The row under the name in the open card: the note and the history. The two
  * always look the same, so neither looks switched off beside the other. That
- * there is a note is the badge's to say, and a lighter button is an open one.
+ * there is a note is the badge's to say, and a fuller button is an open one.
  */
 export default function ExerciseCardActions({
   hasNote,

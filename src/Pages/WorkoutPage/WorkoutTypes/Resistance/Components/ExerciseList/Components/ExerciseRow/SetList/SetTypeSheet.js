@@ -64,6 +64,7 @@ export default function SetTypeSheet({
   const [targetDraft, setTargetDraft] = useState("");
   const [noteOpen, setNoteOpen] = useState(false);
   const hasNote = hasNoteText(note);
+  const noteButton = actionButtonColors(theme, noteOpen);
 
   useEffect(() => {
     setTargetDraft(amrapTarget ? String(amrapTarget) : "");
@@ -114,10 +115,10 @@ export default function SetTypeSheet({
             accessibilityState={{ expanded: noteOpen }}
             hitSlop={8}
             onPress={toggleNote}
-            style={[styles.headerButton, actionButtonColors(theme, noteOpen)]}
+            style={[styles.headerButton, noteButton.surface]}
           >
-            <Note width={15} height={15} color={theme.title} />
-            <ThemedText style={styles.headerButtonText} setColor={theme.title}>
+            <Note width={15} height={15} color={noteButton.ink} />
+            <ThemedText style={styles.headerButtonText} setColor={noteButton.ink}>
               {t("workout.setType.note")}
             </ThemedText>
             {hasNote ? <NoteBadge cardColor={theme.cardBackground} /> : null}
