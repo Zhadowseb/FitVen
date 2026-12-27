@@ -2,14 +2,12 @@
 export default {
   kinds: {
     title: "Tredemølle",
-    intro: "Velg hva slags løp du vil gjøre.",
     back: "Treningstyper",
     intervals: "Intervaller",
     intervalsDetail: "Raske drag med pause imellom",
   },
   presets: {
     title: "Intervaller",
-    intro: "Velg et ferdig program, eller bygg ditt eget.",
     back: "Tredemølle",
     custom: "Bygg ditt eget",
     customDetail: "Velg selv drag, fart og pauser",
@@ -26,7 +24,7 @@ export default {
     intervals: "Intervaller",
     columns: {
       set: "Drag",
-      distance: "Dist",
+      distance: "Distanse",
       speed: "Fart",
       time: "Tid",
     },

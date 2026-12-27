@@ -5,7 +5,7 @@ import { useTranslation } from "@localization";
 import BodyMapPreview from "@resources/Components/BodyMapPreview/BodyMapPreview";
 import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
 import { ThemedText } from "@resources/ThemedComponents";
-import { fanOffset, splitWorkoutName } from "@utils/homeSections";
+import { cardNameLines, fanOffset, splitWorkoutName } from "@utils/homeSections";
 import { workoutDisplayName } from "@utils/workoutTypeLabel";
 import styles, { CARD_STEP } from "./SplitFanStyle";
 
@@ -27,7 +27,11 @@ export default function SplitFanCard({ card, index, count, position, isFront, is
   // A name the app wrote is drawn in the app's language; a typed one as typed.
   const fullName =
     workoutDisplayName(group.name, t, group.workoutType) ?? t("home.split.unnamed", { number: index + 1 });
-  const { title, subtitle } = splitWorkoutName(fullName);
+  const name = splitWorkoutName(fullName);
+  const title = cardNameLines(name.title);
+  // The card has room for three lines of name: under a title on two lines, what
+  // it is about keeps to one.
+  const subtitle = title.lines === 1 ? cardNameLines(name.subtitle, 14) : { text: name.subtitle, lines: 1 };
   const exerciseCount = Number(group.exerciseCount) || 0;
   const exercises = exerciseCount > 0 ? t("common.exercises", { count: exerciseCount }) : null;
   const setCount = Number(group.setCount) || 0;
@@ -97,21 +101,21 @@ export default function SplitFanCard({ card, index, count, position, isFront, is
         <ThemedText
           style={styles.title}
           setColor={ink}
-          numberOfLines={1}
+          numberOfLines={title.lines}
           adjustsFontSizeToFit
-          minimumFontScale={0.7}
+          minimumFontScale={0.45}
         >
-          {title}
+          {title.text}
         </ThemedText>
-        {subtitle ? (
+        {subtitle.text ? (
           <ThemedText
             style={styles.subtitle}
             setColor={ink}
-            numberOfLines={1}
+            numberOfLines={subtitle.lines}
             adjustsFontSizeToFit
-            minimumFontScale={0.8}
+            minimumFontScale={0.6}
           >
-            {subtitle}
+            {subtitle.text}
           </ThemedText>
         ) : null}
 

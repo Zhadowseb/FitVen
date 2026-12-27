@@ -27,6 +27,7 @@ const {
   pickFriendsRow,
   pickTrainingNow,
   splitWorkoutName,
+  cardNameLines,
   summarizeWorkoutMuscles,
 } = loadAppModule("src/Utils/homeSections.js");
 
@@ -121,6 +122,15 @@ const daysAgo = (days) => new Date(2026, 11, 20 - days, 9, 0).toISOString();
   assert.deepStrictEqual(splitWorkoutName("Legs – arms"), { title: "Legs", subtitle: "arms" });
   assert.deepStrictEqual(splitWorkoutName("Push-day"), { title: "Push-day", subtitle: "" }, "a dash in a word is not a break");
   assert.deepStrictEqual(splitWorkoutName(null), { title: "", subtitle: "" });
+
+  // On a card, a longer name takes two lines, broken between words only.
+  assert.deepStrictEqual(cardNameLines("Bryst og triceps"), { text: "Bryst og\ntriceps", lines: 2 });
+  assert.deepStrictEqual(cardNameLines("Skuldre og arme"), { text: "Skuldre\nog arme", lines: 2 });
+  assert.deepStrictEqual(cardNameLines("Oberkörper und Schultern"), { text: "Oberkörper\nund Schultern", lines: 2 });
+  assert.deepStrictEqual(cardNameLines("Overkrop A"), { text: "Overkrop A", lines: 1 }, "a short name keeps to one line");
+  assert.deepStrictEqual(cardNameLines("Ganzkörpertraining"), { text: "Ganzkörpertraining", lines: 1 }, "one word is never broken");
+  assert.deepStrictEqual(cardNameLines(" "), { text: "", lines: 1 });
+  assert.deepStrictEqual(cardNameLines(null), { text: "", lines: 1 });
 
 
   assert.strictEqual(initialsOf("Sara Holm"), "SH");
@@ -226,6 +236,7 @@ assert.strictEqual(fanFrontIndex(-1, 3), 2, "turning left from the first reaches
   const train = read("src/Pages/ExerciseLibraryPage/ExerciseLibraryPage.js");
 
   assert.doesNotMatch(fanCard, /emptyWorkout|group \?|group\?\./, "a fan card is always a session");
+  assert.match(fanCard, /numberOfLines=\{title\.lines\}/, "a long name takes two lines on every card of the fan");
   assert.match(fanCard, /\[exercises, sets\]/, "a fan card says how many exercises and sets");
   assert.doesNotMatch(fanCard, /minutes|muscleGroupLabel/, "and neither the muscles' names nor a time");
   assert.ok(
