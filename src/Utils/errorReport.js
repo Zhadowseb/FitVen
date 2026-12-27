@@ -21,6 +21,9 @@ export const SYNC_SIGNALS = {
   // Two rows on this phone point at one row in the cloud: one of them is
   // about to be written over the other.
   SAME_CLOUD_ROW: "same-cloud-row",
+  // The cloud row this phone's row points at holds another record now: an
+  // older version of the app wrote over it.
+  ROW_TAKEN_OVER: "row-taken-over",
   // This phone's number for a row already belongs to another row in the cloud.
   LOCAL_NUMBER_TAKEN: "local-number-taken",
 };
