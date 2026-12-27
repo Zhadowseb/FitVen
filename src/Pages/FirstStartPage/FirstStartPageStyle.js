@@ -56,6 +56,13 @@ export default StyleSheet.create({
     fontWeight: "600",
   },
 
+  note: {
+    fontSize: 13,
+    textAlign: "center",
+    paddingHorizontal: PAGE_SIDE,
+    paddingBottom: 8,
+  },
+
   content: {
     paddingHorizontal: PAGE_SIDE,
     paddingBottom: 12,

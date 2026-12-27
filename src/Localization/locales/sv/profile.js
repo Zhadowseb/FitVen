@@ -87,6 +87,7 @@ export default {
   },
   settings: {
     dev: "Utveckling",
+    firstStart: "Visa uppstarten",
     workoutTypes: "Passtyper",
     notifications: "Aviseringar",
     socialPosts: "Sociala inlägg",

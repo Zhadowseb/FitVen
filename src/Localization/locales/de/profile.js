@@ -86,6 +86,7 @@ export default {
   },
   settings: {
     dev: "Dev",
+    firstStart: "Ersten Start ansehen",
     workoutTypes: "Workout-Arten",
     notifications: "Benachrichtigungen",
     socialPosts: "Social-Posts",

@@ -70,6 +70,8 @@ import GymExerciseLeaderboardPage from "./src/Pages/GymExerciseLeaderboardPage/G
 import CategoryLeaderboardPage from "./src/Pages/CategoryLeaderboardPage/CategoryLeaderboardPage";
 import NationalExerciseLeaderboardPage from "./src/Pages/NationalExerciseLeaderboardPage/NationalExerciseLeaderboardPage";
 import MusicSettingsPage from "./src/Pages/MusicSettingsPage/MusicSettingsPage";
+import FirstStartTrialPage from "./src/Pages/FirstStartPage/FirstStartTrialPage";
+import { FIRST_START_TRIAL_ROUTE, HAS_FIRST_START_TRIAL } from "./src/Utils/firstStart";
 import DevDashboardPage from "./src/Pages/DevDashboardPage/DevDashboardPage";
 
 import { Colors } from './src/Resources/GlobalStyling/colors';
@@ -468,6 +470,9 @@ function RootNavigator() {
                 <Stack.Screen name="WorkoutTypesSettingsPage" component={WorkoutTypesSettingsPage} options={{ headerShown: false }} />
                 <Stack.Screen name="MusicSettingsPage" component={MusicSettingsPage} options={{ headerShown: false }} />
                 <Stack.Screen name="DevDashboardPage" component={DevDashboardPage} options={{ headerShown: false }} />
+                {HAS_FIRST_START_TRIAL ? (
+                  <Stack.Screen name={FIRST_START_TRIAL_ROUTE} component={FirstStartTrialPage} options={{ headerShown: false }} />
+                ) : null}
                 <Stack.Screen name="GymsPage" component={GymsPage} options={{ headerShown: false }} />
                 <Stack.Screen name="GymLeaderboardPage" component={GymLeaderboardPage} options={{ headerShown: false }} />
                 <Stack.Screen name="GymExerciseLeaderboardPage" component={GymExerciseLeaderboardPage} options={{ headerShown: false }} />
@@ -508,6 +513,7 @@ function RootNavigator() {
             keyboard goes over where the tabs would be. */}
         {isAuthenticated &&
         currentRouteName !== RUN_HEART_RATE_CHART_ROUTE &&
+        currentRouteName !== FIRST_START_TRIAL_ROUTE &&
         currentRouteName !== "AskPage" ? (
           <ThemedBottomNavigation
             currentRouteName={currentRouteName}

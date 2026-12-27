@@ -131,6 +131,22 @@ export function ThemeModeProvider({ children }) {
   );
 }
 
+/**
+ * For trying the choice of look without making it: inside this the choice is remembered
+ * for as long as it is open, and neither the app's look nor what is kept changes.
+ */
+export function ThemeModeTrial({ children }) {
+  const real = useContext(ThemeModeContext);
+  const [themeMode, setThemeMode] = useState(real.themeMode);
+  const [accentTheme, setAccentTheme] = useState(real.accentTheme);
+  const value = useMemo(
+    () => ({ themeMode, setThemeMode, accentTheme, setAccentTheme, isThemeLoading: false }),
+    [accentTheme, themeMode]
+  );
+
+  return <ThemeModeContext.Provider value={value}>{children}</ThemeModeContext.Provider>;
+}
+
 export function useThemeMode() {
   return useContext(ThemeModeContext);
 }

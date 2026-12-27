@@ -5,6 +5,7 @@ export default {
   skip: "Skip",
   next: "Next",
   count: "{step} of {total}",
+  trial: "Only to look at. Nothing is saved.",
   look: {
     title: "Choose your look",
     mode: "Light or dark",

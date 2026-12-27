@@ -18,14 +18,21 @@ import Checkmark from "@resources/Icons/UI-icons/Checkmark";
 import ChevronRight from "@resources/Icons/UI-icons/ChevronRight";
 import Search from "@resources/Icons/UI-icons/Search";
 import { ThemedText, ThemedTitle } from "@resources/ThemedComponents";
-import { firstStartService } from "@services";
 
 /**
  * Step 2: the centre, by name or town. It never asks where the phone is. A tap on any
  * row is the answer and goes on; there is no button to press afterwards. `chosen` is the
- * centre already chosen, which stands first.
+ * centre already chosen, which stands first. `service` keeps the answer.
  */
-export default function GymStep({ userId, gymId, chosen, onChosen, onNext, onDoneElsewhere }) {
+export default function GymStep({
+  service,
+  userId,
+  gymId,
+  chosen,
+  onChosen,
+  onNext,
+  onDoneElsewhere,
+}) {
   const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
@@ -64,7 +71,7 @@ export default function GymStep({ userId, gymId, chosen, onChosen, onNext, onDon
     setError("");
 
     try {
-      const isKept = await firstStartService.chooseGym({ userId, gymId: nextId });
+      const isKept = await service.chooseGym({ userId, gymId: nextId });
 
       if (!isKept) {
         onDoneElsewhere();

@@ -2,6 +2,12 @@
 // the service (Services/firstStartService.js) so they can be tested.
 import { NEW_HOME } from "./homeChoice";
 
+// Whether this is a test build, where it can be looked at from the profile. Not
+// HOME_RELEASE: that is on in the shop too after launch. The name has to be written out
+// like this for Expo to put the value into the bundle.
+export const HAS_FIRST_START_TRIAL = process.env.EXPO_PUBLIC_NEW_HOME === "1";
+export const FIRST_START_TRIAL_ROUTE = "FirstStartTrialPage";
+
 export const LOOK_STEP = "look";
 export const GYM_STEP = "gym";
 export const HOME_STEP = "home";

@@ -5,6 +5,7 @@ export default {
   skip: "Überspringen",
   next: "Weiter",
   count: "{step} von {total}",
+  trial: "Nur zum Ansehen. Nichts wird gespeichert.",
   look: {
     title: "Wähle dein Design",
     mode: "Hell oder dunkel",

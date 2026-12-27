@@ -5,6 +5,7 @@ export default {
   skip: "Spring over",
   next: "Næste",
   count: "{step} af {total}",
+  trial: "Kun til at se. Intet bliver gemt.",
   look: {
     title: "Vælg dit udseende",
     mode: "Lyst eller mørkt",

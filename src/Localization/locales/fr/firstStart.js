@@ -5,6 +5,7 @@ export default {
   skip: "Passer",
   next: "Suivant",
   count: "{step} sur {total}",
+  trial: "Juste pour voir. Rien n’est enregistré.",
   look: {
     title: "Choisis ton apparence",
     mode: "Clair ou sombre",

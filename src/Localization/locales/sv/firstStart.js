@@ -5,6 +5,7 @@ export default {
   skip: "Hoppa över",
   next: "Nästa",
   count: "{step} av {total}",
+  trial: "Bara för att titta. Inget sparas.",
   look: {
     title: "Välj utseende",
     mode: "Ljust eller mörkt",

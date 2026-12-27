@@ -5,6 +5,7 @@ export default {
   skip: "Omitir",
   next: "Siguiente",
   count: "{step} de {total}",
+  trial: "Solo para ver. No se guarda nada.",
   look: {
     title: "Elige tu aspecto",
     mode: "Claro u oscuro",

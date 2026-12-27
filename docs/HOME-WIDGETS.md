@@ -318,6 +318,11 @@ never have it (`scripts/test-home-choice.js` checks), and without it the app fol
 the line in the code. The check reads `eas.json` only: never set it in the shell or on
 EAS when a shop version is built.
 
+That build also has "Show the first start" under the settings in the profile: the first
+start of a new account, to look at from any account. Nothing in it is kept
+(`src/Pages/FirstStartPage/FirstStartTrialPage.js`). It follows that build value alone, so
+it is not in the shop, also not after launch.
+
 **Warning:** a `preview` build has the shop version's app id. Installed on a phone, it
 replaces the shop app there.
 

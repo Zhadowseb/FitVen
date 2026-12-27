@@ -5,6 +5,7 @@ export default {
   skip: "Hopp over",
   next: "Neste",
   count: "{step} av {total}",
+  trial: "Bare for å se. Ingenting blir lagret.",
   look: {
     title: "Velg utseende",
     mode: "Lyst eller mørkt",

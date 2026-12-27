@@ -31,6 +31,8 @@ function resetWorld() {
     phoneWorks: true,
     // The keys the phone never answers about, for as long as this says so.
     phoneHangs: () => false,
+    // Told about every write, to the phone or the server.
+    onWrite: () => {},
     version: "1",
     // "up", "down" or "silent"
     net: "up",
@@ -49,6 +51,7 @@ function resetWorld() {
 resetWorld();
 
 const storage = (run, key, kind) => {
+  if (kind !== "read") world.onWrite(`phone: ${key}`);
   if (world.phoneHangs(key, kind)) return new Promise(() => {});
 
   return world.phoneWorks ? Promise.resolve().then(run) : Promise.reject(new Error("storage"));
@@ -68,7 +71,12 @@ const GYMS = [
 
 function query(table) {
   const q = { filters: {}, kind: "select" };
-  const run = () =>
+  const run = () => {
+    if (q.kind !== "select") world.onWrite(`server: ${table}`);
+
+    return answer();
+  };
+  const answer = () =>
     answerOf(() => {
       if (table === "gym") {
         return { data: q.filters.id ? GYMS.filter(({ id }) => q.filters.id.includes(id)) : GYMS, error: null };
@@ -110,6 +118,8 @@ function query(table) {
     or: () => q,
     order: () => q,
     limit: () => q,
+    insert: (values) => Object.assign(q, { kind: "insert", values }),
+    delete: () => Object.assign(q, { kind: "delete" }),
     upsert: (values) => Object.assign(q, { kind: "upsert", values }),
     update: (values) => Object.assign(q, { kind: "update", values }),
     // The terms gate's own question may well be the slower of the two.
@@ -226,7 +236,7 @@ function stubEverything() {
         getItem: (key) => storage(() => phone.get(key) ?? null, key, "read"),
         setItem: (key, value) => storage(() => void phone.set(key, value), key, "write"),
         removeItem: (key) => storage(() => void phone.delete(key), key, "write"),
-        multiRemove: (keys) => storage(() => keys.forEach((key) => phone.delete(key))),
+        multiRemove: (keys) => storage(() => keys.forEach((key) => phone.delete(key)), keys.join(), "write"),
       },
     },
     "@supabase/supabase-js": {
@@ -243,7 +253,10 @@ function stubEverything() {
           stopAutoRefresh() {},
         },
         from: query,
-        rpc: () => answerOf(() => ({ data: null, error: null })),
+        rpc: (name) => {
+          world.onWrite(`server: ${name}()`);
+          return answerOf(() => ({ data: null, error: null }));
+        },
       }),
     },
   }).forEach(([name, stub]) => loadAppModule.stubModule(name, stub));
@@ -306,6 +319,17 @@ function startApp() {
   }
 
   const tree = mini.mount(() => h(ThemeModeProvider, null, h(AuthProvider, null, h(Inside))));
+
+  return Object.assign(drive(tree), {
+    drawn,
+    choice,
+    layouts,
+    home: () => tree.find((node) => node.type === "Home"),
+  });
+}
+
+/** What a finger and an eye can do with what is drawn. */
+function drive(tree) {
   const button = (label) =>
     tree.find(
       (node) =>
@@ -319,11 +343,7 @@ function startApp() {
   };
 
   return Object.assign(tree, {
-    drawn,
-    choice,
-    layouts,
     has: (text) => tree.text().includes(text),
-    home: () => tree.find((node) => node.type === "Home"),
     async press(label) {
       const node = button(label);
 
@@ -948,6 +968,176 @@ check("Home already changed on this phone: nothing is asked that would not happe
   app = await open({ row: isNew() });
   assert.ok(app.has("1 of 3"));
   app.unmount();
+});
+
+/* ---------------------------------------------------- only looked at (test build) -- */
+
+// Forgets every loaded file, so the next one is read as when the app starts.
+const forget = () => loadAppModule.stubModule("expo-status-bar", { StatusBar: "StatusBar" });
+
+check("looked at from the profile: every choice in every step, and nothing is written anywhere", async () => {
+  // An old account with everything of its own.
+  phone.set("fitapp.theme-preference", "light");
+  phone.set("fitapp.accent-theme", "volt");
+  phone.set("fitven.home.layout.account-a", JSON.stringify({ v: 1, width: 360, snap: true, items: [] }));
+  world.row = accepted({ onboarding_state: null, home_gym_id: 7 });
+
+  const before = JSON.stringify([[...phone], world.row]);
+  const written = [];
+
+  world.onWrite = (what) => written.push(what);
+  forget();
+
+  const { ThemeModeProvider, useThemeMode } = loadAppModule("src/Contexts/ThemeContext.js");
+  const { AuthProvider } = loadAppModule("src/Contexts/AuthContext.js");
+  const Trial = loadAppModule("src/Pages/FirstStartPage/FirstStartTrialPage.js").default;
+  const choice = loadAppModule("src/Services/homeChoiceService.js");
+  const { Colors } = loadAppModule("src/Resources/GlobalStyling/colors.js");
+  let colours = null;
+
+  const walk = async (steps) => {
+    let left = 0;
+    let look = null;
+
+    function Around() {
+      const { themeMode, accentTheme, isThemeLoading } = useThemeMode();
+
+      look = `${themeMode} ${accentTheme}`;
+      return isThemeLoading ? null : h(Trial, { navigation: { goBack: () => left++ } });
+    }
+
+    const app = drive(mini.mount(() => h(ThemeModeProvider, null, h(AuthProvider, null, h(Around)))));
+
+    await app.settle();
+    colours ??= JSON.stringify(Colors);
+    assert.ok(app.has("Nothing is saved"));
+    await steps(app, () => left);
+    assert.ok(app.has("Nothing is saved"));
+    assert.equal(look, "light volt", "the app looks as it did");
+    assert.equal(JSON.stringify(Colors), colours);
+    app.unmount();
+  };
+
+  await walk(async (app, left) => {
+    for (const label of ["Automatic", "Light", "Dark", "Ember", "Volt", "Ultraviolet", "Coral"]) {
+      await app.press(label);
+      assert.ok(
+        app
+          .findAll((node) => node.props.accessibilityState?.checked)
+          .some((node) => node.props.accessibilityLabel === label),
+        `${label} shows as chosen`
+      );
+    }
+
+    assert.equal(pressBack(), false, "back on the first step is the navigation's");
+    await app.press("Next");
+    for (const [label, search] of [
+      ["I train in several places", null],
+      ["I train at home", null],
+      ["My gym is not on the list", "nowhere"],
+      ["North Gym", "north"],
+      ["South Gym", "south"],
+      ["I train at home", null],
+    ]) {
+      if (search) await app.type(search);
+      await app.press(label);
+      assert.ok(app.has(HOME), label);
+      await appState("background");
+      await appState("active");
+      assert.equal(pressBack(), true);
+      await app.settle();
+      assert.ok(app.has(GYM));
+    }
+    await app.press("Skip");
+    await app.press("Use Standard");
+    assert.equal(left(), 1);
+  });
+
+  await walk(async (app, left) => {
+    for (let i = 0; i < 3; i++) await app.press("Skip");
+    assert.equal(left(), 1);
+  });
+
+  await walk(async (app, left) => {
+    await app.press("Next");
+    await app.press("Skip");
+    app.findAll((node) => node.props.accessibilityRole === "radio")[1].props.onPress();
+    await app.settle();
+    app.findAll((node) => node.props.onPress && textOf(node) === "Build your own").at(-1).props.onPress();
+    await app.settle();
+    assert.equal(left(), 1);
+  });
+
+  // Killed in the middle: there is nothing to put back.
+  await walk(async (app) => {
+    await app.press("Dark");
+    await app.press("Coral");
+  });
+
+  assert.deepEqual(written, []);
+  assert.equal(JSON.stringify([[...phone], world.row]), before);
+  assert.equal(choice.getDecidedHome(me), null, "Home has not been decided, let alone tried");
+
+  // The alarm itself works.
+  await loadAppModule("src/Services/firstStartService.js").keepStep({ ...me, step: "gym" });
+  await loadAppModule("src/Services/gymService.js").setHomeGym({ ...me, gymId: 8 });
+  assert.equal(written.length, 2);
+});
+
+check("a shop build has neither the line nor the way in, also with the new Home on for everybody", async () => {
+  const value = process.env.EXPO_PUBLIC_NEW_HOME;
+  const inBuild = (setting, release) => {
+    if (setting === undefined) delete process.env.EXPO_PUBLIC_NEW_HOME;
+    else process.env.EXPO_PUBLIC_NEW_HOME = setting;
+    forget();
+
+    const homeChoice = loadAppModule("src/Utils/homeChoice.js");
+
+    if (release) homeChoice.HOME_RELEASE = release;
+    return [homeChoice.HOME_RELEASE, loadAppModule("src/Utils/firstStart.js").HAS_FIRST_START_TRIAL];
+  };
+
+  try {
+    assert.deepEqual(inBuild(undefined), ["off", false]);
+    assert.deepEqual(inBuild(undefined, "on"), ["on", false], "launch day");
+    assert.deepEqual(inBuild(undefined, "server"), ["server", false]);
+    assert.deepEqual(inBuild("1"), ["on", true]);
+  } finally {
+    process.env.EXPO_PUBLIC_NEW_HOME = value;
+    forget();
+  }
+
+  const { production } = JSON.parse(read("eas.json")).build;
+
+  assert.equal(production.env?.EXPO_PUBLIC_NEW_HOME, undefined);
+  assert.equal(production.extends, undefined);
+
+  // One switch, and both places stand behind it.
+  const app = read("App.js");
+  const profile = read("src/Pages/ProfilePage/ProfilePage.js");
+
+  assert.ok(/HAS_FIRST_START_TRIAL = process\.env\.EXPO_PUBLIC_NEW_HOME === "1";/.test(read("src/Utils/firstStart.js")));
+  assert.ok(/\{HAS_FIRST_START_TRIAL \? \(\s*<Stack\.Screen name=\{FIRST_START_TRIAL_ROUTE\}[^>]*>\s*\) : null\}/.test(app));
+  assert.equal(app.match(/component=\{FirstStartTrialPage\}/g).length, 1);
+  assert.ok(
+    /\{HAS_FIRST_START_TRIAL \? \(\s*<View style=\{styles\.tileRow\}>\s*<SettingsTile\s+icon=[^\n]*\n\s*label=[^\n]*\n\s*value=[^\n]*\n\s*onPress=\{\(\) => navigation\.navigate\(FIRST_START_TRIAL_ROUTE\)\}\s*\/>\s*<\/View>\s*\) : null\}/.test(profile)
+  );
+  assert.equal(profile.match(/FIRST_START_TRIAL_ROUTE/g).length, 2, "its import and that line");
+});
+
+check("what is only looked at has a do-nothing answer for everything the pages call", async () => {
+  const answers = loadAppModule("src/Pages/FirstStartPage/trialAnswers.js");
+  const service = loadAppModule("src/Services/firstStartService.js");
+  const pages = ["FirstStartPage", ...["GymStep", "HomeStep", "LookStep", "StepHeader"].map((name) => `Components/${name}`)]
+    .map((name) => read(`src/Pages/FirstStartPage/${name}.js`))
+    .join("\n");
+  const called = [...new Set([...pages.matchAll(/\bservice\.(\w+)\(/g)].map(([, name]) => name))].sort();
+
+  assert.ok(called.length > 5);
+  assert.deepEqual(called, Object.keys(answers).sort());
+  for (const name of called) assert.equal(typeof service[name], "function", name);
+  assert.ok(!/firstStartService\.(?!checkFirstStart's)/.test(pages), "nothing goes around it");
+  assert.ok(!/\bimport\b/.test(read("src/Pages/FirstStartPage/trialAnswers.js").replace(/\/\/.*$/gm, "")));
 });
 
 /* ----------------------------------------------------------- read, not run -- */

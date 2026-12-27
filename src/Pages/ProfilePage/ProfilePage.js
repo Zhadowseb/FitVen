@@ -19,6 +19,7 @@ import {
   socialPostService,
   socialService,
 } from "@services";
+import { FIRST_START_TRIAL_ROUTE, HAS_FIRST_START_TRIAL } from "@utils/firstStart";
 import Bell from "@resources/Icons/UI-icons/Bell";
 import ChevronLeft from "@resources/Icons/UI-icons/ChevronLeft";
 import ChevronRight from "@resources/Icons/UI-icons/ChevronRight";
@@ -706,6 +707,17 @@ export default function ProfilePage() {
                   label={t("profile.settings.dev")}
                   value={null}
                   onPress={() => navigation.navigate("DevDashboardPage")}
+                />
+              </View>
+            ) : null}
+            {/* Only in a test build. */}
+            {HAS_FIRST_START_TRIAL ? (
+              <View style={styles.tileRow}>
+                <SettingsTile
+                  icon={<Eye width={17} height={17} color={theme.primaryText} />}
+                  label={t("profile.settings.firstStart")}
+                  value={null}
+                  onPress={() => navigation.navigate(FIRST_START_TRIAL_ROUTE)}
                 />
               </View>
             ) : null}

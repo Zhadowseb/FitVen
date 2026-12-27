@@ -19,8 +19,16 @@ import { DEFAULT_START_LAYOUT } from "@utils/homeStartLayouts";
  * answer is kept as it is given, and "Skip" only goes on; it takes nothing back.
  *
  * `start` is firstStartService.checkFirstStart's answer. `onDone` puts Home in its place.
+ * Everything it keeps goes through `service`, so it can also be shown without keeping
+ * anything (FirstStartTrialPage), and `note` is the line that says so on every step.
  */
-export default function FirstStartPage({ userId, start, onDone }) {
+export default function FirstStartPage({
+  userId,
+  start,
+  onDone,
+  service = firstStartService,
+  note = null,
+}) {
   const { steps } = start;
   const [step, setStep] = useState(start.step);
   const [gymId, setGymId] = useState(start.gymId);
@@ -37,17 +45,17 @@ export default function FirstStartPage({ userId, start, onDone }) {
       }
 
       if (step === HOME_STEP) {
-        void firstStartService.leaveHomeStep({ userId });
+        void service.leaveHomeStep({ userId });
       }
 
-      void firstStartService.keepStep({ userId, step: next });
+      void service.keepStep({ userId, step: next });
 
       if (next === HOME_STEP) {
         busyRef.current = true;
 
         // The phone cannot keep an eye on the new Home just now. It is not finished, so
         // it continues with this step the next time the app opens.
-        if (!(await firstStartService.openHomeStep({ userId }))) {
+        if (!(await service.openHomeStep({ userId }))) {
           await onDone();
           return;
         }
@@ -57,7 +65,7 @@ export default function FirstStartPage({ userId, start, onDone }) {
 
       setStep(next);
     },
-    [onDone, step, userId]
+    [onDone, service, step, userId]
   );
 
   const finish = useCallback(
@@ -67,10 +75,10 @@ export default function FirstStartPage({ userId, start, onDone }) {
       }
 
       busyRef.current = true;
-      await firstStartService.finishFirstStart({ userId, layout });
+      await service.finishFirstStart({ userId, layout });
       await onDone();
     },
-    [onDone, userId]
+    [onDone, service, userId]
   );
 
   // From the last step without layouts it is straight to Home as well.
@@ -105,7 +113,7 @@ export default function FirstStartPage({ userId, start, onDone }) {
   useEffect(() => {
     const subscription = AppState.addEventListener("change", async (state) => {
       if (state === "background" && step === HOME_STEP) {
-        void firstStartService.leaveHomeStep({ userId });
+        void service.leaveHomeStep({ userId });
       }
 
       if (state !== "active" || busyRef.current) {
@@ -113,16 +121,16 @@ export default function FirstStartPage({ userId, start, onDone }) {
       }
 
       if (step === HOME_STEP) {
-        void firstStartService.openHomeStep({ userId });
+        void service.openHomeStep({ userId });
       }
 
-      if (await firstStartService.isDoneElsewhere({ userId })) {
+      if (await service.isDoneElsewhere({ userId })) {
         void finish(null);
       }
     });
 
     return () => subscription.remove();
-  }, [finish, step, userId]);
+  }, [finish, service, step, userId]);
 
   // Been here before: the account knows only the id.
   useEffect(() => {
@@ -156,6 +164,7 @@ export default function FirstStartPage({ userId, start, onDone }) {
       <ThemedView style={styles.page}>
         <StepHeader
           index={index}
+          note={note}
           total={steps.length}
           onBack={index > 0 ? goBack : null}
           onSkip={goOn}
@@ -163,6 +172,7 @@ export default function FirstStartPage({ userId, start, onDone }) {
         {step === LOOK_STEP ? <LookStep onNext={goOn} /> : null}
         {step === GYM_STEP ? (
           <GymStep
+            service={service}
             userId={userId}
             gymId={gymId}
             chosen={chosenGym}
@@ -175,7 +185,7 @@ export default function FirstStartPage({ userId, start, onDone }) {
           <HomeStep
             gymName={chosenGym?.shortName ?? null}
             onChoose={finish}
-            onPictureFailed={() => firstStartService.failHomeStep({ userId })}
+            onPictureFailed={() => service.failHomeStep({ userId })}
           />
         ) : null}
         <StatusBar style="auto" />

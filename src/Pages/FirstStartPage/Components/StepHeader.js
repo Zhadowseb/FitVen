@@ -6,8 +6,11 @@ import { Colors } from "@resources/GlobalStyling/colors";
 import ChevronLeft from "@resources/Icons/UI-icons/ChevronLeft";
 import { ThemedText } from "@resources/ThemedComponents";
 
-/** How far, back and "Skip". The line is the whole width on the last step. */
-export default function StepHeader({ index, total, onBack, onSkip }) {
+/**
+ * How far, back and "Skip". The line is the whole width on the last step. `note` is a
+ * short line under it, or null.
+ */
+export default function StepHeader({ index, total, onBack, onSkip, note = null }) {
   const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
@@ -44,6 +47,11 @@ export default function StepHeader({ index, total, onBack, onSkip }) {
           </TouchableOpacity>
         </View>
       </View>
+      {note ? (
+        <ThemedText style={styles.note} setColor={theme.quietText}>
+          {note}
+        </ThemedText>
+      ) : null}
     </View>
   );
 }

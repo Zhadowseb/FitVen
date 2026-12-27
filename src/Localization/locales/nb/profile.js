@@ -87,6 +87,7 @@ export default {
   },
   settings: {
     dev: "Utvikler",
+    firstStart: "Vis oppstarten",
     workoutTypes: "Økttyper",
     notifications: "Varsler",
     socialPosts: "Sosiale innlegg",
