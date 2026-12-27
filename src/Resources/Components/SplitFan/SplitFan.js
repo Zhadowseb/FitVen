@@ -18,10 +18,10 @@ import styles, { CARD_STEP } from "./SplitFanStyle";
 // the fan takes it from the page's own scrolling.
 const DRAG_SLOP = 8;
 const SETTLE = { duration: 380, easing: Easing.bezier(0.2, 0.8, 0.2, 1) };
-// With the phone set to less motion a timing lands at once. Two cards let go
-// of halfway would then change places in one frame, so they finish the
-// finger's movement instead, only quickly.
-const SETTLE_TWO_REDUCED = { ...SETTLE, duration: 160, reduceMotion: ReduceMotion.Never };
+// With the phone set to less motion a timing lands at once. Two or four cards
+// let go of halfway would then change sides in one frame (fanPlace), so they
+// finish the finger's movement instead, only quickly.
+const SETTLE_REDUCED = { ...SETTLE, duration: 160, reduceMotion: ReduceMotion.Never };
 
 /**
  * The split as a fan of cards - at the bottom of Home, and at the top of
@@ -47,7 +47,7 @@ export default function SplitFan({ cards, startIndex = 0, isStarting = false, on
 
   countRef.current = count;
   // What a drag ends with. A tapped card has no finger to carry on from.
-  settleRef.current = isMotionReduced && count === 2 ? SETTLE_TWO_REDUCED : SETTLE;
+  settleRef.current = isMotionReduced && (count === 2 || count === 4) ? SETTLE_REDUCED : SETTLE;
 
   // A new split, or a different session due: the fan turns to it.
   useEffect(() => {
@@ -100,13 +100,9 @@ export default function SplitFan({ cards, startIndex = 0, isStarting = false, on
 
     if (step > count / 2) {
       step -= count;
-    } else if (step < -count / 2) {
+    } else if (step <= -count / 2) {
+      // As far either way: that card waits on the right and comes from there.
       step += count;
-    }
-
-    // Of two, the one behind waits on the right and comes straight from there.
-    if (count === 2) {
-      step = Math.abs(step);
     }
 
     position.value = withTiming(Math.round(current) + step, SETTLE);
