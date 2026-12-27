@@ -260,6 +260,12 @@ export default {
         body: "Dine næste træninger som en vifte",
       },
     },
+    now: {
+      // While Home is edited and nobody is training.
+      when: "Vises, når en ven træner",
+      // On the button, after a cheer that could not be sent.
+      again: "Prøv igen",
+    },
     noCentre: {
       title: "Hvor træner du?",
       body: "Se, hvor mange der bruger FitVen i dit center.",

@@ -9,8 +9,9 @@ import { HOME_CARDS } from "../homeCards";
 import { useRunningWorkout } from "@contexts/RunningWorkoutContext";
 import { maxBottom } from "@utils/homeBoard";
 import { cardLabel } from "@utils/homeCardTexts";
-import { centreCard, daysCard, isHidden, kindsAway, startCard, tipCard } from "@utils/homeCards";
+import { centreCard, daysCard, isHidden, kindsAway, nowCard, startCard, tipCard } from "@utils/homeCards";
 import { closeUp, hasOnlyFriends, shownItems, toRects } from "@utils/homeLayout";
+import { trainingLayout } from "@utils/homeTraining";
 import { cardTextScale, sizeOf, tapTarget } from "@utils/homeWidgets";
 
 const DRAWN = Object.keys(HOME_CARDS);
@@ -40,23 +41,35 @@ export default function HomeBoard({
   const [width, setWidth] = useState(0);
   const workout = useRunningWorkout();
   const text = cardTextScale(fontScale);
-  const { navigation, people, centreFailed, hasSteps, lastTrained, tip = null } = home;
+  const { navigation, people, centreFailed, hasSteps, lastTrained, tip = null, training } = home;
   const gym = home.currentUser?.homeGym ?? null;
+  const canCheer = Object.keys(training.cheers).length > 0;
+  const now = useMemo(
+    () =>
+      trainingLayout({
+        count: training.people.length,
+        cheerLabel: canCheer ? t("cheers.presets.goodWorkout") : "",
+        pageWidth: width,
+        text,
+      }),
+    [canCheer, t, text, training.people.length, width]
+  );
   const cards = useMemo(
     () => ({
+      now: nowCard({ training, layout: now }),
       center: centreCard({ people, failed: centreFailed, gym }),
       start: startCard({ lastTrained, workout: home.isPreview ? null : workout }),
       days: daysCard({ lastTrained }),
       tip: tipCard({ tip }),
     }),
-    [centreFailed, gym, home.isPreview, lastTrained, people, tip, workout]
+    [centreFailed, gym, home.isPreview, lastTrained, now, people, tip, training, workout]
   );
   const away = useMemo(() => awayOn({ hasSteps }), [hasSteps]);
   const all = useMemo(() => (layout ? shownItems(layout, away) : []), [away, layout]);
   const items = editing ? all : all.filter((item) => !isHidden(cards[item.kind]));
   const places = useMemo(
-    () => (layout && width > 0 ? toRects(layout, width, away, text) : []),
-    [away, layout, text, width]
+    () => (layout && width > 0 ? toRects(layout, width, away, text, { now: now.height }) : []),
+    [away, layout, now.height, text, width]
   );
   const rects = editing
     ? places
@@ -67,7 +80,7 @@ export default function HomeBoard({
   const tapOf = (item) => {
     const card = cards[item.kind];
 
-    if (!card || item.kind === "tip") {
+    if (!card || item.kind === "tip" || item.kind === "now") {
       return undefined;
     }
 

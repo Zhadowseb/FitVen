@@ -1,7 +1,8 @@
 import { Pressable, View, useColorScheme } from "react-native";
 import { useTranslation } from "@localization";
 
-import TipDrawing from "./TipDrawing";
+import CardDrawing from "./CardDrawing";
+import QuietCard from "./QuietCard";
 import styles from "./TipCardStyle";
 import { Colors } from "@resources/GlobalStyling/colors";
 import Close from "@resources/Icons/UI-icons/Close";
@@ -17,8 +18,21 @@ export default function TipCard({ width, height, data, home, editing }) {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
   const tip = data?.tip ?? null;
-  const title = t(tip ? `home.widgets.tips.${tip}.title` : "home.widgets.names.tip");
-  const body = t(tip ? `home.widgets.tips.${tip}.body` : "home.widgets.tips.none");
+
+  if (!tip) {
+    return (
+      <QuietCard
+        drawing="edit"
+        title={t("home.widgets.names.tip")}
+        body={t("home.widgets.tips.none")}
+        width={width}
+        height={height}
+      />
+    );
+  }
+
+  const title = t(`home.widgets.tips.${tip}.title`);
+  const body = t(`home.widgets.tips.${tip}.body`);
 
   return (
     <View
@@ -28,13 +42,12 @@ export default function TipCard({ width, height, data, home, editing }) {
       ]}
     >
       <Pressable
-        accessibilityRole={tip ? "button" : undefined}
+        accessibilityRole="button"
         accessibilityLabel={`${title}, ${body}`}
-        disabled={!tip}
         onPress={() => home.onOpenTip?.(tip)}
         style={({ pressed }) => [styles.tip, pressed && styles.pressed]}
       >
-        <TipDrawing tip={tip ?? "edit"} />
+        <CardDrawing name={tip} />
         <View style={styles.copy}>
           <ThemedText
             style={styles.title}
@@ -50,7 +63,7 @@ export default function TipCard({ width, height, data, home, editing }) {
           </ThemedText>
         </View>
       </Pressable>
-      {editing || !tip ? (
+      {editing ? (
         <View style={styles.close} />
       ) : (
         <Pressable

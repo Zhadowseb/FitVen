@@ -270,6 +270,12 @@ export default {
         body: "Tus próximos entrenos en abanico",
       },
     },
+    now: {
+      // While Home is edited and nobody is training.
+      when: "Aparece cuando un amigo entrena",
+      // On the button, after a cheer that could not be sent.
+      again: "Reintentar",
+    },
     noCentre: {
       title: "¿Dónde entrenas?",
       body: "Mira cuántos usan FitVen en tu gimnasio.",

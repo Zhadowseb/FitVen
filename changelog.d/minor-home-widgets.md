@@ -4,6 +4,7 @@
 - **The new Home draws its cards where the layout has them:** friends, start a workout, your centre, a short tip, days since last, your split, Explore and steps. They cannot be moved yet. Still not visible to anybody.
 - **Two ways for the new Home to begin:** Standard, or your friends and the rest up to you. It is only how the cards are first put there: any of them can go, and one that is removed never comes back by itself.
 - **A picture of either Home** for the first start to show, drawn with the real cards.
+- **Training now on the new Home:** the friends who are training, each with a cheer. It is only there when somebody is, and a cheer that could not be sent can be tried again on the button.
 - **On the new Home a friend who is training has a dot on the face,** and comes first.
 - **Larger text on the phone makes the cards on the new Home taller,** up to 1.3 times. Above that the text in the cards stays as it is.
 - **A way back from the new Home.** Home is the old page for everybody until the launch. After it, the old one is shown to whoever chooses it, to everybody when the server says so, and to a phone where the new one fails: at once when it cannot be drawn, and after two starts in a row that never got through.

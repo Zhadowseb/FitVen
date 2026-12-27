@@ -35,12 +35,13 @@ export function cardTextScale(fontScale) {
 
 // `room`: half of the width, full, or edge (to both sides of the screen). The
 // first size is the one a new card gets, unless `startSize` says otherwise. More
-// than one size gives the lifted card a handle. `many`: Home can hold several,
+// than one size gives the lifted card a handle. `changes`: what is on the card decides
+// its height, so the page says how high it is now. `many`: Home can hold several,
 // each about its own `exercise`.
 export const HOME_WIDGETS = {
   friends: { sizes: [full(140, "W", 60)] },
-  // Not drawn yet: its look and height (two friends need 168) are not settled.
-  now: { sizes: [full(132)] },
+  // As high as the friends on it need (Utils/homeTraining.js); this is without any.
+  now: { sizes: [full(72, "W", 77)], changes: true },
   // Start a workout, or go back to the one in progress.
   start: {
     sizes: [full(88, "W", 30), { key: "S", room: "half", height: tall(104, 40) }],
@@ -82,8 +83,11 @@ export function lookOf(item) {
   return LOOKS.includes(item.look) ? item.look : "A";
 }
 
-/** A card's width and height on a page this wide, with text this large. */
-export function boxOf(item, pageWidth, text = 1) {
+/**
+ * A card's width and height on a page this wide, with text this large. `heights` is
+ * how high the kinds that change are, by kind.
+ */
+export function boxOf(item, pageWidth, text = 1, heights = {}) {
   const inside = pageWidth - 2 * MARGIN;
 
   if (item.kind === "note") {
@@ -93,6 +97,10 @@ export function boxOf(item, pageWidth, text = 1) {
   const size = sizeOf(item);
   const w =
     size.room === "edge" ? pageWidth : size.room === "full" ? inside : (inside - COLUMN_GAP) / 2;
+
+  if (HOME_WIDGETS[item.kind].changes && Number.isFinite(heights[item.kind])) {
+    return { w, h: heights[item.kind] };
+  }
 
   return { w, h: typeof size.height === "function" ? size.height(w, text) : size.height };
 }

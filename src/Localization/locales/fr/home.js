@@ -270,6 +270,12 @@ export default {
         body: "Tes prochaines séances en éventail",
       },
     },
+    now: {
+      // While Home is edited and nobody is training.
+      when: "S'affiche quand un ami s'entraîne",
+      // On the button, after a cheer that could not be sent.
+      again: "Réessayer",
+    },
     noCentre: {
       title: "Où t'entraînes-tu ?",
       body: "Vois combien utilisent FitVen dans ta salle.",

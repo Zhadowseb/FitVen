@@ -462,6 +462,34 @@ async function removing() {
   }
 
   assert.equal(JSON.stringify(START_LAYOUTS), before);
+
+  // The phone would not keep the choice. A card is removed, and the app starts again.
+  const again = () => {
+    loadAppModule.stubModule("expo-constants", { __esModule: true, default: constants });
+    return loadAppModule("src/Services/homeLayoutService.js");
+  };
+  const without = (layout) => removeCard(boardOf(layout), "center-start").board.layout;
+
+  for (const saveWorks of [true, false]) {
+    let app = again();
+    const open = () => quietly(() => app.loadHomeLayout({ ...me, width: 360 }));
+
+    phone.clear();
+    phoneWorks = false;
+    assert.equal(await quietly(() => app.chooseStartLayout("standard", me)), "memory");
+
+    const changed = without(await open());
+
+    phoneWorks = saveWorks;
+    assert.equal(await quietly(() => app.saveHomeLayout(changed, me)), saveWorks);
+    // Not kept either: the change is what Home shows and tries again, not the choice.
+    assert.ok(!kinds(await open()).includes("center"));
+    phoneWorks = true;
+    assert.ok(!kinds(await open()).includes("center"));
+    app = again();
+    assert.ok(!kinds(await open()).includes("center"), "the old choice was written over the change");
+    assert.equal(await app.chooseStartLayout("standard", me), "already");
+  }
 }
 
 /* ---------------------------------------------------------------- the wiring -- */

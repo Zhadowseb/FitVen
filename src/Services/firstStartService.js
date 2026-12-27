@@ -35,8 +35,8 @@ function within(promise, ms, late) {
 
   return Promise.race([
     promise,
-    new Promise((resolve, reject) => {
-      timer = setTimeout(() => (late instanceof Error ? reject(late) : resolve(late)), ms);
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(late), ms);
     }),
   ]).finally(() => clearTimeout(timer));
 }
@@ -65,7 +65,7 @@ async function askAccount(userId) {
       .eq("user_id", userId)
       .maybeSingle(),
     ACCOUNT_TIMEOUT_MS,
-    new Error("timeout")
+    { error: { code: "timeout" } }
   );
 
   if (error) {

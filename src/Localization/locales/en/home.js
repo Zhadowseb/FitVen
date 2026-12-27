@@ -270,6 +270,12 @@ export default {
         body: "Your next workouts as a fan",
       },
     },
+    now: {
+      // While Home is edited and nobody is training.
+      when: "Shows when a friend is training",
+      // On the button, after a cheer that could not be sent.
+      again: "Try again",
+    },
     noCentre: {
       title: "Where do you train?",
       body: "See how many use FitVen at your centre.",

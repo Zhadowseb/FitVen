@@ -34,6 +34,7 @@ One JSON object per account.
 | `id` | Unique in the layout and never reused. |
 | `kind` | What the card shows. |
 | `size` | One of the kind's sizes; it decides the width and the height. |
+| `h` | How high the card was when this was saved, only on a kind whose height follows what is on it (`now`). Used like `text`: the cards under it are moved by the difference. |
 | `lines` | The height of a `note`, in whole lines. It takes the place of `size`. |
 | `look` | `"A"` to `"E"`, on the small cards only. |
 | `exercise` | The exercise's stored name (English for the catalog's own), never the translated one. |
@@ -46,11 +47,10 @@ One JSON object per account.
 
 | Name | On it |
 |---|---|
-| `standard` | `friends`, `start`, `center`, `tip`, `days` |
+| `standard` | `friends`, `now`, `start`, `center`, `tip`, `days` |
 | `own` ("Build your own") | `friends` |
 
-A card is added to one, or moved in it, there and nowhere else. `now` is to come on
-`standard` when it has been drawn.
+A card is added to one, or moved in it, there and nowhere else.
 
 **The choice only decides what is put on Home the first time.** After that there is no
 difference between the two, and these hold for both:
@@ -217,7 +217,7 @@ step count, and so is every kind this version has no component for
 (`Widgets/homeCards.js`).
 
 A card can also **hide itself**, because it has nothing to say: `tip` without a tip, and
-`now` when it comes. Its `state` is `hidden` (`isHidden` in `src/Utils/homeCards.js`). On
+`now` with nobody training. Its `state` is `hidden` (`isHidden` in `src/Utils/homeCards.js`). On
 Home it takes no room, and what stands under it moves up (`closeUp` in
 `src/Utils/homeLayout.js`). While Home is edited it is there with its name and its ×, like
 the rest. The places that are kept are always those with every card shown, so hiding
@@ -230,7 +230,24 @@ sheet to choose one. `failed` is that there was no answer, and then nobody is as
 `days` gets `{ days, name }`, the days since the last workout and what it was called;
 `empty` is before the first one.
 
-**Not settled:** `now` is in the format and not drawn yet. `steps` with Health Connect missing is
+**`now` (Training now)** gets `{ people, cheers, layout }`. `trainingLayout` in
+`src/Utils/homeTraining.js` says how high it is: 72 for one friend with the button beside
+the name, 104 for one with the button under it and for two or more, sideways from three.
+Larger text makes it higher. It is worked out from the length of the words, because the
+page needs it before anything is drawn.
+
+- Who is on it is settled when Home reads the friends: when it is opened or pulled down.
+  It never comes or goes while somebody looks at the page.
+- It says that a friend is training, and nothing else about the workout. Whether it may
+  say more has not been answered.
+- The button is the cheer on the notification that the workout started
+  (`cheerService.sendCheer`). A friend whose start reached nobody's inbox here, or who does
+  not take cheers, has no button. A cheer that fails turns it into "Try again"; nothing
+  opens on top of Home. The rest of the friend opens their profile.
+- With nobody training there is no card and no line about it. While Home is edited it
+  stands there dashed, with its name and when it shows.
+
+**Not settled:** `steps` with Health Connect missing is
 **not drawn**: the text and the two ways on are taller than the card and stick out
 under it.
 

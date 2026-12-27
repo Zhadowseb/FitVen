@@ -1,5 +1,6 @@
 import CenterCard from "./LargeCards/CenterCard";
 import DaysCard from "./LargeCards/DaysCard";
+import NowCard from "./LargeCards/NowCard";
 import StartCard from "./LargeCards/StartCard";
 import TipCard from "./LargeCards/TipCard";
 import { ExploreWidget, FriendsWidget, QuickWidget, StepsWidget } from "./LargeCards/LargeCards";
@@ -12,6 +13,7 @@ export const HOME_CARDS = {
   explore: ExploreWidget,
   steps: StepsWidget,
   center: CenterCard,
+  now: NowCard,
   start: StartCard,
   tip: TipCard,
   days: DaysCard,
