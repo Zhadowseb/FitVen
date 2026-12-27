@@ -2,7 +2,7 @@ import { AppState } from "react-native";
 import { useEffect, useRef } from "react";
 
 import { useAuth } from "../Contexts/AuthContext";
-import { notificationService } from "../Services";
+import { notificationService, socialService } from "../Services";
 
 export default function PushNotificationRegistrationSync() {
   const { user, isAuthenticated, isAuthLoading } = useAuth();
@@ -58,6 +58,39 @@ export default function PushNotificationRegistrationSync() {
 
   useEffect(() => {
     runRegistration();
+  }, [isAuthenticated, isAuthLoading, user?.id]);
+
+  // Logging in asks nothing by itself: the question comes with the first follow or
+  // the first strength workout. Somebody who already follows people, on a phone that
+  // has never asked (a new one, or the app installed again), may never do the first,
+  // and would silently get nothing.
+  useEffect(() => {
+    if (isAuthLoading || !isAuthenticated || !user?.id) {
+      return undefined;
+    }
+
+    let isCurrent = true;
+
+    (async () => {
+      try {
+        if (!(await notificationService.canAskForNotificationsOnce())) {
+          return;
+        }
+
+        const { following } = await socialService.getFollowCounts({ userId: user.id });
+
+        if (isCurrent && following > 0) {
+          await notificationService.askForNotificationsOnce();
+        }
+      } catch (error) {
+        // No network, say. Looked at again at the next start.
+        console.warn("Could not see whether to ask about notifications:", error);
+      }
+    })();
+
+    return () => {
+      isCurrent = false;
+    };
   }, [isAuthenticated, isAuthLoading, user?.id]);
 
   useEffect(() => {

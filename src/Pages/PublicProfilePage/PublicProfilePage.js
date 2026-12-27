@@ -18,7 +18,12 @@ import ActivityBars from "./Components/ActivityBars";
 import PostsGrid from "./Components/PostsGrid";
 import RecordRow from "./Components/RecordRow";
 import { useAuth } from "@contexts/AuthContext";
-import { gymService, publicProfileService, socialService } from "@services";
+import {
+  gymService,
+  notificationService,
+  publicProfileService,
+  socialService,
+} from "@services";
 import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
 import ArrowLeft from "@resources/Icons/UI-icons/ArrowLeft";
 import Checkmark from "@resources/Icons/UI-icons/Checkmark";
@@ -193,6 +198,9 @@ export default function PublicProfilePage() {
       try {
         if (shouldFollow) {
           await socialService.followUser({ userId: viewerId, targetUserId });
+          // The first follow is what notifications are for. Not awaited: the
+          // follow is done, whatever they answer.
+          void notificationService.askForNotificationsOnce();
         } else {
           await socialService.unfollowUser({ userId: viewerId, targetUserId });
         }

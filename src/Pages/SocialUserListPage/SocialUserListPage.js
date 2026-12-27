@@ -12,7 +12,7 @@ import { useTranslation } from "@localization";
 import styles from "./SocialUserListPageStyle";
 import { Colors } from "../../Resources/GlobalStyling/colors";
 import { useAuth } from "../../Contexts/AuthContext";
-import { socialService } from "../../Services";
+import { notificationService, socialService } from "../../Services";
 import {
   ThemedButton,
   ThemedCard,
@@ -146,6 +146,9 @@ const SocialUserListPage = () => {
           userId: user.id,
           targetUserId: profile.id,
         });
+        // The first follow is what notifications are for. Not awaited: the
+        // follow is done, whatever they answer.
+        void notificationService.askForNotificationsOnce();
       }
     } catch (error) {
       setResults((currentResults) =>
