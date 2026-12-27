@@ -43,6 +43,19 @@ export default {
     a11yWithTraining:
       "Steps today: {walked} walked plus {training} from training, {total} in total. {zone} zone. Open steps",
   },
+  // The card on the new Home when steps cannot be shown: what is wrong, and what a tap does.
+  off: {
+    never: "Steps are not turned on",
+    allow: "Tap to give access",
+    denied: "We can't read your steps",
+    activity: "Physical activity is turned off",
+    missing: "{app} is missing",
+    getIt: "Get it on Google Play",
+    update: "{app} needs an update",
+    openStore: "Open Google Play",
+    none: "No steps in the last 7 days",
+    noneFrom: "No steps from {app}",
+  },
   periods: {
     day: "Day",
     week: "Week",

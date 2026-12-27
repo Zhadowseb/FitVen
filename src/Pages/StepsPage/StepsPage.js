@@ -287,6 +287,10 @@ export default function StepsPage() {
           </View>
         ) : null}
 
+        {access === "unavailable" && Platform.OS === "android" ? (
+          <ScienceLink articleId="health-connect" />
+        ) : null}
+
         {/* walks started on a watch (Android, where Health Connect is) */}
         <WatchWalksCard />
 

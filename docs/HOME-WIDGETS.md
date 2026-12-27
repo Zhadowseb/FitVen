@@ -278,9 +278,11 @@ page needs it before anything is drawn.
 - With nobody training there is no card and no line about it. While Home is edited it
   stands there dashed, with its name and when it shows.
 
-**Not settled:** `steps` with Health Connect missing is
-**not drawn**: the text and the two ways on are taller than the card and stick out
-under it.
+**`steps` without a number** (`StepsOffCard.js`, approved by the owner) is a card of the same
+height that is one button: what is wrong, and what a tap does. `src/Utils/homeSteps.js` says
+which it is. It never asks for access by itself. The numbers stay for as long as the phone
+has any, also when Health Connect was installed later and has not been asked. An iPhone never
+says that somebody refused, so the card must not claim it.
 
 **Who is training now.** A friend is shown until six hours have been trained, or
 six hours have gone since the workout last changed, whichever comes first

@@ -110,6 +110,21 @@ export async function prepareHealthConnect() {
   return healthConnectReady ? connect : null;
 }
 
+/** Whether Health Connect is on this phone but too old to be read. Asks for nothing. */
+export async function needsHealthConnectUpdate() {
+  const connect = Platform.OS === "android" ? getHealthConnect() : null;
+
+  try {
+    return Boolean(
+      connect &&
+        (await connect.getSdkStatus()) ===
+          connect.SdkAvailabilityStatus.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED
+    );
+  } catch {
+    return false;
+  }
+}
+
 const STEPS_READ_PERMISSION = { accessType: "read", recordType: "Steps" };
 
 /* ---------------------------------------------------------------- status -- */

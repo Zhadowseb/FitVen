@@ -1,5 +1,5 @@
-import { useCallback, useState } from "react";
-import { Platform, TouchableOpacity, View, useColorScheme } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { AppState, Platform, TouchableOpacity, View, useColorScheme } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useSQLiteContext } from "expo-sqlite";
 import { formatNumber, useTranslation } from "@localization";
@@ -11,6 +11,8 @@ import ChevronRight from "../../../../Resources/Icons/UI-icons/ChevronRight";
 import Footsteps from "../../../../Resources/Icons/UI-icons/Footsteps";
 import { stepsService } from "../../../../Services";
 import { useCardTextScale } from "@contexts/CardTextContext";
+import { whyNoSteps } from "@utils/homeSteps";
+import StepsOffCard from "./StepsOffCard";
 import styles from "./StepsCardStyle";
 
 // Today's steps on Home: the walked steps (the phone's own count), the steps
@@ -22,12 +24,15 @@ import styles from "./StepsCardStyle";
 // shows a zero as if it were real: a phone that has said nothing all week is
 // "no data", not a quiet day.
 
+// `height` is only given on the Home made of cards: there it is always one card of that
+// height with one tap, and StepsOffCard is what it is without a number.
+//
 // `whenIdle` wraps what its buttons do: on the Home made of cards, nothing answers while
 // it is edited.
 
 const always = (run) => run;
 
-export default function StepsCard({ refreshKey = 0, whenIdle = always }) {
+export default function StepsCard({ refreshKey = 0, whenIdle = always, height = null }) {
   const { t } = useTranslation();
   const db = useSQLiteContext();
   const navigation = useNavigation();
@@ -52,19 +57,39 @@ export default function StepsCard({ refreshKey = 0, whenIdle = always }) {
     }, [load, refreshKey])
   );
 
-  if (!data) {
-    return null;
-  }
-
   const healthApp = t(`steps.healthApp.${Platform.OS === "ios" ? "ios" : "android"}`);
-  const today = data.today;
+  const today = data?.today;
   // Something real to show: the phone said something this week, or a workout did.
   const hasNumber =
     today?.active !== null &&
     today?.active !== undefined &&
-    (data.hasPhoneData || today.training > 0 || today.walks > 0);
+    (data?.hasPhoneData || today.training > 0 || today.walks > 0);
+  const isOnBoard = height !== null;
+  const reason = isOnBoard && data ? whyNoSteps({ data, hasNumber, os: Platform.OS }) : null;
+
+  // Back from Health Connect, the settings or the store: the answer may be another one.
+  useEffect(() => {
+    if (reason === null) {
+      return undefined;
+    }
+
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        stepsService.clearStepsCache();
+        void load();
+      }
+    });
+
+    return () => subscription.remove();
+  }, [load, reason]);
+
+  if (!data) {
+    return isOnBoard ? <StepsOffCard height={height} /> : null;
+  }
+
   const cardStyle = [
     styles.card,
+    isOnBoard && [styles.onBoard, { height }],
     { backgroundColor: theme.cardBackground, borderColor: theme.cardBorder },
   ];
 
@@ -88,8 +113,24 @@ export default function StepsCard({ refreshKey = 0, whenIdle = always }) {
     return null;
   }
 
+  if (reason !== null) {
+    return (
+      <StepsOffCard
+        reason={reason}
+        app={healthApp}
+        height={height}
+        disabled={isAsking}
+        onPress={whenIdle(
+          reason === "never"
+            ? allow
+            : () => stepsService.openStepsSettings(reason === "activity" ? "sensor" : "health")
+        )}
+      />
+    );
+  }
+
   /* Not asked yet - the question comes first - or asked and not allowed / nothing came back. */
-  if (data.status === "undetermined" || !hasNumber) {
+  if (!isOnBoard && (data.status === "undetermined" || !hasNumber)) {
     const asking = data.status === "undetermined";
 
     return (

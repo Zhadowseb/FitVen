@@ -116,10 +116,10 @@ export function ExploreWidget({ home }) {
   );
 }
 
-export function StepsWidget({ home }) {
+export function StepsWidget({ height, home }) {
   return (
     <View style={styles.steps}>
-      <StepsCard refreshKey={home.refreshKey} whenIdle={home.whenIdle} />
+      <StepsCard refreshKey={home.refreshKey} whenIdle={home.whenIdle} height={height} />
     </View>
   );
 }

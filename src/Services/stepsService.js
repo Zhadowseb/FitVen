@@ -280,7 +280,12 @@ export async function loadStepDays(db, { fromIso, toIso, countTraining = true, t
  * then asks instead of showing a zero as if it were real.
  */
 export async function loadHomeSteps(db, { theme } = {}) {
-  const [status, kind, settings] = await Promise.all([getStepsAccess(db), getStepsAccessKind(), getStepsSettings()]);
+  const [status, kind, settings, isTurnedOn] = await Promise.all([
+    getStepsAccess(db),
+    getStepsAccessKind(),
+    getStepsSettings(),
+    stepsRepository.getStepsEnabled(db),
+  ]);
   const today = localIsoDate();
   const { days, hasPhoneSource } = await loadStepDays(db, {
     fromIso: addDays(today, -6),
@@ -293,6 +298,9 @@ export async function loadHomeSteps(db, { theme } = {}) {
     status,
     kind,
     settings,
+    // Whether somebody has said yes on this phone, whatever the health app answers.
+    isTurnedOn,
+    needsUpdate: status === "unavailable" && (await healthStepsService.needsHealthConnectUpdate()),
     today: days[days.length - 1],
     hasPhoneSource,
     // Something counted this week, or the sensor counting: either way a zero

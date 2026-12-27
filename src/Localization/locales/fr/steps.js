@@ -42,6 +42,19 @@ export default {
     a11yWithTraining:
       "Pas aujourd'hui : {walked} à la marche plus {training} via l'entraînement, {total} au total. Zone {zone}. Ouvrir les pas",
   },
+  // The card on the new Home when steps cannot be shown: what is wrong, and what a tap does.
+  off: {
+    never: "Les pas ne sont pas activés",
+    allow: "Touche pour autoriser",
+    denied: "Impossible de lire tes pas",
+    activity: "Activité physique désactivée",
+    missing: "{app} est absent",
+    getIt: "Voir sur Google Play",
+    update: "{app} doit être mis à jour",
+    openStore: "Ouvrir Google Play",
+    none: "Aucun pas ces 7 derniers jours",
+    noneFrom: "Aucun pas depuis {app}",
+  },
   periods: {
     day: "Jour",
     week: "Semaine",

@@ -43,6 +43,19 @@ export default {
     a11yWithTraining:
       "Skridt i dag: {walked} gået plus {training} fra træning, {total} i alt. Zonen {zone}. Åbn skridt",
   },
+  // Kortet på den nye forside, når skridt ikke kan vises: hvad der er galt, og hvad et tryk gør.
+  off: {
+    never: "Skridt er ikke slået til",
+    allow: "Tryk for at give adgang",
+    denied: "Vi kan ikke læse dine skridt",
+    activity: "Fysisk aktivitet er slået fra",
+    missing: "{app} mangler",
+    getIt: "Hent den i Play Butik",
+    update: "{app} skal opdateres",
+    openStore: "Åbn Play Butik",
+    none: "Ingen skridt de seneste 7 dage",
+    noneFrom: "Ingen skridt fra {app}",
+  },
   periods: {
     day: "Dag",
     week: "Uge",
