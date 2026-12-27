@@ -37,6 +37,6 @@ assert.strictEqual(topWeight({ sets: [{ weight: 60 }, { weight: 80 }, { weight: 
 
 // One period for both: the split's own reading has to be this constant.
 const service = fs.readFileSync(path.join(__dirname, "..", "src/Services/workoutService.js"), "utf8");
-assert.ok(/const SPLIT_GUESS_DAYS = HEAVY_LIGHT_DAYS;/.test(service));
+assert.ok(/sinceIsoDate: isoDateDaysAgo\(HEAVY_LIGHT_DAYS, now\)/.test(service));
 
 console.log("Heavy and light days: alternation, what is not, the period and the two ways to write a weight passed.");

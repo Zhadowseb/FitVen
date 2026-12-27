@@ -507,8 +507,7 @@ export async function resetWorkoutState(db, workoutId) {
 /* ------------------------------------------------------ home, at a glance -- */
 
 // The split is read out of the last sixty days, the same days heavy is told
-// from light over (Utils/heavyLight.js).
-const SPLIT_GUESS_DAYS = HEAVY_LIGHT_DAYS;
+// from light over (HEAVY_LIGHT_DAYS, Utils/heavyLight.js).
 const SPLIT_GUESS_WORKOUT_LIMIT = 200;
 
 // The types that are strength training. The same set weightliftingService
@@ -621,7 +620,7 @@ async function getSplitWorkouts(db, now) {
   const rows = await weightliftingRepository.getCompletedStrengthWorkoutsWithExercises(
     db,
     {
-      sinceIsoDate: isoDateDaysAgo(SPLIT_GUESS_DAYS, now),
+      sinceIsoDate: isoDateDaysAgo(HEAVY_LIGHT_DAYS, now),
       workoutTypes: SPLIT_GUESS_WORKOUT_TYPES,
       limit: SPLIT_GUESS_WORKOUT_LIMIT,
     }
