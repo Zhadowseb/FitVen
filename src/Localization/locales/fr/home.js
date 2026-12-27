@@ -222,9 +222,9 @@ export default {
     restBody: "Choisis les widgets que tu veux voir sur l'accueil.",
     start: {
       title: "Commencer une séance",
-      first: "Commence ta première séance",
+      first: "Ta première séance",
       ways: "Musculation ou marche",
-      waysTreadmill: "Musculation, marche ou tapis",
+      waysTreadmill: "Muscu, marche, tapis",
       running: "Séance en cours",
       paused: "En pause",
       open: "Ouvrir ta séance",
@@ -270,11 +270,44 @@ export default {
         body: "Tes prochaines séances en éventail",
       },
     },
+    // Editing Home, and the page that adds widgets.
+    edit: {
+      title: "Modifier l’accueil",
+      done: "Terminé",
+      remove: "Retirer {name}",
+      removed: "Widget retiré : {name}",
+      undo: "Annuler",
+      snapping: "Aimanter",
+      on: "Oui",
+      off: "Non",
+      snapOn: "L’aimantation est activée",
+      snapOnSub: "Tes widgets sont alignés",
+      up: "Monter",
+      down: "Descendre",
+      movedUp: "Déplacé vers le haut",
+      movedDown: "Déplacé vers le bas",
+      size: "Changer la taille",
+      look: "Changer le style",
+      add: "+ Ajouter",
+      addA11y: "Ajouter {name}",
+      sizes: { S: "Petit", W: "Large", L: "Grand" },
+    },
+    groups: { social: "Social", training: "Entraînement", explore: "Explorer", you: "Toi" },
+    // Beside a small card on that page.
+    about: {
+      pr: "Ta meilleure charge sur un exercice",
+      orm: "Ta meilleure série des 30 derniers jours, ramenée à une répétition",
+      streak: "Depuis quand tu tiens ton objectif",
+      total: "Toutes tes séances",
+      followers: "Les gens qui te suivent",
+    },
     now: {
       // While Home is edited and nobody is training.
       when: "S'affiche quand un ami s'entraîne",
       // On the button, after a cheer that could not be sent.
       again: "Réessayer",
+      // On the button when it has been sent.
+      sent: "Encouragé",
     },
     noCentre: {
       title: "Où t'entraînes-tu ?",

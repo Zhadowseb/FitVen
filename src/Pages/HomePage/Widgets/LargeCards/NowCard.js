@@ -19,7 +19,7 @@ function CheerButton({ name, state, isHalf, onPress }) {
   const good = t("cheers.presets.goodWorkout");
   const text =
     state === "sent"
-      ? t("cheers.youCheered")
+      ? t("home.widgets.now.sent")
       : state === "failed"
         ? t("home.widgets.now.again")
         : isHalf && isLarge
@@ -36,14 +36,14 @@ function CheerButton({ name, state, isHalf, onPress }) {
   return (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel={`${t("cheers.rowLabel", { name })}, ${text}`}
+      accessibilityLabel={`${t("cheers.rowLabel", { name })}, ${state === "sent" ? t("cheers.youCheered") : text}`}
       accessibilityState={{ disabled: off, busy: state === "sending" }}
       accessibilityLiveRegion="polite"
       disabled={off}
       activeOpacity={0.85}
       hitSlop={CHEER_SLOP}
       onPress={onPress}
-      style={[styles.cheer, isHalf && styles.cheerHalf, box, state === "sending" && styles.sending]}
+      style={[styles.cheer, isHalf && styles.cheerHalf, isHalf && isLarge && styles.cheerTight, box, state === "sending" && styles.sending]}
     >
       {state === "sent" ? (
         <Checkmark width={14} height={14} color={theme.quietText} thickness={2.8} />
@@ -99,7 +99,13 @@ function Friend({ person, mode, height, state, home }) {
           </ThemedText>
           <View style={styles.line}>
             <View style={[styles.dot, { backgroundColor: theme.primary }]} />
-            <ThemedText style={styles.now} setColor={theme.quietText} numberOfLines={1}>
+            <ThemedText
+              style={styles.now}
+              setColor={theme.quietText}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
               {now}
             </ThemedText>
           </View>

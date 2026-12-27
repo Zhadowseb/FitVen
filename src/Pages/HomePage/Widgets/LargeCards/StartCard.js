@@ -55,7 +55,7 @@ export default function StartCard({ size, width, height, data }) {
           <ThemedText
             style={[styles.title, small && styles.smallTitle]}
             setColor={ink}
-            numberOfLines={small ? 2 : 1}
+            numberOfLines={2}
             adjustsFontSizeToFit
             minimumFontScale={0.6}
           >

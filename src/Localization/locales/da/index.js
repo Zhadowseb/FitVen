@@ -31,6 +31,7 @@ import publicProfile from "./publicProfile";
 import records from "./records";
 import run from "./run";
 import settings from "./settings";
+import smallCards from "./smallCards";
 import social from "./social";
 import statistics from "./statistics";
 import steps from "./steps";
@@ -78,6 +79,7 @@ export default {
   records,
   run,
   settings,
+  smallCards,
   social,
   statistics,
   steps,

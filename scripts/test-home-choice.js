@@ -165,61 +165,76 @@ async function choosing() {
   // Before launch: at once, without reading or asking anything.
   let app = startApp();
 
-  assert.equal(app.getDecidedHome(me), "old");
-  assert.equal(await app.decideHome(me), "old");
+  assert.equal(app.getOpenHome(me), "old");
+  assert.equal(await app.openHome(me), "old");
   assert.equal(asked, 0);
   assert.equal(phone.size, 0);
 
   // Launched: the mark is on the phone before anybody is told to draw it.
   app = startApp();
-  assert.equal(app.getDecidedHome(me, "on"), null);
-  assert.equal(await app.decideHome(me, "on"), "new");
+  assert.equal(app.getOpenHome(me, "on"), null);
+  assert.equal(await app.openHome(me, "on"), "new");
   assert.ok(startsOf(me), "an unfinished start is noted before the new Home is drawn");
-  assert.equal(await app.decideHome(me, "on"), "new");
+  assert.equal(await app.openHome(me, "on"), "new");
   assert.equal(JSON.parse(startsOf(me)).count, 1, "one start counts once, however often Home is built");
   await app.noteHomeFinished(me);
   assert.equal(startsOf(me), undefined);
 
+  // Asking which it is, as the first start does on its first page, counts nothing.
+  for (let kills = 0; kills < 4; kills++) {
+    app = startApp();
+    assert.equal(await app.decideHome(me, "on"), "new");
+    assert.equal(startsOf(me), undefined);
+    assert.equal(app.getOpenHome(me, "on"), null, "and it is not ready to be drawn");
+  }
+  // Its picture is a trial of its own, and Home after it is another; still one start.
+  assert.equal(await app.openHome(me, "on"), "new");
+  assert.equal(app.getOpenHome(me, "on"), "new");
+  await app.noteHomeFinished(me);
+  assert.equal(await app.openHome(me, "on"), "new");
+  assert.equal(JSON.parse(startsOf(me)).count, 1);
+  await app.noteHomeFinished(me);
+
   // Two starts that never finish, then the old one, for this account only.
   for (const expected of ["new", "new", "old", "old"]) {
     app = startApp();
-    assert.equal(await app.decideHome(me, "on"), expected);
+    assert.equal(await app.openHome(me, "on"), expected);
   }
-  assert.equal(await app.decideHome(other, "on"), "new");
+  assert.equal(await app.openHome(other, "on"), "new");
   await app.noteHomeFinished(other);
   // One that finishes in between starts the count over.
   phone.clear();
   for (const finishes of [false, true, false, true, false]) {
     app = startApp();
-    assert.equal(await app.decideHome(me, "on"), "new");
+    assert.equal(await app.openHome(me, "on"), "new");
     if (finishes) await app.noteHomeFinished(me);
   }
   // Given up on, and then: a new version, or choosing it again.
   app = startApp();
-  await app.decideHome(me, "on");
+  await app.openHome(me, "on");
   app = startApp();
-  assert.equal(await app.decideHome(me, "on"), "old");
-  assert.equal(await startApp("3.0.1").decideHome(me, "on"), "new");
+  assert.equal(await app.openHome(me, "on"), "old");
+  assert.equal(await startApp("3.0.1").openHome(me, "on"), "new");
   phone.set("fitven.home.starts.account-a", writeStarts(2, "3.0.0 (1)"));
   app = startApp();
-  assert.equal(await app.decideHome(me, "on"), "old");
+  assert.equal(await app.openHome(me, "on"), "old");
   assert.equal(await app.setHomeChoice("new", me, "on"), "new");
   await app.noteHomeFinished(me);
 
   // It fails while it is drawn: the old one now, and the start stays unfinished.
   phone.clear();
   app = startApp();
-  await app.decideHome(me, "on");
+  await app.openHome(me, "on");
   app.noteHomeFailed(me);
-  assert.equal(app.getDecidedHome(me, "on"), "old");
-  assert.equal(await app.decideHome(me, "on"), "old");
+  assert.equal(app.getOpenHome(me, "on"), "old");
+  assert.equal(await app.openHome(me, "on"), "old");
   assert.equal(JSON.parse(startsOf(me)).count, 1);
 
   // It fails long after it was drawn, start after start.
   phone.clear();
   for (const expected of ["new", "new", "old"]) {
     app = startApp();
-    assert.equal(await app.decideHome(me, "on"), expected);
+    assert.equal(await app.openHome(me, "on"), expected);
     if (expected === "new") {
       await app.noteHomeFinished(me);
       await app.noteHomeFailed(me);
@@ -232,41 +247,41 @@ async function choosing() {
   assert.equal(await app.setHomeChoice("old", me, "on"), "old");
   assert.equal(await app.getHomeChoice(me), "old");
   assert.equal(await app.getHomeChoice(other), null);
-  assert.equal(await app.decideHome(other, "on"), "new");
+  assert.equal(await app.openHome(other, "on"), "new");
 
   // The server: never waited for, followed from the next start, kept offline.
   phone.clear();
   serverAnswers = false;
   app = startApp();
-  assert.equal(await app.decideHome(me, "on"), "new", "no answer yet is no reason to wait");
+  assert.equal(await app.openHome(me, "on"), "new", "no answer yet is no reason to wait");
   await app.noteHomeFinished(me);
   serverAnswers = true;
   server = { data: { value: "old" }, error: null };
   app = startApp();
-  assert.equal(await app.decideHome(me, "on"), "new");
+  assert.equal(await app.openHome(me, "on"), "new");
   await app.noteHomeFinished(me);
   await settle();
-  assert.equal(await app.decideHome(me, "on"), "new", "not under somebody's hands");
+  assert.equal(await app.openHome(me, "on"), "new", "not under somebody's hands");
   server = { data: null, error: { code: "PGRST205" } };
   app = startApp();
-  assert.equal(await app.decideHome(me, "on"), "old", "the next start follows it");
+  assert.equal(await app.openHome(me, "on"), "old", "the next start follows it");
   await settle();
   app = startApp();
-  assert.equal(await app.decideHome(me, "on"), "old", "and the last answer stands without a new one");
+  assert.equal(await app.openHome(me, "on"), "old", "and the last answer stands without a new one");
   server = { data: { value: "auto" }, error: null };
   await app.refreshServerHome();
   app = startApp();
-  assert.equal(await app.decideHome(me, "on"), "new");
+  assert.equal(await app.openHome(me, "on"), "new");
 
   // A phone whose storage fails, or never answers, gets the old one.
   phone.clear();
   phoneWorks = false;
   app = startApp();
-  assert.equal(await quietly(() => app.decideHome(me, "on")), "old");
+  assert.equal(await quietly(() => app.openHome(me, "on")), "old");
   phoneWorks = true;
   phoneAnswers = false;
   app = startApp();
-  assert.equal(await app.decideHome(me, "on"), "old");
+  assert.equal(await app.openHome(me, "on"), "old");
   phoneAnswers = true;
 
   // A deleted account leaves nothing.
@@ -352,6 +367,7 @@ async function picking() {
 
   assert.equal(await answer, "kept");
   assert.deepEqual(places(await drawn), places(startLayout(360, "own")));
+  assert.equal(await layouts.hasOwnLayout(me), false, "picked, and not changed");
 
   // The app closed between the choice and Home; and the other account picks for itself.
   layouts = start();
@@ -371,6 +387,13 @@ async function picking() {
 
   // A layout of one's own stays, unless the person chooses to lose it.
   await layouts.saveHomeLayout(mine, me);
+  assert.equal(await layouts.hasOwnLayout(me), true);
+  assert.equal(await layouts.hasOwnLayout(other), false);
+  phoneWorks = false;
+  assert.equal(await layouts.hasOwnLayout(me), false, "the phone cannot say");
+  assert.equal(await quietly(() => layouts.saveHomeLayout(mine, me)), false);
+  assert.equal(await layouts.hasOwnLayout(me), true, "changed, though not kept yet");
+  phoneWorks = true;
   assert.equal(await layouts.chooseStartLayout("standard", me), "already");
   assert.equal((await layouts.loadHomeLayout(at(me))).items[0].id, "mine");
   await layouts.saveHomeLayout({ ...mine, items: [] }, me);

@@ -11,6 +11,8 @@ import { getDatabaseNameForUserId } from "../Database/localDatabase";
 import * as firstStartService from "./firstStartService";
 import * as homeChoiceService from "./homeChoiceService";
 import * as homeLayoutService from "./homeLayoutService";
+import * as homeTipsService from "./homeTipsService";
+import * as smallCardsService from "./smallCardsService";
 
 // The login, register and profile screens were the only three places in
 // src/Pages that reached into src/Database directly, against the layer rule in
@@ -128,11 +130,18 @@ export async function deleteAccount({ user } = {}) {
   try {
     await homeLayoutService.deleteHomeLayout({ userId });
     await homeChoiceService.forgetHomeChoice({ userId });
+    await homeTipsService.forgetTips({ userId });
   } catch (storageError) {
     console.warn("Could not remove Home's layout from this phone:", storageError);
   }
 
   await firstStartService.forgetFirstStart({ userId }).catch(() => {});
+
+  try {
+    await smallCardsService.forgetFollowersCard(userId);
+  } catch (storageError) {
+    console.warn("Could not remove the kept followers from this phone:", storageError);
+  }
 
   return {
     deletedRows: data?.deletedRows ?? {},

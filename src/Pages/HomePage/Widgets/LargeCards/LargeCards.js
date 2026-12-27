@@ -36,7 +36,7 @@ function FriendsPlaceholder() {
   );
 }
 
-export function FriendsWidget({ width, height, home }) {
+export function FriendsWidget({ width, height, home, editing = false }) {
   const { navigation, people, peopleFailed } = home;
   const rows = useMemo(() => pickFriendsRow(people ?? []), [people]);
 
@@ -53,9 +53,11 @@ export function FriendsWidget({ width, height, home }) {
       ) : (
         <FriendsRow
           rows={rows}
-          onSeeAll={() => navigation.navigate("SocialPage", { open: "following" })}
+          onSeeAll={
+            editing ? undefined : () => navigation.navigate("SocialPage", { open: "following" })
+          }
           onOpenPerson={(person) => navigation.navigate("PublicProfilePage", { userId: person.id })}
-          onFindFriends={() => navigation.navigate("SocialUserListPage")}
+          onFindFriends={editing ? undefined : () => navigation.navigate("SocialUserListPage")}
         />
       )}
     </View>
@@ -117,7 +119,7 @@ export function ExploreWidget({ home }) {
 export function StepsWidget({ home }) {
   return (
     <View style={styles.steps}>
-      <StepsCard refreshKey={home.refreshKey} />
+      <StepsCard refreshKey={home.refreshKey} whenIdle={home.whenIdle} />
     </View>
   );
 }

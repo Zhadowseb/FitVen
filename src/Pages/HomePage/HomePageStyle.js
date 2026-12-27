@@ -39,6 +39,9 @@ export default StyleSheet.create({
   fill: {
     flexGrow: 1,
   },
+  away: {
+    opacity: 0,
+  },
   // Ask FitVen's bar in the top row, where the header places it.
   askBar: {
     marginTop: 0,

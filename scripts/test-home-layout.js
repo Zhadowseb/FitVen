@@ -445,7 +445,7 @@ test("the start card and the days card, as drawn", () => {
 
   // The treadmill is named in a build that has it.
   global.__DEV__ = true;
-  assert.equal(X.startTexts(start({ lastTrained: never }).data, t).sub, "Strength, a walk or the treadmill");
+  assert.equal(X.startTexts(start({ lastTrained: never }).data, t).sub, "Strength, walk, treadmill");
   delete global.__DEV__;
 
   const days = (lastTrained) => X.daysTexts(C.daysCard({ lastTrained }), t, now);

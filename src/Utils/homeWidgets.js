@@ -63,6 +63,14 @@ export const HOME_WIDGETS = {
   followers: { sizes: [HALF, WIDE], startLook: "D" },
 };
 
+/** Where each card is found on the page that adds them, in this order. */
+export const WIDGET_GROUPS = {
+  social: ["friends", "now"],
+  training: ["start", "quick", "days", "steps", "note"],
+  explore: ["center", "explore"],
+  you: ["pr", "orm", "streak", "total", "followers", "tip"],
+};
+
 export function isKnownKind(kind) {
   return typeof kind === "string" && Object.prototype.hasOwnProperty.call(HOME_WIDGETS, kind);
 }

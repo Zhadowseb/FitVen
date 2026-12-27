@@ -138,7 +138,7 @@ const buttons = (drawn) => drawn.nodes().filter((node) => node.type === "Touchab
 
   assert.equal(buttons(draw([person], { e1: "failed" }))[1].props.disabled, false);
   assert.ok(draw([person], { e1: "failed" }).text().includes(t("home.widgets.now.again")));
-  assert.ok(draw([person], { e1: "sent" }).text().includes(t("cheers.youCheered")));
+  assert.ok(draw([person], { e1: "sent" }).text().includes(t("home.widgets.now.sent")));
   // Who cannot be cheered has only the way to their profile, and nothing says for how
   // long or where anybody trains.
   const without = draw([{ ...person, workoutId: 8, activityDetail: "32 min", gym: { shortName: "Sample Gym" } }]);
