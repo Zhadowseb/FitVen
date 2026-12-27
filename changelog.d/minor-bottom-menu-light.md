@@ -1,0 +1,2 @@
+### Changed
+- **The selected tab in the bottom menu has a light over it** instead of the short line: a thin line along the menu's top edge that fades out at both ends, with a soft glow falling from it behind the icons. It follows the accent theme in dark and light, and is a still drawing with no blur or shadow (`src/Resources/Components/BottomMenuLight.js`). The tabs, their labels and the plus are where they were.

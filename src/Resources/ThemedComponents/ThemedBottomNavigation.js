@@ -15,6 +15,7 @@ import PassThroughSvg from "@resources/Components/PassThroughSvg";
 import { useSQLiteContext } from "expo-sqlite";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "@localization";
+import BottomMenuLight from "@resources/Components/BottomMenuLight";
 
 import { Colors, withAlpha } from "../GlobalStyling/colors";
 import StartWorkoutSheet from "../Components/StartWorkoutSheet";
@@ -240,7 +241,8 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
   // the accent never had on the light bar - #F7742E is 2.8:1 there, worse than
   // the inactive grey it is meant to stand out from.
   const activeColor = theme.title ?? theme.text;
-  const indicatorColor =
+  // The accent itself is too faint for a line this thin on the light bar.
+  const lightLineColor =
     colorScheme === "light" ? theme.primaryDark ?? theme.primary : theme.primary;
   const inactiveColor = theme.iconColor ?? theme.quietText ?? theme.text;
   const barBackground =
@@ -951,20 +953,19 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
           },
         ]}
       >
+        <BottomMenuLight
+          slot={MENU_SLOTS.indexOf(resolvedTab)}
+          slotCount={MENU_SLOTS.length}
+          inset={MENU_SIDE_PADDING}
+          color={theme.primary}
+          lineColor={lightLineColor}
+        />
         <View style={styles.itemsRow}>
           <TouchableOpacity
             activeOpacity={0.82}
             onPress={handleHomePress}
             style={styles.tab}
           >
-            <View
-              style={[
-                styles.tabIndicator,
-                {
-                  backgroundColor: isHomeActive ? indicatorColor : "transparent",
-                },
-              ]}
-            />
             <View style={styles.tabIcon}>
               <Home
                 width={23}
@@ -990,14 +991,6 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
             onPress={handleLibraryPress}
             style={styles.tab}
           >
-            <View
-              style={[
-                styles.tabIndicator,
-                {
-                  backgroundColor: isLibraryActive ? indicatorColor : "transparent",
-                },
-              ]}
-            />
             <View style={styles.tabIcon}>
               <UpwardGraf
                 width={23}
@@ -1190,14 +1183,6 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
             onPress={handleFeedPress}
             style={styles.tab}
           >
-            <View
-              style={[
-                styles.tabIndicator,
-                {
-                  backgroundColor: isFeedActive ? indicatorColor : "transparent",
-                },
-              ]}
-            />
             <View style={styles.tabIcon}>
               <Note
                 width={23}
@@ -1231,14 +1216,6 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
             onPress={handleExplorePress}
             style={styles.tab}
           >
-            <View
-              style={[
-                styles.tabIndicator,
-                {
-                  backgroundColor: isExploreActive ? indicatorColor : "transparent",
-                },
-              ]}
-            />
             <View style={styles.tabIcon}>
               <Search
                 width={23}
@@ -1283,6 +1260,11 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
 
 export default ThemedBottomNavigation;
 
+// What the menu holds from left to right, each equally wide. The light over the
+// selected tab is placed by it, so it has to match the row drawn below.
+const MENU_SLOTS = ["home", "library", "plus", "feed", "explore"];
+const MENU_SIDE_PADDING = 10;
+
 const styles = StyleSheet.create({
   container: {
     borderTopWidth: 1,
@@ -1294,7 +1276,7 @@ const styles = StyleSheet.create({
     // Replaces the padding the removed handle row used to provide, so the tabs
     // do not sit flush against the edge on devices without a bottom inset.
     paddingBottom: 8,
-    paddingHorizontal: 10,
+    paddingHorizontal: MENU_SIDE_PADDING,
   },
   tab: {
     flex: 1,
@@ -1303,15 +1285,8 @@ const styles = StyleSheet.create({
     justifyContent: "flex-start",
     gap: 0,
   },
-  // Always drawn, transparent when the tab is not active. Without the space it
-  // holds, the active tab's icon sits 2 dp higher than the rest.
-  tabIndicator: {
-    width: 22,
-    height: 2,
-    borderRadius: 1,
-  },
   tabIcon: {
-    marginTop: 9,
+    marginTop: 11,
   },
   // Eight across, on the icon rather than the column, so it sits against the
   // glyph and not against whatever the label's width happens to be.
