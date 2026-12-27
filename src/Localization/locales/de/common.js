@@ -28,6 +28,9 @@ export default {
   off: "Aus",
   unknownError: "Etwas ist schiefgelaufen.",
   signInRequired: "Du musst angemeldet sein.",
+  errorScreen: {
+    body: "Die App konnte diesen Bildschirm nicht anzeigen. Was du schon eingetragen hast, ist weiterhin auf deinem Handy.",
+  },
   restoringSession: {
     title: "Sitzung wird wiederhergestellt",
     warmingUp: "Aufwärmen",

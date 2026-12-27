@@ -61,6 +61,7 @@ aliasing rule in the root guide).
 | Music | `src/Services/musicService.js` | - | `src/Pages/MusicSettingsPage/` |
 | Lock-screen workout card | `src/Services/liveWorkoutService.js` | - | `src/Utils/liveWorkout.js`, `modules/live-workout/`, `targets/` |
 | Dev dashboard, admin | `src/Services/adminService.js` | - | `src/Pages/DevDashboardPage/` |
+| Error reports (off until the privacy policy covers them), the error screen | `src/Services/errorReportService.js` (when), `src/Services/errorReportProvider.js` (who receives them), `src/Services/errorReportStart.js` (imported by `index.js`) | - | `src/Utils/errorReport.js` (what a report may hold), `src/Resources/Components/ErrorScreen/` |
 | Static pages | none | - | `src/Pages/PrivacyPolicyPage/`, `src/Pages/TermsOfUsePage/`, `src/Pages/OneRepMaxCalculatorPage/`, `src/Pages/ExerciseMapPage/` |
 
 Shared UI is in `src/Resources/` (`Components/`, `ThemedComponents/`,
