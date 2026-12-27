@@ -195,4 +195,9 @@ export default {
     noWorkoutsYetSub: "Starte ein leeres Workout und füge unterwegs Übungen hinzu.",
     cheerFailed: "Deine Anfeuerung konnte nicht gesendet werden.",
   },
+  // The cards on Home (docs/HOME-WIDGETS.md).
+  widgets: {
+    // In place of a card that failed; the rest of Home is still there.
+    cardFailed: "Diese Karte kann gerade nicht angezeigt werden.",
+  },
 };

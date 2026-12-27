@@ -19,6 +19,7 @@ const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const {
   FRIENDS_ROW_SIZE,
+  TRAINING_NOW_HOURS,
   countFriendsTrainingAt,
   daysSinceFriendTrained,
   fanFrontIndex,
@@ -36,22 +37,85 @@ const daysAgo = (days) => new Date(2026, 11, 20 - days, 9, 0).toISOString();
 /* ------------------------------------------------------ training now -- */
 
 {
+  // Without times, as the server function that keeps them to itself answers.
   const people = [
-    { id: "a", activityState: "live", activityAt: "2026-12-20T16:00:00Z", gym: { id: 7 } },
-    { id: "b", activityState: "done", activityAt: "2026-12-20T12:00:00Z" },
-    { id: "c", activityState: "live", activityAt: "2026-12-20T17:00:00Z", gym: { id: 9 } },
-    { id: "d", activityState: "rest" },
+    { id: "a", displayName: "Sara", activityState: "live", gym: { id: 7 } },
+    { id: "b", displayName: "Anna", activityState: "done" },
+    { id: "c", username: "emil", activityState: "live", gym: { id: 9 } },
+    { id: "d", displayName: "Jonas", activityState: "rest" },
   ];
 
   assert.deepStrictEqual(
     pickTrainingNow(people).map((person) => person.id),
     ["c", "a"],
-    "only live friends, the one who started last first"
+    "only live friends, by name"
   );
   assert.deepStrictEqual(pickTrainingNow(null), [], "no friends is an empty section, not a crash");
   assert.strictEqual(countFriendsTrainingAt(people, 7), 1, "friends training at the centre");
   assert.strictEqual(countFriendsTrainingAt(people, "7"), 1, "a centre id as text is the same centre");
   assert.strictEqual(countFriendsTrainingAt(people, null), 0, "no centre, nobody there");
+
+  // The order says nothing about when anybody began.
+  const live = (id, name, activityAt) => ({ id, displayName: name, activityState: "live", activityAt });
+  const now = Date.parse("2026-12-20T17:30:00Z");
+  const names = (list) => pickTrainingNow(list, { now }).map((person) => person.id);
+  const sameName = [
+    live("2", "Anna", "2026-12-20T17:00:00Z"),
+    live("3", "Bo", "2026-12-20T17:20:00Z"),
+    live("1", "Anna", "2026-12-20T15:00:00Z"),
+  ];
+
+  assert.deepStrictEqual(names(sameName), ["1", "2", "3"]);
+  assert.deepStrictEqual(names([...sameName].reverse()), ["1", "2", "3"]);
+}
+
+/* -------------------------------------------------- forgotten workouts -- */
+
+{
+  const { buildCloudActivityPreview } = loadAppModule("src/Utils/cloudActivityUtils.js");
+  const now = Date.now();
+  const seconds = (hours) => Math.trunc(now / 1000 - hours * 3600);
+  const iso = (hours) => new Date(now - hours * 3600 * 1000).toISOString();
+  // A row as the cloud has it: `trained` before the last pause, `running` since it.
+  const shown = ({ trained = 0, running = null, changed }) =>
+    pickTrainingNow(
+      [
+        {
+          id: "x",
+          ...buildCloudActivityPreview([
+            {
+              id: 1,
+              done: 0,
+              is_active: 1,
+              elapsed_time: trained * 3600,
+              timer_start: running === null ? null : seconds(running),
+              last_updated: changed === undefined ? null : iso(changed),
+            },
+          ]),
+        },
+      ],
+      { now }
+    ).length === 1;
+
+  assert.strictEqual(TRAINING_NOW_HOURS, 6);
+  assert.ok(shown({ running: 1, changed: 0.1 }), "training");
+  assert.ok(shown({ running: 5.9, changed: 0.1 }), "a very long one");
+  assert.ok(shown({ trained: 0.5, changed: 1 }), "a pause");
+  assert.ok(!shown({ trained: 0.5, changed: 6 }), "paused and forgotten: the minutes stand still");
+  assert.ok(!shown({ running: 11.5, changed: 11.5 }), "forgotten while it runs");
+  assert.ok(!shown({ running: 6, changed: 0.1 }), "running too long, whatever else is written on it");
+  assert.ok(!shown({ trained: 3, running: 3, changed: 0.1 }), "both sides of a pause count");
+  // A clock some hours ahead gives a change in the future, which says nothing;
+  // the minutes trained still end it.
+  assert.ok(shown({ running: -3, changed: -3 }), "a clock three hours ahead");
+  assert.ok(!shown({ trained: 6, changed: -3 }));
+  assert.ok(!shown({ trained: 0.5, changed: 6 }));
+  assert.ok(shown({ running: 4, changed: 3 }), "a clock three hours behind");
+  assert.strictEqual(
+    pickTrainingNow([{ id: "x", activityState: "live" }], { now }).length,
+    1,
+    "no times at all: the server said so"
+  );
 }
 
 /* -------------------------------------------------------- friends row -- */

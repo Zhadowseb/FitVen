@@ -208,4 +208,9 @@ export default {
     noWorkoutsYetSub: "Start en tom økt, og legg til øvelser underveis.",
     cheerFailed: "Heiaropet ditt kunne ikke sendes.",
   },
+  // The cards on Home (docs/HOME-WIDGETS.md).
+  widgets: {
+    // In place of a card that failed; the rest of Home is still there.
+    cardFailed: "Kortet kan ikke vises akkurat nå.",
+  },
 };

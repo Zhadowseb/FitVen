@@ -165,6 +165,16 @@ server says is training, and the limit has to be on the server.
 
 The split's card leaves room for a workout name on two lines.
 
+## Old or new
+
+`src/Pages/HomePage/HomeSwitch.js` draws the new Home or the old one
+(`OldHome.js`). `HOME_RELEASE` in `src/Utils/homeChoice.js` is `"off"`: everybody has the
+old one, and the server is not asked. At launch it becomes `"on"`. The old one is
+then shown to somebody who chose it, to everybody when the server says `"old"`, and
+to a phone where the new one failed: at once when it throws while it is drawn, and
+until the next version after two starts in a row that never got through. There is no
+switch to choose with yet; `homeChoiceService.setHomeChoice` is what it calls.
+
 ## The page
 
 The cards sit in one scroll container, in one file. It becomes `PageScrollView`
