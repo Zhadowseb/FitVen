@@ -3,7 +3,7 @@ import { ScrollView, TouchableOpacity, View, useColorScheme } from "react-native
 import { useNavigation } from "@react-navigation/native";
 import { formatNumber, getLocaleTag, useTranslation } from "@localization";
 
-import { Colors } from "../../Resources/GlobalStyling/colors";
+import { Colors, withAlpha } from "../../Resources/GlobalStyling/colors";
 import { ThemedText, ThemedView } from "../../Resources/ThemedComponents";
 import ScienceLink from "../../Resources/Components/ScienceLink";
 import AiIcon from "../../Resources/Icons/UI-icons/AiIcon";
@@ -209,11 +209,17 @@ export default function KnowledgeArticlePage({ route }) {
               ))}
             </View>
 
-            {/* written by AI: last, after the sources */}
-            <View style={[styles.aiBox, { backgroundColor: theme.aiBox.surface, borderColor: theme.aiBox.border }]}>
+            {/* written by AI: last, after the sources. The accent is in the icon
+                and the border only: a coral fill would read as an error. */}
+            <View
+              style={[
+                styles.aiBox,
+                { backgroundColor: theme.cardBackground, borderColor: withAlpha(theme.primary, 0.35) },
+              ]}
+            >
               <AiIcon width={20} height={20} />
-              <ThemedText style={styles.aiText} setColor={theme.aiBox.text}>
-                <ThemedText style={[styles.aiText, styles.aiStrong]} setColor={theme.aiBox.strong}>
+              <ThemedText style={styles.aiText} setColor={theme.text}>
+                <ThemedText style={[styles.aiText, styles.aiStrong]} setColor={theme.title}>
                   {t("knowledge.article.aiTitle")}
                 </ThemedText>
                 {` ${t("knowledge.article.aiBody")}`}

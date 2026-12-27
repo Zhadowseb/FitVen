@@ -16,7 +16,7 @@ export default function EmptyState({ rows, onPick }) {
   return (
     <View style={styles.empty}>
       <View style={styles.emptyHead}>
-        <View style={[styles.emptyIcon, { backgroundColor: theme.aiBox.surface }]}>
+        <View style={[styles.emptyIcon, { backgroundColor: theme.fields }]}>
           <AiIcon width={30} height={30} />
         </View>
         <ThemedText style={styles.emptyTitle} setColor={theme.title}>

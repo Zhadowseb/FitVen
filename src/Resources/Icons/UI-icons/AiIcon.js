@@ -15,7 +15,7 @@ let gradientInstanceCounter = 0;
  * FitVen's AI icon: the mark on everything the AI is behind. The bird wears the
  * accent the person chose; the stars start in the same colour and lighten
  * towards the top right (`aiIconGlow`). It takes no colour: it is the same
- * mark everywhere. 20 is the smallest size it is drawn for.
+ * mark everywhere. Clear down to 14, in every accent, dark and light.
  */
 function AiIcon({ width = 24, height = 24 }) {
   const colorScheme = useColorScheme();
