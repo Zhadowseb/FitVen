@@ -6,7 +6,8 @@ import { ThemedText } from "@resources/ThemedComponents";
 import AiIcon from "@resources/Icons/UI-icons/AiIcon";
 import styles from "../AskPageStyle";
 
-// Nothing asked yet: what this is, and four questions to start from. The rows
+// Nothing asked yet: the title, and four questions to start from. What the AI
+// reads is behind "Only your data" in the header and on the consent screen. The rows
 // are made from the person's own data where there is any (see askPrompts).
 export default function EmptyState({ rows, onPick }) {
   const { t } = useTranslation();
@@ -16,14 +17,11 @@ export default function EmptyState({ rows, onPick }) {
   return (
     <View style={styles.empty}>
       <View style={styles.emptyHead}>
-        <View style={[styles.emptyIcon, { backgroundColor: theme.aiBox.surface }]}>
+        <View style={[styles.emptyIcon, { backgroundColor: theme.fields }]}>
           <AiIcon width={30} height={30} />
         </View>
         <ThemedText style={styles.emptyTitle} setColor={theme.title}>
           {t("ask.empty.title")}
-        </ThemedText>
-        <ThemedText style={styles.emptyIntro} setColor={theme.text}>
-          {t("ask.empty.intro")}
         </ThemedText>
       </View>
 

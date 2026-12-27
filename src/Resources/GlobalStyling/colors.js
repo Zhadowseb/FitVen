@@ -125,15 +125,6 @@ export const Colors = {
         scrimSoft: "rgba(0, 0, 0, 0.04)",
         sheetScrim: "rgba(0, 0, 0, 0.62)",
 
-        // The box that says an article was written by AI (Knowledge). A fixed
-        // purple, not an accent colour: it means the same in every theme.
-        aiBox: {
-            surface: "rgba(180, 156, 255, 0.10)",
-            border: "rgba(180, 156, 255, 0.28)",
-            text: "#C9BCFF",
-            strong: "#E2DAFF",
-        },
-
         // The "Only your data" badge on Ask FitVen: green, like the design, and
         // not an accent colour. The text is the one that reads at 11 px.
         askBadge: {
@@ -245,15 +236,6 @@ export const Colors = {
         onDanger: "#FFFFFF",
         scrim: "rgba(0, 0, 0, 0.5)",
         sheetScrim: "rgba(0, 0, 0, 0.62)",
-
-        // The box that says an article was written by AI (Knowledge); the same
-        // purple, darkened so its text reads on a white page.
-        aiBox: {
-            surface: "rgba(107, 79, 216, 0.08)",
-            border: "rgba(107, 79, 216, 0.28)",
-            text: "#4B3A9E",
-            strong: "#33227A",
-        },
 
         // The same badge, its text darkened to read on a white page.
         askBadge: {

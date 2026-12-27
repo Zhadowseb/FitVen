@@ -69,7 +69,7 @@ export default function AnswerMessage({
 
   return (
     <View style={styles.answerRow}>
-      <View style={[styles.avatarTile, { backgroundColor: theme.aiBox.surface }]}>
+      <View style={[styles.avatarTile, { backgroundColor: theme.fields }]}>
         <AiIcon width={20} height={20} />
       </View>
 

@@ -17,7 +17,6 @@ export default {
   },
   empty: {
     title: "Frag alles zu deinem Training",
-    intro: "FitVen liest deine eigenen Workouts, Rekorde, Programme und Schritte, um zu antworten. Nie die von anderen.",
   },
   suggest: {
     stuck: "Warum stagniert mein {exercise}?",

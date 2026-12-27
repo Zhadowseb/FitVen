@@ -280,10 +280,6 @@ export default StyleSheet.create({
     fontWeight: "800",
     letterSpacing: -0.4,
   },
-  emptyIntro: {
-    fontSize: 14,
-    lineHeight: 21,
-  },
   suggestRows: {
     gap: 8,
   },
