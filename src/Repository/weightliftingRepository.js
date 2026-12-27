@@ -2094,6 +2094,17 @@ export async function getSetsForCloudSync(db, { dirtyOnly = false } = {}) {
   );
 }
 
+/** The local exercises that have at least one set row, deleted ones included. */
+export async function getExerciseIdsWithSets(db) {
+  const rows = await db.getAllAsync(
+    `SELECT DISTINCT exercise_instance_id
+     FROM "Set"
+     WHERE exercise_instance_id IS NOT NULL;`
+  );
+
+  return rows.map((row) => row.exercise_instance_id);
+}
+
 export async function createSetFromCloud(
   db,
   {

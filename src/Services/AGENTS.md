@@ -68,6 +68,14 @@ so a set field follows the field table there by itself. For `Exercise_Instance`
 it has its own column list and payload: add the field there by hand, or the
 hydration writes the row without it.
 
+The workout pull brings workout rows only, so `WorkoutTypeInstanceSync` then runs
+`pullMissingStrengthDataFromCloud` (`setSync.js`): the exercises of the strength
+workouts that have none on the phone, then the sets of the exercises that have
+none. It goes through `reconcileExerciseInstancesFromCloud` and
+`reconcileSetsFromCloud` with a scope, so a field added to those follows by
+itself. Without it a phone that only looks - a second phone, a new install -
+holds finished workouts with nothing in them until each one is opened.
+
 Step 11 can land after the app does, and until it has, a cloud select or
 payload that names the column fails the whole request - every row of that
 entity stops syncing, not just the field. For a column the app may reach

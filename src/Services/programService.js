@@ -64,6 +64,7 @@ import { LOCATION_WORKOUT_TYPES } from "./cloudSync/workoutTypes";
 export {
   getSelectableWorkoutTypes,
   getWeeksBeforeMesocycle,
+  pullMissingStrengthDataFromCloud,
   pushDirtyStrengthHierarchyWithCloud,
   refreshSelectableWorkoutTypes,
   syncDaysWithCloud,

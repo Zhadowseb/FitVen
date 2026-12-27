@@ -2,12 +2,17 @@
 // entry points. It syncs its parent first, so the parent row exists in the
 // cloud before a child points at it.
 import { supabase } from "@database/supaBaseClient";
-import { weightliftingRepository } from "@repository";
+import { programRepository, weightliftingRepository } from "@repository";
 import { withTransaction } from "@services/shared";
 import { startBackgroundSync } from "@services/syncScheduler";
 import { notifyWorkoutDataChanged } from "@utils/workoutDataEvents";
 import { hasSetDecimals, resolveCloudSetDecimals } from "@utils/setDecimals";
 import { withKnownRestCounted } from "@utils/restCountUp";
+import {
+  chunkIds,
+  findExercisesMissingSets,
+  findWorkoutsMissingExercises,
+} from "@utils/strengthBackfill";
 import {
   normalizeDeletedAt,
   normalizeSyncId,
@@ -40,7 +45,10 @@ import {
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
-import { syncExerciseInstancesWithCloud } from "./exerciseInstanceSync";
+import {
+  reconcileExerciseInstancesFromCloud,
+  syncExerciseInstancesWithCloud,
+} from "./exerciseInstanceSync";
 
 export async function processQueuedSetDeletes(db, userId) {
   const queuedDeletes = await weightliftingRepository.getQueuedSetDeletes(db);
@@ -177,23 +185,48 @@ export async function uploadDirtySets(
   return uploadedCount;
 }
 
-// Exported for scripts/test-set-decimals.js, which runs it against an
-// in-memory cloud; the app reaches it through syncSetsWithCloud.
-export async function reconcileSetsFromCloud(db, userId) {
-  const cloudSets = await restCountedColumn.withFallback(async () => {
-    const { data, error } = await supabase
-      .from(SET_CLOUD_TABLE)
-      .select(restCountedColumn.selectColumns(SET_CLOUD_SYNC_SELECT))
-      .eq("user_id", userId)
-      .order("cloud_exercise_instance_id", { ascending: true })
-      .order("id", { ascending: true });
+// Every set of the user, or with `cloudExerciseIds` only the sets of those
+// exercises, fifty exercises a request.
+async function fetchCloudSets(userId, cloudExerciseIds) {
+  return restCountedColumn.withFallback(async () => {
+    const chunks = cloudExerciseIds ? chunkIds(cloudExerciseIds) : [null];
+    const rows = [];
 
-    if (error) {
-      throw error;
+    for (const chunk of chunks) {
+      let query = supabase
+        .from(SET_CLOUD_TABLE)
+        .select(restCountedColumn.selectColumns(SET_CLOUD_SYNC_SELECT))
+        .eq("user_id", userId);
+
+      if (chunk) {
+        query = query.in("cloud_exercise_instance_id", chunk);
+      }
+
+      const { data, error } = await query
+        .order("cloud_exercise_instance_id", { ascending: true })
+        .order("id", { ascending: true });
+
+      if (error) {
+        throw error;
+      }
+
+      rows.push(...(data ?? []));
     }
 
-    return data;
+    return rows;
   });
+}
+
+// Exported for scripts/test-set-decimals.js, which runs it against an
+// in-memory cloud; the app reaches it through syncSetsWithCloud and
+// pullMissingStrengthDataFromCloud. Only the cloud rows it fetched are looked
+// at, so a pass over some exercises leaves every other set alone.
+export async function reconcileSetsFromCloud(
+  db,
+  userId,
+  { cloudExerciseIds = null } = {}
+) {
+  const cloudSets = await fetchCloudSets(userId, cloudExerciseIds);
 
   await claimCloudWatchers({
     userId,
@@ -635,4 +668,85 @@ export function syncSetsInBackground(db) {
 
 export async function syncSetsWithCloud(db) {
   return syncSetsWithCloudInternal(db);
+}
+
+// What pullMissingStrengthDataFromCloud has asked the cloud about in this app
+// session, by cloud id and version, for each open database. A workout that is
+// empty in the cloud as well is asked about once, and again only when its row
+// changes or the app starts again.
+const askedForStrengthDataByDatabase = new WeakMap();
+
+function askedForStrengthDataIn(db) {
+  let asked = askedForStrengthDataByDatabase.get(db);
+
+  if (!asked) {
+    asked = new Set();
+    askedForStrengthDataByDatabase.set(db, asked);
+  }
+
+  return asked;
+}
+
+/**
+ * The exercises and sets of the strength workouts that came down without
+ * them. WorkoutTypeInstanceSync runs it after every workout pull.
+ *
+ * The workout pull brings the rows down on every launch, and nothing mounted
+ * pulls what is under them: the exercises came only when the workout was
+ * opened, or as a side effect of a write on this phone. So a phone that only
+ * looks - a second phone, a new install - held finished workouts with nothing
+ * in them, and Home, statistics and records read them as empty.
+ *
+ * Asks only for those workouts, and then only for the exercises still missing
+ * their sets, through the same reconciles the full sync runs. It uploads no
+ * row of the phone's: the only writes are the reconciles' own bookkeeping
+ * (watchers, deletion acks).
+ */
+export async function pullMissingStrengthDataFromCloud(db) {
+  const userId = await getAuthenticatedUserId();
+
+  if (!userId) {
+    return { downloadedCount: 0 };
+  }
+
+  const asked = askedForStrengthDataIn(db);
+  let downloadedCount = 0;
+  const [workouts, exercises] = await Promise.all([
+    programRepository.getWorkoutsForCloudSync(db),
+    weightliftingRepository.getExercisesForCloudSync(db),
+  ]);
+  const emptyWorkouts = findWorkoutsMissingExercises({
+    workouts,
+    exercises,
+    asked,
+  });
+
+  if (emptyWorkouts.length > 0) {
+    downloadedCount += await reconcileExerciseInstancesFromCloud(db, userId, {
+      cloudWorkoutIds: emptyWorkouts.map((workout) => workout.cloudId),
+    });
+    emptyWorkouts.forEach((workout) => asked.add(workout.key));
+  }
+
+  // Read again: the exercises that just came down have no sets yet.
+  const [exercisesNow, exerciseIdsWithSets] = await Promise.all([
+    weightliftingRepository.getExercisesForCloudSync(db),
+    weightliftingRepository.getExerciseIdsWithSets(db),
+  ]);
+  const exercisesWithoutSets = findExercisesMissingSets({
+    exercises: exercisesNow,
+    exerciseIdsWithSets: new Set(exerciseIdsWithSets),
+    asked,
+  });
+
+  if (exercisesWithoutSets.length > 0) {
+    downloadedCount += await reconcileSetsFromCloud(db, userId, {
+      cloudExerciseIds: exercisesWithoutSets.map((exercise) => exercise.cloudId),
+    });
+    exercisesWithoutSets.forEach((exercise) =>
+      asked.add(exercise.key)
+    );
+  }
+
+  return { downloadedCount };
 }

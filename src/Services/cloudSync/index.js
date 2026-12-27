@@ -33,6 +33,7 @@ export {
 } from "./programSync";
 
 export {
+  pullMissingStrengthDataFromCloud,
   syncSetsWithCloud,
 } from "./setSync";
 

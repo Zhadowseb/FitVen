@@ -19,11 +19,28 @@ export default function WorkoutTypeInstanceSync() {
     isSyncingRef.current = true;
 
     try {
-      await enqueueSync(() =>
-        programService.syncWorkoutTypeInstancesWithCloud(db)
-      );
-    } catch (error) {
-      console.error("Workout type instance cloud sync failed:", error);
+      try {
+        await enqueueSync(() =>
+          programService.syncWorkoutTypeInstancesWithCloud(db)
+        );
+      } catch (error) {
+        console.error("Workout type instance cloud sync failed:", error);
+      }
+
+      // The pull above brings the workout rows only. A strength workout that
+      // came down without its exercises and sets gets them here, or a phone
+      // that only looks never has them. Run even when the pull failed: the
+      // workouts an earlier pull brought may still be empty.
+      try {
+        await enqueueSync(() =>
+          programService.pullMissingStrengthDataFromCloud(db)
+        );
+      } catch (error) {
+        console.warn(
+          "Pulling the exercises of downloaded strength workouts failed:",
+          error
+        );
+      }
     } finally {
       isSyncingRef.current = false;
     }

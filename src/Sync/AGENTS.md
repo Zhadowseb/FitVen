@@ -15,7 +15,7 @@ below never executes — no matter how complete it looks.
 | `WorkoutTypeCatalogSync` | yes | the workout type catalog, cloud to local |
 | `ExerciseLibrarySync` | yes | the shared exercise catalog, cloud to local; then your own custom exercises both ways (`exerciseService.syncCustomExercisesWithCloud`) |
 | `SetSync` | yes | **the whole strength hierarchy**, parent first: program, block, week, day, workout type instance, exercise instance, set |
-| `WorkoutTypeInstanceSync` | yes | workout-level fields |
+| `WorkoutTypeInstanceSync` | yes | workout-level fields, cloud and local; then, cloud to local, the exercises and sets of any strength workout that came down without them (`pullMissingStrengthDataFromCloud` in `src/Services/cloudSync/setSync.js`, planned by `src/Utils/strengthBackfill.js`) |
 | `PushNotificationRegistrationSync` | yes | the device's push token |
 | `WorkoutMusicSync` | yes | what is playing during a live workout, to `workout_music`, every 30 s while sharing is on |
 | `GymMatchSync` | yes | the centre match and the leaderboard lifts a finished workout could not complete, retried on launch and on return to the foreground |
