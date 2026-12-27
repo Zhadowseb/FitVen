@@ -135,7 +135,11 @@ function createMiniReact() {
       const { key, props } = element;
       let { type } = element;
 
-      while (type?.[MEMO]) type = type[MEMO];
+      // A stand-in that answers everything with itself would go round for ever.
+      for (let depth = 0; type?.[MEMO]; depth += 1) {
+        if (depth > 10) throw new Error("A stand-in for a package is drawn as a component");
+        type = type[MEMO];
+      }
       if (type?.[FORWARD]) type = type[FORWARD];
       if (type === Fragment) return draw(props.children, `${path}/f`, seen);
 

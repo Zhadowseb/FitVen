@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { ScrollView, TouchableOpacity, View, useColorScheme } from "react-native";
+import { TouchableOpacity, View, useColorScheme } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useSQLiteContext } from "expo-sqlite";
 
@@ -34,6 +34,7 @@ import Pencil from "@resources/Icons/UI-icons/Pencil";
 import Social from "@resources/Icons/UI-icons/Social";
 import FeedbackModal from "@resources/Components/FeedbackModal/FeedbackModal";
 import {
+  PageScrollView,
   ThemedButton,
   ThemedConfirmModal,
   ThemedModal,
@@ -44,6 +45,7 @@ import {
 } from "@resources/ThemedComponents";
 import AccentThemePicker from "./Components/AccentThemePicker";
 import AskFitvenSwitch from "./Components/AskFitvenSwitch";
+import EditHomeTile from "./Components/EditHomeTile";
 import InsetDivider from "./Components/InsetDivider";
 import ProfileAvatarButton from "./Components/ProfileAvatarButton";
 import SectionEyebrow from "./Components/SectionEyebrow";
@@ -486,7 +488,7 @@ export default function ProfilePage() {
         <View style={styles.topBarSide} />
       </View>
 
-      <ScrollView
+      <PageScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
@@ -697,6 +699,7 @@ export default function ProfilePage() {
                 onPress={() => navigation.navigate("MusicSettingsPage")}
               />
             </View>
+            <EditHomeTile />
             {/* Only for an account whose is_admin is set by hand in the
                 database. Hiding it is not what keeps the data private - the
                 policies behind every query the dashboard makes are. */}
@@ -905,7 +908,7 @@ export default function ProfilePage() {
         <ThemedText style={styles.footer} setColor={theme.quietText}>
           {t("profile.footer", { version: appVersion })}
         </ThemedText>
-      </ScrollView>
+      </PageScrollView>
 
       <FeedbackModal
         visible={feedbackModalVisible}

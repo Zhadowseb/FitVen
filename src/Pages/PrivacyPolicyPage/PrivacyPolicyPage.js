@@ -1,10 +1,11 @@
 import { StatusBar } from "expo-status-bar";
-import { ScrollView, View, useColorScheme } from "react-native";
+import { View, useColorScheme } from "react-native";
 
 import styles from "./PrivacyPolicyPageStyle";
 import PrivacyPolicyBody from "../../Resources/Components/PrivacyPolicyBody/PrivacyPolicyBody";
 import { Colors } from "../../Resources/GlobalStyling/colors";
 import {
+  PageScrollView,
   ThemedHeader,
   ThemedText,
   ThemedTitle,
@@ -37,13 +38,13 @@ export default function PrivacyPolicyPage() {
         </View>
       </ThemedHeader>
 
-      <ScrollView
+      <PageScrollView
         style={styles.content}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
         <PrivacyPolicyBody />
-      </ScrollView>
+      </PageScrollView>
 
       <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
     </ThemedView>

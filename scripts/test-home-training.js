@@ -26,10 +26,51 @@ assert.deepEqual(at(1, 360, "da", 1.3), { mode: "below", height: 126 });
 assert.deepEqual(at(1, 320, "de", 1), { mode: "below", height: 104 });
 assert.deepEqual(at(1, 320, "de", 1.3), { mode: "below", height: 126 });
 assert.deepEqual(at(1, 320, null, 1.3), { mode: "beside", height: 72 }, "no button, nothing to go under");
-assert.deepEqual(at(2, 360, "da", 1), { mode: "pair", height: 104 });
-assert.deepEqual(at(3, 320, "de", 1), { mode: "rail", height: 104 });
-assert.deepEqual(at(5, 320, "de", 1.3), { mode: "rail", height: 126 });
+assert.deepEqual(at(2, 360, "da", 1), { mode: "pair", height: 104, isNarrow: false });
+assert.deepEqual(at(2, 320, "da", 1), { mode: "pair", height: 104, isNarrow: true });
+assert.deepEqual(at(2, 360, "da", 1.3), { mode: "pair", height: 126, isNarrow: true });
+assert.deepEqual(at(3, 320, "de", 1), { mode: "rail", height: 104, isNarrow: false });
+assert.deepEqual(at(5, 320, "de", 1.3), { mode: "rail", height: 126, isNarrow: true });
 assert.equal(T.plainCheer(label("en")), "Good workout!");
+assert.ok(T.plainCheer(label("es")).startsWith("¡"));
+
+/* ----------------------------------------------------------- gym and minutes -- */
+
+{
+  const activity = loadAppModule("src/Utils/cloudActivityUtils.js");
+  const now = Date.now();
+  const secondsAgo = (seconds) => Math.trunc(now / 1000) - seconds;
+  const live = (row) => activity.buildCloudActivityPreview([{ id: 1, is_active: 1, done: 0, ...row }]);
+
+  // Running: what was banked and what has gone since, and it counts on by itself.
+  const running = live({ timer_start: secondsAgo(600), elapsed_time: 900 });
+
+  assert.equal(running.activityState, "live");
+  assert.equal(T.minutesTrained(running, now + 1000), 25);
+  assert.equal(T.minutesTrained(running, now + 5 * 60000 + 1000), 30);
+  // Standing still, not known, and just begun.
+  const still = live({ timer_start: null, elapsed_time: 900 });
+
+  assert.equal(still.trainedFrom, null);
+  assert.equal(T.minutesTrained(still, now + 9 * 60000), 15);
+  assert.equal(T.minutesTrained(live({ timer_start: null, elapsed_time: null })), null);
+  assert.equal(T.minutesTrained({}), null);
+  assert.equal(T.minutesTrained({ trainedFrom: now }, now), 1);
+  assert.equal(T.minutesTrained({ trainedFrom: now + 90000 }, now), 1, "the friend's clock is ahead");
+
+  assert.equal(T.nextMinuteIn([{ trainedFrom: now - 70000 }, { trainedFrom: now - 100000 }, still], now), 20000);
+  assert.equal(T.nextMinuteIn([{ trainedFrom: now - 60000 }], now), 60000);
+  assert.equal(T.nextMinuteIn([still, {}], now), null, "nothing to wait for");
+
+  const lines = (minutes, gym, isNarrow) => T.trainingLines({ minutes, gym, isNarrow });
+
+  assert.deepEqual(lines("25 min", "Gym"), { beside: "25 min", below: "Gym" });
+  assert.deepEqual(lines("25 min", null), { beside: null, below: "25 min" });
+  assert.deepEqual(lines(null, "Gym"), { beside: null, below: "Gym" });
+  assert.deepEqual(lines(null, null), { beside: null, below: null });
+  assert.deepEqual(lines("25 min", "Gym", true), { beside: null, below: "25 min" });
+  assert.deepEqual(lines(null, "Gym", true), { beside: null, below: "Gym" });
+}
 
 /* ----------------------------------------------------------------- the button -- */
 
@@ -105,8 +146,8 @@ async function cheering() {
 const t = (key, params) => translate(key, params);
 const went = [];
 const pressed = [];
-const draw = (people, cheering) => {
-  const layout = T.trainingLayout({ count: people.length, cheerLabel: label("en"), pageWidth: 360 });
+const draw = (people, cheering, pageWidth = 360) => {
+  const layout = T.trainingLayout({ count: people.length, cheerLabel: label("en"), pageWidth });
   const home = {
     navigation: { navigate: (...to) => went.push(to) },
     training: { people, cheers },
@@ -139,12 +180,39 @@ const buttons = (drawn) => drawn.nodes().filter((node) => node.type === "Touchab
   assert.equal(buttons(draw([person], { e1: "failed" }))[1].props.disabled, false);
   assert.ok(draw([person], { e1: "failed" }).text().includes(t("home.widgets.now.again")));
   assert.ok(draw([person], { e1: "sent" }).text().includes(t("home.widgets.now.sent")));
-  // Who cannot be cheered has only the way to their profile, and nothing says for how
-  // long or where anybody trains.
-  const without = draw([{ ...person, workoutId: 8, activityDetail: "32 min", gym: { shortName: "Sample Gym" } }]);
+  // Who cannot be cheered has only the way to their profile.
+  const without = (more) => draw([{ ...person, workoutId: 8, ...more }]);
+  const gym = { id: 3, shortName: "Sample Gym" };
 
-  assert.equal(buttons(without).length, 1);
-  assert.deepEqual(without.text().slice(1), ["Alex", t("home.widgets.names.now")]);
+  assert.equal(buttons(without()).length, 1);
+
+  // Gym and minutes, whichever is known, and with neither only that they train.
+  assert.deepEqual(without({ trainedSeconds: 1500, gym }).text().slice(1), ["Alex", "25 min", "Sample Gym"]);
+  assert.deepEqual(without({ trainedSeconds: 1500, gym: null }).text().slice(1), ["Alex", "25 min"]);
+  assert.deepEqual(without({ trainedSeconds: null, gym }).text().slice(1), ["Alex", "Sample Gym"]);
+  assert.deepEqual(without({ gym: { id: 3, shortName: null } }).text().slice(1), ["Alex", t("home.widgets.names.now")]);
+  assert.equal(
+    buttons(without({ trainedSeconds: 1500, gym }))[0].props.accessibilityLabel,
+    `Alex, ${t("home.widgets.names.now")}, 25 min, Sample Gym`
+  );
+
+  // A long gym or name gives way, the minutes never.
+  const flat = (node) => Object.assign({}, ...[node.props.style].flat(Infinity));
+  const styleOf = (drawn, text) =>
+    flat(drawn.nodes().find((node) => node.props?.numberOfLines === 1 && [node.props.children].flat().join("") === text));
+  const long = without({ displayName: "A name that is far too long", trainedSeconds: 3900, gym });
+
+  assert.ok(long.nodes().some((node) => node.props?.style && flat(node).flexBasis === 0 && flat(node).borderRadius === 18), "and the card stays on the page");
+  assert.equal(styleOf(long, "65 min").flexShrink, 0);
+  assert.equal(styleOf(long, "Sample Gym").flexShrink, 1);
+  assert.equal(styleOf(long, "A name that is far too long").flexShrink, 1);
+
+  // Two on the smallest phone: no room for both, so the gym is left out.
+  const two = ["a", "b"].map((id) => ({ id, displayName: id, trainedSeconds: 1500, gym }));
+
+  assert.equal(draw(two).text().filter((text) => text === "Sample Gym").length, 2);
+  assert.equal(draw(two, {}, 320).text().filter((text) => text === "Sample Gym").length, 0);
+  assert.equal(draw(two, {}, 320).text().filter((text) => text === "25 min").length, 2);
 
   const three = draw(["a", "b", "c"].map((id) => ({ id, displayName: id })));
 

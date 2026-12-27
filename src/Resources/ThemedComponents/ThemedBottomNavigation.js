@@ -13,7 +13,7 @@ import { useTranslation } from "@localization";
 
 import { Colors } from "../GlobalStyling/colors";
 import StartWorkoutSheet from "../Components/StartWorkoutSheet";
-import WorkoutPlayerBar, { positionText } from "../Components/WorkoutPlayerBar/WorkoutPlayerBar";
+import WorkoutPlayerBar from "../Components/WorkoutPlayerBar/WorkoutPlayerBar";
 import useWorkoutPosition from "../Components/WorkoutPlayerBar/useWorkoutPosition";
 import {
   isWorkoutComingSoon,
@@ -61,6 +61,9 @@ const RECENT_WORKOUT_PAGE_SIZE = 10;
 // No labels under the tabs (the design leaves them out), so the icons carry
 // the row on their own and are drawn a little larger than before.
 const TAB_ICON_SIZE = 26;
+// The tabs without the phone's own bottom inset, until they are laid out: the
+// border, the row's padding and a tab's height, from the styles below.
+const TABS_HEIGHT = 63;
 
 function getWorkoutType(workout) {
   return workout?.workout_type ?? workout?.label ?? null;
@@ -157,12 +160,17 @@ const INHERIT_TAB_ROUTES = new Set([
   "KnowledgeArticlePage",
 ]);
 
-function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
+function ThemedBottomNavigation({
+  currentRouteName,
+  navigationRef,
+  onWorkoutBarInsetChange,
+  onWorkoutInProgress,
+}) {
   const db = useSQLiteContext();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
   const insets = useSafeAreaInsets();
-  const { t, language } = useTranslation();
+  const { t } = useTranslation();
   const [quickWorkoutModalVisible, setQuickWorkoutModalVisible] =
     useState(false);
   const [isCreatingQuickWorkout, setIsCreatingQuickWorkout] = useState(false);
@@ -671,6 +679,7 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
 
         const workout = await workoutService.getWorkoutInProgress(db);
         setActiveWorkoutTimer(workout ?? null);
+        onWorkoutInProgress?.(workout ?? null);
         setStartableWorkout(
           workout
             ? null
@@ -687,7 +696,7 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
     } finally {
       activeWorkoutLoadRef.current = false;
     }
-  }, [db]);
+  }, [db, onWorkoutInProgress]);
 
   // This bar is mounted for the whole signed-in session, and its interval used
   // to run at 1 Hz regardless: a SQLite query and a state update - which
@@ -967,25 +976,36 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
         playerWorkout.workout_type
       )
     : "";
-  const playerLine = positionText(playerPosition, t, language);
-  const playerSubtitle =
-    playerMode === "ready"
-      ? t("nav.player.ready")
-      : isRestTimerActive
-        ? [t("nav.player.rest"), playerLine].filter(Boolean).join(" · ")
-        : playerLine;
   const playerTime = isRestTimerActive
     ? formatCountdownTime(restTimerRemaining)
     : activeWorkoutTimer
       ? formatElapsedTime(activeWorkoutElapsed)
       : null;
 
+  // The bar floats over the screens, on top of the tabs. App.js is told how
+  // much of them it covers, so a page can scroll clear of it - and that it
+  // covers nothing once it is gone, or these tabs are.
+  const [tabsHeight, setTabsHeight] = useState(null);
+  const [playerHeight, setPlayerHeight] = useState(0);
+  const workoutBarInset = showPlayer ? playerHeight : 0;
+
+  useEffect(() => {
+    onWorkoutBarInsetChange?.(workoutBarInset);
+  }, [onWorkoutBarInsetChange, workoutBarInset]);
+
+  useEffect(
+    () => () => onWorkoutBarInsetChange?.(0),
+    [onWorkoutBarInsetChange]
+  );
+
   return (
     <>
       {showPlayer ? (
         <WorkoutPlayerBar
+          bottom={tabsHeight ?? TABS_HEIGHT + insets.bottom}
+          onHeightChange={setPlayerHeight}
           title={playerTitle}
-          subtitle={playerSubtitle}
+          position={playerPosition}
           timeText={playerTime}
           mode={playerMode}
           isRest={isRestTimerActive}
@@ -1007,6 +1027,7 @@ function ThemedBottomNavigation({ currentRouteName, navigationRef }) {
         />
       ) : null}
       <View
+        onLayout={(event) => setTabsHeight(event.nativeEvent.layout.height)}
         style={[
           styles.container,
           {

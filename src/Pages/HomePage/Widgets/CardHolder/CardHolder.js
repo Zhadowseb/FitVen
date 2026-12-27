@@ -1,22 +1,25 @@
+import { useMemo } from "react";
 import { Pressable, View, useColorScheme } from "react-native";
+import { GestureDetector } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
 import { useTranslation } from "@localization";
 
 import CardGuard from "./CardGuard";
 import styles from "./CardHolderStyle";
+import useCardPlace from "./useCardPlace";
+import CardMarks from "../Editing/CardMarks";
 import ChosenFrame, { ChosenField } from "../Editing/ChosenFrame";
-import { GOES, SLIDES } from "../Editing/moves";
-import useHold from "../Editing/useHold";
+import { GOES } from "../Editing/moves";
 import { useTurn } from "../Editing/useWobbleClock";
 import { CardTextContext } from "@contexts/CardTextContext";
 import { Colors } from "@resources/GlobalStyling/colors";
-import { cardName } from "@utils/homeCardTexts";
+import { nameOfCard } from "@utils/homeCardTexts";
 import { hasGear, isWide, nextSize, wobbleOf } from "@utils/homeEditing";
 import { MAX_CARD_TEXT } from "@utils/homeWidgets";
 
 /**
  * One card's place on Home: where it stands, what catches its failure, its tap, and the
- * hold that starts editing.
+ * finger that holds and drags it (`drag`, useCardDrag). Without `drag` it only stands there.
  *
  * `onPress` is the one tap of a card that has only one, said by `label`; a card with
  * several places to tap brings its own. While Home is edited (`editing`, useHomeEditing's)
@@ -30,6 +33,7 @@ export default function CardHolder({
   label,
   onPress,
   editing = null,
+  drag = null,
   clock,
   reduceMotion = false,
   children,
@@ -40,11 +44,21 @@ export default function CardHolder({
   const { id, x, y, w, h } = rect;
   const isOn = Boolean(editing?.isOn);
   const isChosen = isOn && editing.chosen === id;
-  const turn = useTurn(clock, wobbleOf(id, isWide(w, pageWidth)), isOn && !isChosen && !reduceMotion);
-  const hold = useHold({
-    onHold: editing && !isOn ? () => editing.hold(id) : undefined,
-    onRelease: editing?.release,
+  const wobble = useMemo(() => wobbleOf(id, isWide(w, pageWidth)), [id, pageWidth, w]);
+  const { place, layer, y: standsAt } = useCardPlace({
+    rect: { id, x, y },
+    drag,
+    slides: Boolean(editing?.isMoving),
+    // Over the other cards, and under every remove button.
+    front: isChosen ? 4 : 0,
   });
+  const turn = useTurn(clock, wobble, {
+    on: isOn && !isChosen && !reduceMotion,
+    drag,
+    y: standsAt,
+    h,
+  });
+  const gesture = useMemo(() => drag?.gestureOf(id), [drag, id]);
   // The friends have no surface of their own, so they get one to be seen as a card.
   const isBare = item.kind === "friends";
   const card = (
@@ -53,12 +67,11 @@ export default function CardHolder({
     </CardGuard>
   );
 
-  return (
+  const holder = (
     <Animated.View
-      layout={editing?.isMoving ? SLIDES : undefined}
+      collapsable={false}
       exiting={editing ? GOES : undefined}
-      {...hold}
-      style={[styles.holder, { left: x, top: y, width: w, height: h }, isChosen && styles.chosen]}
+      style={[styles.holder, { width: w, height: h }, place, layer]}
     >
       <Animated.View style={[styles.card, turn]}>
         {isChosen ? <ChosenField rect={rect} pageWidth={pageWidth} /> : null}
@@ -104,21 +117,39 @@ export default function CardHolder({
         ) : null}
       </Animated.View>
       {isOn ? <EditField item={item} isChosen={isChosen} editing={editing} /> : null}
-      {isChosen && !editing.isHeld ? (
-        <ChosenFrame item={item} rect={rect} pageWidth={pageWidth} onResize={editing.resize} />
-      ) : null}
+      {isChosen ? <ChosenFrame rect={rect} pageWidth={pageWidth} /> : null}
     </Animated.View>
+  );
+
+  // The holder never changes its place in the tree: a finger may be on it.
+  return drag ? (
+    <>
+      <GestureDetector gesture={gesture}>{holder}</GestureDetector>
+      {isOn ? (
+        <CardMarks
+          item={item}
+          rect={rect}
+          pageWidth={pageWidth}
+          editing={editing}
+          drag={drag}
+          place={place}
+          turn={turn}
+        />
+      ) : null}
+    </>
+  ) : (
+    holder
   );
 }
 
 /**
- * The whole card as one thing to choose, and for a screen reader to move and remove.
- * Dragging, when it comes, is this field's and nothing else's.
+ * The whole card as one thing for a screen reader to choose, move and remove. A finger's
+ * tap and drag are the holder's gesture.
  */
 function EditField({ item, isChosen, editing }) {
   const { t } = useTranslation();
   const { id, kind } = item;
-  const name = cardName(kind, t);
+  const name = nameOfCard(item, t);
   const actions = {
     up: () => editing.step(id, -1),
     down: () => editing.step(id, 1),
@@ -126,18 +157,25 @@ function EditField({ item, isChosen, editing }) {
     ...(hasGear(kind) ? { look: () => editing.openSettings(id) } : null),
     remove: () => editing.remove(id),
   };
+  const choose = () => editing.choose(id);
 
   return (
-    <Pressable
+    <View
+      accessible
       accessibilityRole="button"
       accessibilityLabel={name}
       accessibilityState={{ selected: isChosen }}
-      accessibilityActions={Object.keys(actions).map((action) => ({
-        name: action,
-        label: t(`home.widgets.edit.${action}`, { name }),
-      }))}
-      onAccessibilityAction={({ nativeEvent }) => actions[nativeEvent.actionName]?.()}
-      onPress={() => editing.choose(id)}
+      accessibilityActions={[
+        { name: "activate" },
+        ...Object.keys(actions).map((action) => ({
+          name: action,
+          label: t(`home.widgets.edit.${action}`, { name }),
+        })),
+      ]}
+      onAccessibilityAction={({ nativeEvent }) =>
+        (nativeEvent.actionName === "activate" ? choose : actions[nativeEvent.actionName])?.()
+      }
+      onAccessibilityTap={choose}
       style={styles.field}
     />
   );

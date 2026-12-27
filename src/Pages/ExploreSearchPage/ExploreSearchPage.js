@@ -2,7 +2,6 @@ import { StatusBar } from "expo-status-bar";
 import {
   ActivityIndicator,
   Image,
-  ScrollView,
   TextInput,
   TouchableOpacity,
   View,
@@ -22,7 +21,7 @@ import ChevronRight from "@resources/Icons/UI-icons/ChevronRight";
 import Cross from "@resources/Icons/UI-icons/Cross";
 import MapPin from "@resources/Icons/UI-icons/MapPin";
 import Search from "@resources/Icons/UI-icons/Search";
-import { ThemedSegmentedControl, ThemedText, ThemedView, UserAvatar } from "@resources/ThemedComponents";
+import { PageScrollView, ThemedSegmentedControl, ThemedText, ThemedView, UserAvatar } from "@resources/ThemedComponents";
 
 // Both services need two characters before they answer; so does the screen.
 const MIN_QUERY_LENGTH = 2;
@@ -318,7 +317,7 @@ export default function ExploreSearchPage() {
         />
       </View>
 
-      <ScrollView
+      <PageScrollView
         style={styles.content}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
@@ -392,7 +391,7 @@ export default function ExploreSearchPage() {
             </View>
           </View>
         ) : null}
-      </ScrollView>
+      </PageScrollView>
 
       <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
     </ThemedView>

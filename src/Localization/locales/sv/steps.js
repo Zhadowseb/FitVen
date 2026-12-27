@@ -42,6 +42,19 @@ export default {
     a11yWithTraining:
       "Steg idag: {walked} promenerade plus {training} från träning, {total} totalt. Zonen {zone}. Öppna steg",
   },
+  // The card on the new Home when steps cannot be shown: what is wrong, and what a tap does.
+  off: {
+    never: "Steg är inte påslaget",
+    allow: "Tryck för att ge åtkomst",
+    denied: "Vi kan inte läsa dina steg",
+    activity: "Fysisk aktivitet är avstängd",
+    missing: "{app} saknas",
+    getIt: "Hämta på Google Play",
+    update: "{app} behöver uppdateras",
+    openStore: "Öppna Google Play",
+    none: "Inga steg de senaste 7 dagarna",
+    noneFrom: "Inga steg från {app}",
+  },
   periods: {
     day: "Dag",
     week: "Vecka",

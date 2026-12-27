@@ -44,7 +44,7 @@ export default {
   quickStart: {
     continueNamed: "Fortsæt {name}",
     todaysWorkout: "Dagens træning",
-    eyebrow: "Hurtig start",
+    eyebrow: "Hurtigstart",
     emptyWorkout: "Tom træning",
     startNamed: "Start {name}",
     startEmpty: "Start en tom træning",
@@ -190,22 +190,22 @@ export default {
     splitCardA11y: "Start {name}, {exercises}, {sets}",
     showCard: "Vis {name}",
     // Without a split: the last few workouts, each with Repeat.
-    recentWorkouts: "Dine seneste pas",
+    recentWorkouts: "Dine seneste træninger",
     freeWorkout: "Fri træning",
     repeat: "Gentag",
     repeatA11y: "Gentag {name}",
     recentMeta: "{exercises} · {when}",
     // Nothing trained yet.
-    firstWorkout: "Dit første pas",
-    noWorkoutsYet: "Ingen pas endnu",
-    noWorkoutsYetSub: "Start et tomt pas, og tilføj øvelser undervejs.",
+    firstWorkout: "Din første træning",
+    noWorkoutsYet: "Ingen træninger endnu",
+    noWorkoutsYetSub: "Start en tom træning, og tilføj øvelser undervejs.",
     cheerFailed: "Dit hepperåb kunne ikke sendes.",
   },
   // The cards on Home (docs/HOME-WIDGETS.md).
   widgets: {
     centre: "Dit center",
     emptyTitle: "Her er tomt",
-    emptyBody: "Vælg de widgets, du vil se på Hjem.",
+    emptyBody: "Vælg de widgets, du vil se på din forside.",
     add: "Tilføj widget",
     // On a Home with only the friends on it.
     restTitle: "Byg resten selv",
@@ -263,6 +263,7 @@ export default {
     // Editing Home, and the page that adds widgets.
     edit: {
       title: "Rediger forsiden",
+      hint: "Træk i et kort for at flytte det",
       done: "Færdig",
       remove: "Fjern {name}",
       removed: "{name} er fjernet",

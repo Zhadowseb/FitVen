@@ -1,7 +1,6 @@
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
-  ScrollView,
   TouchableOpacity,
   View,
   useColorScheme,
@@ -16,6 +15,7 @@ import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
 import MusicNote from "@resources/Icons/UI-icons/MusicNote";
 import Social from "@resources/Icons/UI-icons/Social";
 import {
+  PageScrollView,
   ThemedHeader,
   ThemedSwitch,
   ThemedText,
@@ -168,7 +168,7 @@ export default function MusicSettingsPage() {
         </View>
       </ThemedHeader>
 
-      <ScrollView style={styles.content} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <PageScrollView style={styles.content} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={[styles.card, { backgroundColor: theme.cardBackground, borderColor: theme.cardBorder }]}>
           <View style={styles.row}>
             <View style={[styles.iconTile, { backgroundColor: withAlpha(theme.music, 0.16) }]}>
@@ -262,7 +262,7 @@ export default function MusicSettingsPage() {
             </ThemedText>
           </ThemedText>
         ) : null}
-      </ScrollView>
+      </PageScrollView>
     </ThemedView>
   );
 }

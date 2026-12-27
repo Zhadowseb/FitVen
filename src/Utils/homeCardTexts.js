@@ -10,6 +10,10 @@ const SMALL = ["pr", "orm", "streak", "total", "followers"];
 export const cardName = (kind, t) =>
   t(SMALL.includes(kind) ? `smallCards.title.${kind}` : `home.widgets.names.${kind}`);
 
+/** The same for one card on Home: Home can hold several, each about its own exercise. */
+export const nameOfCard = ({ kind, exercise }, t) =>
+  exercise ? `${cardName(kind, t)}, ${exercise}` : cardName(kind, t);
+
 /** The treadmill is only named in a build that has it. */
 export function startTexts({ workout, isFirst }, t) {
   if (workout) {

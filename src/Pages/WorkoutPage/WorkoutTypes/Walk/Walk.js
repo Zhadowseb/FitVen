@@ -5,7 +5,6 @@ import {
   Animated,
   Modal,
   Pressable,
-  ScrollView,
   Switch,
   TouchableOpacity,
   Vibration,
@@ -18,7 +17,7 @@ import Svg, { Path, Rect } from "react-native-svg";
 import { useTranslation } from "@localization";
 
 import { Colors, withAlpha } from "../../../../Resources/GlobalStyling/colors";
-import { ThemedConfirmModal, ThemedText, ThemedTextInput } from "../../../../Resources/ThemedComponents";
+import { PageScrollView, ThemedConfirmModal, ThemedText, ThemedTextInput } from "../../../../Resources/ThemedComponents";
 import ChevronLeft from "../../../../Resources/Icons/UI-icons/ChevronLeft";
 import ThreeDots from "../../../../Resources/Icons/UI-icons/ThreeDots";
 import {
@@ -528,7 +527,7 @@ export default function Walk({ workout_id, title, onOpenOptions = noop, restartR
     <View style={styles.screen}>
       <View pointerEvents="none" style={[styles.glow, { backgroundColor: green }]} />
 
-      <ScrollView
+      <PageScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         bounces={false}
@@ -804,7 +803,7 @@ export default function Walk({ workout_id, title, onOpenOptions = noop, restartR
             </View>
           </View>
         ) : null}
-      </ScrollView>
+      </PageScrollView>
 
       <LockOverlay visible={locked} onUnlock={() => setLocked(false)} theme={theme} t={t} />
 

@@ -30,6 +30,7 @@ One JSON object per account.
 | `width` | How wide Home was when this was saved. Used only to fit the layout to another width, never to place a card. |
 | `text` | How large the text was when this was saved, 1 to 1.3. Used like `width`, and 1 when missing. |
 | `snap` | Snapping on or off. On when missing. |
+| `changedAt` | When somebody last changed it, in milliseconds by the phone's clock. Missing with `picked`, and on one changed before this was kept. |
 | `items` | The order the cards are read in: top to bottom, then left to right. An empty list is a Home somebody emptied; no layout at all means the start layout. |
 | `id` | Unique in the layout and never reused. |
 | `kind` | What the card shows. |
@@ -140,6 +141,9 @@ A card draws. It does not load, navigate, save or know where it stands.
 | `choose` | The card has no exercise, or it no longer exists | "Choose an exercise" in place of the number |
 | `offline` | Only the cloud knows, and nothing is kept on the phone | "Shown when you are online" |
 
+How `loading`, `choose` and `offline` look, and the quiet card in place of one that fails
+(`CardGuard.js`), is approved by the owner. `scripts/test-home-taps.js` holds which shows when.
+
 **Rules**
 
 - One root `View` of `width` x `height`. The five small cards are 104 high; under
@@ -170,7 +174,13 @@ A card draws. It does not load, navigate, save or know where it stands.
   down" and "Remove".
 
 A tap is not the card's: one table, `HOME_WIDGET_TAPS` in
-`src/Utils/homeWidgets.js`, says where each kind leads.
+`src/Utils/homeWidgets.js`, says where each kind leads. Where the five small cards lead is
+approved: My record to the exercise's statistics, Estimated 1RM to its calculator, Weeks in a
+row to statistics, Workouts in total to the calendar, and Followers to the list of followers.
+Back from all of them is Home, where the page was; `fromHome` tells `SocialPage` so, also from "See all" on
+the friends. A record
+or a 1RM without an exercise opens the card's settings, where it is chosen. While Home is
+edited a tap only chooses the card.
 
 ### The small cards
 
@@ -213,8 +223,10 @@ chosen; the page changes the card (`changeCard`) and keeps the layout.
 | | `onChange({ look })` or `onChange({ exercise })`: at once, on every tap. The sheet stays open and there is no Save. `onClose()`. `onHeight(height)`: how much of the screen it covers, again when that changes and 0 when it closes, so the page can scroll the card clear of it. |
 | `ChooseExercise` | The exercise list on its own, for adding a card: `visible`, `kind`, `numbers`, `exerciseNameOf`, `onHome`, `onPick(storedName)`, `onClose()`, `onDismiss()`. With `chosen` and `isChange` it is the one the sheet opens. |
 
-Only an exercise with a record can be chosen, and as "My record" only one that is
-not on Home already (`src/Utils/exerciseChoices.js`). The sheet and the list are
+Home can hold several "My record" and several "Estimated 1RM" (`many` in `homeWidgets.js`),
+each about its own exercise. Only an exercise with a record can be chosen, and not one that a
+card of the same kind already has (`src/Utils/exerciseChoices.js`); the two kinds do not
+stand in each other's way. The sheet and the list are
 never open at the same time: iOS drops a modal shown over one that is leaving. So
 when a card has been added, open its settings from the list's `onDismiss`, not from
 `onPick`.
@@ -258,8 +270,12 @@ page needs it before anything is drawn.
 
 - Who is on it is settled when Home reads the friends: when it is opened or pulled down.
   It never comes or goes while somebody looks at the page.
-- It says that a friend is training, and nothing else about the workout. Whether it may
-  say more has not been answered.
+- It has the gym and minutes on it: the minutes after the name and the gym below. Without a
+  gym the minutes go below, and with neither it says that the friend is training. A long
+  gym or name is cut, the minutes never. Two friends on a narrow phone have no room for both,
+  and the gym is left out (`isNarrow`). The minutes count on while Home is open, from
+  `trainedFrom` (`buildCloudActivityPreview`), without asking again; a clock that stands
+  still does not count.
 - The button is the cheer on the notification that the workout started
   (`cheerService.sendCheer`). A friend whose start reached nobody's inbox here, or who does
   not take cheers, has no button. A cheer that fails turns it into "Try again"; nothing
@@ -267,9 +283,11 @@ page needs it before anything is drawn.
 - With nobody training there is no card and no line about it. While Home is edited it
   stands there dashed, with its name and when it shows.
 
-**Not settled:** `steps` with Health Connect missing is
-**not drawn**: the text and the two ways on are taller than the card and stick out
-under it.
+**`steps` without a number** (`StepsOffCard.js`, approved by the owner) is a card of the same
+height that is one button: what is wrong, and what a tap does. `src/Utils/homeSteps.js` says
+which it is. It never asks for access by itself. The numbers stay for as long as the phone
+has any, also when Health Connect was installed later and has not been asked. An iPhone never
+says that somebody refused, so the card must not claim it.
 
 **Who is training now.** A friend is shown until six hours have been trained, or
 six hours have gone since the workout last changed, whichever comes first
@@ -284,11 +302,10 @@ The split's card leaves room for a workout name on two lines.
 tap opens the workout types, or that workout. The treadmill is only named in a build that
 has it (`isWorkoutTypeComingSoon`).
 
-The workout comes from `RunningWorkoutContext`, and **nothing fills it in yet**: the bar
-over the menu already asks for it (`workoutService.getWorkoutInProgress` in
-`ThemedBottomNavigation.js`) and is to do it when the branch that lets the bar float has
-been merged. The card must not ask by itself: two answers could disagree. Until then it
-always offers to start a workout.
+The workout comes from `RunningWorkoutContext`: the bar over the menu reads it
+(`ThemedBottomNavigation.js`, `onWorkoutInProgress`) and `App.js` keeps it. The card must not
+ask by itself: two answers could disagree. One paused more than eight hours after it started
+is no longer in progress, for the bar and so for the card.
 
 **`quick` without a split** is Train's own box, where a split is chosen, in the middle of
 the fan's height. Its button opens Train.
@@ -337,34 +354,66 @@ layout under it. The board measures its own width before it places anything, and
 card gets a `CardHolder`: its place, its guard, its tap. `editing` is one value for the
 whole board; with it on, nothing on a card answers.
 
-The cards sit in one scroll container, in one file. It becomes `PageScrollView`
-when the floating workout bar arrives, so the bar never covers the last card.
+The cards sit in one scroll container, in one file. It is an animated one, for the dragging,
+with `PageScrollView`'s room (`useRoomForWorkoutBar`), so the bar of a workout in progress
+never covers the last card. Undo, snapping and "+" are lifted by the same, and the page
+begins to scroll under a dragged card that much higher up.
 
 ## Editing Home
 
-**The new Home is not ready for launch before a card can be dragged.** Until then a card is
-moved only by a screen reader's "Move up" and "Move down". Nothing on the page says that a
-card can be dragged; that text comes with the dragging.
+**That dragging is smooth is unproven until the internal test.** It is tested in Node and
+drawn in a browser, and has never been on a phone.
 
 Everything goes through `useHomeEditing.js`. It takes the board (`boardRef`: the layout and
 where the cards stand), asks `src/Utils/homeEdits.js` for the next one, and the page keeps it
 at once. The first change writes the whole layout. Done only stops marking the cards.
-Dragging is to be one more way to change the board there, on the field that lies over each
-card (`EditField` in `CardHolder.js`).
+A drag ends there too, once (`dropCard`).
 
 - **It starts** when a finger has rested on a card for half a second, from the first tip, and
   when a widget is added. All the cards are marked and the one that was held is chosen.
+- **The settings can start it** (`EditHomeTile.js`): Home gets the param `edit`, takes it off
+  again, and begins at the top with every card marked and none chosen. A Home without cards
+  only shows the box that adds one.
 - **It ends** with Done, a tap on the empty space, the phone's back button, another tab or
   page, and when the last card has been removed.
 - **Cards that hide themselves** come out when the finger lets go, not while it holds a card.
   The page scrolls with them, so what is looked at stays. With Done they fade and the rest
   slides up; with reduced motion at once.
 - **Undo** is offered for 6 seconds, also after Done, or longer if the phone asks for it.
-- **The handle** on a chosen card with more than one size gives the next size with a tap.
+- **The handle** on a chosen card with more than one size gives the next size with a tap, and
+  goes through them when it is dragged. It is written when it is let go.
 - **The numbers** are in `src/Utils/homeEditing.js`. `WOBBLE.restWhileDragging` decides whether
-  the other cards stand still while one is dragged; it is settled by the measurement.
+  the other cards stand still while one is dragged. They rock now; it is the first thing to
+  try if an old phone cannot keep up.
 - **Adding** is `Widgets/AddWidgetPage`, which draws the real cards. A new group or kind goes
   in `WIDGET_GROUPS` (`homeWidgets.js`).
+
+### Dragging
+
+`Widgets/Editing/useCardDrag.js` has the finger, and `Widgets/CardHolder/useCardPlace.js` where
+each card stands. All of it runs on the UI thread with the rules in `homeBoard.js`; React hears
+when a card is held, begins to move and is dropped, never in between.
+
+- **The first hold can go straight into a drag.** The cards that hide themselves are then not
+  out yet; `dropCard` gives them their place under the same card as before.
+- **While Home is edited** a finger on a card has it at once, so the page scrolls only from
+  beside the cards, or by itself when a card is held near the top or bottom.
+- **Interrupted** (a call, another app, a second finger, Android's back) everybody goes back
+  and nothing is written.
+- **Do not make a card's gesture again while it is on the page, and do not move its holder in
+  the tree.** A finger that is down is then lost.
+- **Buttons over a card** are `MarkButton`, not `Pressable`: on Android the card under a
+  Pressable without a colour takes the touch.
+- **"Drag a card to move it"** stands in the row at the top, because no place on a card is
+  free on all of them.
+
+It uses `react-native-gesture-handler`, in the version Expo SDK 54 names. The
+`GestureHandlerRootView` is around Home's cards only, in `WidgetHome.js`. Nothing in a modal
+uses the package: the settings sheet, the exercise list and the page that adds widgets have
+ordinary taps. **A gesture inside a modal needs its own root view there.** The package has
+native code, so a development build from before it stops at start and has to be built again.
+A worktree whose `node_modules` is a junction to another folder does not have the package
+before that folder does; the tests do not need it (`scripts/lib/drawTree.js` stands in).
 
 **The tips** (`src/Utils/homeTips.js`) are chosen when Home is opened and again on another
 day. The first is done when Home has been changed, or its × is tapped. Removing the card is
@@ -377,7 +426,13 @@ real finger, a real sheet or an old phone behaves:
 
 - Holding a card, on Android and iPhone: that a scroll does not start it, and that a button
   under the finger does nothing when it is let go.
-- The wobble with twelve cards on an old phone; that a removed card fades and the rest slide
+- Dragging, on both: that the card stays under the finger, that the page does not scroll with
+  it, that it does near the edges, and that a call or a second finger puts everybody back.
+- The ×, the gear and the handle on Android, also where they reach outside the card.
+- The swipes that are the app's own and not the package's, once each: an exercise row, the
+  rows that are dragged into order, the carousel of reps, and a bottom sheet.
+- The split's fan on Home: a swipe sideways turns it, a hold edits, and never both.
+- The wobble with twelve cards on an old phone, also while one is dragged; that a removed card fades and the rest slide
   up, also after Done.
 - The settings sheet over the cards; the way from it to the exercise list and back on iPhone;
   the search field with the keyboard up; the body figures.

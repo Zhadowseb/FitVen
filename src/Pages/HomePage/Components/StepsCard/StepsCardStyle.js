@@ -13,6 +13,9 @@ export default StyleSheet.create({
     gap: 9,
     minHeight: 44,
   },
+  onBoard: {
+    justifyContent: "center",
+  },
   topRow: {
     flexDirection: "row",
     alignItems: "center",

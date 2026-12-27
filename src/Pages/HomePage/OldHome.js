@@ -4,7 +4,6 @@ import {
   Alert,
   AppState,
   RefreshControl,
-  ScrollView,
   TouchableOpacity,
   View,
   useColorScheme,
@@ -25,7 +24,7 @@ import StepsCard from "./Components/StepsCard/StepsCard";
 import ExploreCarousel from "./Components/ExploreCarousel/ExploreCarousel";
 import FriendsActivity from "@resources/Components/FriendsActivity/FriendsActivity";
 import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
-import { ThemedText, ThemedView } from "@resources/ThemedComponents";
+import { PageScrollView, ThemedText, ThemedView } from "@resources/ThemedComponents";
 import {
   askService,
   gymService,
@@ -454,7 +453,7 @@ export default function OldHome() {
 
   return (
     <ThemedView safe={["top", "left", "right"]} style={styles.container}>
-      <ScrollView
+      <PageScrollView
         style={styles.content}
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
@@ -594,7 +593,7 @@ export default function OldHome() {
         {/* In place of "Last month", for everybody: for somebody new that was
             five times 0 %, and Explore has something to show from day one. */}
         <ExploreCarousel refreshKey={exploreRefreshKey} />
-      </ScrollView>
+      </PageScrollView>
 
       <StatusBar style="auto" />
     </ThemedView>

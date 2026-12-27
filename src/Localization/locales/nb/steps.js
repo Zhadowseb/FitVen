@@ -42,6 +42,19 @@ export default {
     a11yWithTraining:
       "Skritt i dag: {walked} gått pluss {training} fra trening, {total} totalt. Sone: {zone}. Åpne skritt",
   },
+  // The card on the new Home when steps cannot be shown: what is wrong, and what a tap does.
+  off: {
+    never: "Skritt er ikke slått på",
+    allow: "Trykk for å gi tilgang",
+    denied: "Vi kan ikke lese skrittene dine",
+    activity: "Fysisk aktivitet er slått av",
+    missing: "{app} mangler",
+    getIt: "Hent den i Google Play",
+    update: "{app} må oppdateres",
+    openStore: "Åpne Google Play",
+    none: "Ingen skritt de siste 7 dagene",
+    noneFrom: "Ingen skritt fra {app}",
+  },
   periods: {
     day: "Dag",
     week: "Uke",

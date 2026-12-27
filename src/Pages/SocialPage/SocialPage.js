@@ -17,6 +17,7 @@ import TailArrowUpRight from "../../Resources/Icons/UI-icons/TailArrowUpRight";
 import { useAuth } from "../../Contexts/AuthContext";
 import { socialService } from "../../Services";
 import {
+  PageScrollView,
   ThemedButton,
   ThemedConfirmModal,
   ThemedHeader,
@@ -64,6 +65,8 @@ const SocialPage = () => {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
   const navigation = useNavigation();
+  const route = useRoute();
+  const isFromHome = route.params?.fromHome === true;
   const { user } = useAuth();
   const [followCounts, setFollowCounts] = useState({
     followers: 0,
@@ -119,7 +122,7 @@ const SocialPage = () => {
     navigation.navigate("SocialUserListPage");
   };
 
-  const closeRelationshipModal = () => {
+  const clearRelationshipModal = () => {
     setActiveRelationshipType(null);
     setRelationshipProfiles([]);
     setRelationshipError("");
@@ -135,11 +138,28 @@ const SocialPage = () => {
     closeReport();
   };
 
+  // From the card on Home the list is all that was asked for, so closing it is
+  // the way back to Home, and a profile takes this page's place.
+  const closeRelationshipModal = () => {
+    clearRelationshipModal();
+
+    if (isFromHome) {
+      navigation.goBack();
+    }
+  };
+
   // A follower's or a followed person's name opens their profile. The list
   // closes first, so the profile is not opened underneath it.
   const openRelationshipProfile = (relationshipProfile) => {
-    closeRelationshipModal();
-    navigation.navigate("PublicProfilePage", { userId: relationshipProfile.id });
+    const params = { userId: relationshipProfile.id };
+
+    clearRelationshipModal();
+
+    if (isFromHome) {
+      navigation.replace("PublicProfilePage", params);
+    } else {
+      navigation.navigate("PublicProfilePage", params);
+    }
   };
 
   const loadRelationshipProfiles = async (relationshipType) => {
@@ -188,7 +208,6 @@ const SocialPage = () => {
 
   // Opened from a count on your profile: straight into that list, once per
   // arrival - the param is spent so a return to the page does not reopen it.
-  const route = useRoute();
   const requestedList = route.params?.open;
 
   useEffect(() => {
@@ -330,7 +349,7 @@ const SocialPage = () => {
         </ThemedTitle>
       </ThemedHeader>
 
-      <ScrollView
+      <PageScrollView
         style={styles.content}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -392,7 +411,7 @@ const SocialPage = () => {
             </View>
           </ImageBackground>
         </TouchableOpacity>
-      </ScrollView>
+      </PageScrollView>
 
       <ThemedModal
         visible={Boolean(activeRelationshipType)}

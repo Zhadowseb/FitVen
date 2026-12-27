@@ -1,15 +1,17 @@
 import { StatusBar } from "expo-status-bar";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import Animated from "react-native-reanimated";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AppState,
   BackHandler,
   RefreshControl,
-  ScrollView,
   TouchableOpacity,
   View,
   useColorScheme,
   useWindowDimensions,
 } from "react-native";
-import { NavigationContext, useFocusEffect, useNavigation } from "@react-navigation/native";
+import { NavigationContext, useFocusEffect, useNavigation, useRoute } from "@react-navigation/native";
 import { useTranslation } from "@localization";
 
 import styles from "./HomePageStyle";
@@ -25,8 +27,10 @@ import AddWidgetPage from "./Widgets/AddWidgetPage/AddWidgetPage";
 import { CardSettings } from "./Widgets/CardSettings";
 import EditBar from "./Widgets/Editing/EditBar";
 import EditHeader from "./Widgets/Editing/EditHeader";
+import useCardDrag from "./Widgets/Editing/useCardDrag";
 import HomeBoard from "./Widgets/HomeBoard/HomeBoard";
 import { useAuth } from "@contexts/AuthContext";
+import { useRoomForWorkoutBar, useWorkoutBarInset } from "@contexts/WorkoutBarInsetContext";
 import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
 import { ThemedText, ThemedView } from "@resources/ThemedComponents";
 import ChangeGymSheet from "@resources/Components/ChangeGymSheet/ChangeGymSheet";
@@ -51,6 +55,8 @@ export default function WidgetHome() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
   const navigation = useNavigation();
+  // The settings ask for Home to be edited (EditHomeTile).
+  const isAskedToEdit = Boolean(useRoute().params?.edit);
   const { width, height: windowHeight } = useWindowDimensions();
   const { user } = useAuth();
   const userId = user?.id ?? null;
@@ -68,11 +74,16 @@ export default function WidgetHome() {
   const layoutRef = useRef(null);
   const isEditingRef = useRef(false);
   const wasEdited = useRef(false);
-  const scrollRef = useRef(null);
-  // `y` is where the page is scrolled to, `height` what is seen of it, `top` where the
-  // cards begin on it, and `covered` what a sheet hides of the bottom.
-  const page = useRef({ y: 0, height: 0, top: 0, covered: 0 }).current;
+  const drag = useCardDrag();
+  // What the floating bar of a workout in progress covers of the page.
+  const workoutBar = useWorkoutBarInset();
+  const { scrollRef } = drag;
+  // `height` is what is seen of the page, `top` where the cards begin on it, and `covered`
+  // what a sheet hides of the bottom. Where it is scrolled to is drag.v.scrollY.
+  const page = useRef({ height: 0, top: 0, covered: 0 }).current;
   const [sheetHeight, setSheetHeight] = useState(0);
+  const [isPlaced, setIsPlaced] = useState(false);
+  const handlePlaced = useCallback(() => setIsPlaced(true), []);
   // The group the page that adds widgets opens on, or null while it is closed.
   const [adding, setAdding] = useState(null);
   const { tip, choose: chooseTip, finish: finishTip, restart: restartTips } = useHomeTip({
@@ -85,7 +96,7 @@ export default function WidgetHome() {
 
   const scroll = useMemo(() => {
     // The row at the top lies over the page, so the cards are seen from under it.
-    const seen = () => page.y + HEADER_HEIGHT - page.top;
+    const seen = () => drag.v.scrollY.value + HEADER_HEIGHT - page.top;
     const to = (y) =>
       setTimeout(
         () =>
@@ -108,7 +119,7 @@ export default function WidgetHome() {
         const y = scrollToCard(rect, {
           scrollY: seen(),
           height: page.height - HEADER_HEIGHT,
-          covered: Math.max(BAR_HEIGHT, page.covered),
+          covered: Math.max(BAR_HEIGHT + drag.v.lift.value, page.covered),
         });
 
         if (y !== null) {
@@ -116,13 +127,19 @@ export default function WidgetHome() {
         }
       },
     };
-  }, [page]);
+  }, [drag, page, scrollRef]);
 
   const editing = useHomeEditing({
     boardRef,
+    drag,
     scroll,
-    keep: (next) => {
+    keep: (next, isDone) => {
       setKept({ userId, layout: next });
+
+      if (!isDone) {
+        return;
+      }
+
       homeLayoutService.saveHomeLayout(next, { userId });
       wasEdited.current = true;
     },
@@ -140,7 +157,7 @@ export default function WidgetHome() {
       }
     },
   });
-  const { end, isOn: isEditing, settingsOf, whenIdle } = editing;
+  const { end, start: startEditing, isOn: isEditing, settingsOf, whenIdle } = editing;
 
   isEditingRef.current = isEditing;
 
@@ -156,7 +173,38 @@ export default function WidgetHome() {
   // Another tab, or another screen on top: it is over, as with Done.
   useFocusEffect(useCallback(() => end, [end]));
 
+  // What takes the settings' request off again, for as long as there is one. A ref: only
+  // leaving Home may run it, not a new `navigation`.
+  const forgetRef = useRef(null);
+
+  forgetRef.current = isAskedToEdit ? () => navigation.setParams({ edit: undefined }) : null;
+
+  // Left again before the cards were there: the next visit is an ordinary one.
+  useFocusEffect(useCallback(() => () => forgetRef.current?.(), []));
+
   useEffect(() => {
+    if (!isAskedToEdit || !isPlaced || !hasLayout || !boardRef.current) {
+      return;
+    }
+
+    // Once, or it would begin again the next time Home is drawn from the start.
+    forgetRef.current?.();
+    drag.v.scrollY.value = 0;
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+
+    // Without a card there is nothing to mark, and the box that adds one is all there is.
+    if (boardRef.current.rects.length > 0) {
+      startEditing(null, { stay: true });
+    }
+  }, [drag, hasLayout, isAskedToEdit, isPlaced, scrollRef, startEditing]);
+
+  useEffect(() => {
+    drag.v.lift.value = workoutBar;
+  }, [drag, workoutBar]);
+
+  useEffect(() => {
+    drag.setActive(isEditing);
+
     if (!isEditing) {
       return undefined;
     }
@@ -165,9 +213,18 @@ export default function WidgetHome() {
       end();
       return true;
     });
+    // A phone may keep a finger's touch when a call or another app comes in front.
+    const away = AppState.addEventListener("change", (state) => {
+      if (state !== "active") {
+        drag.stop();
+      }
+    });
 
-    return () => subscription.remove();
-  }, [end, isEditing]);
+    return () => {
+      subscription.remove();
+      away.remove();
+    };
+  }, [drag, end, isEditing]);
 
   // A button on a card is let go of after the hold that started the editing.
   const calmNavigation = useMemo(
@@ -188,6 +245,8 @@ export default function WidgetHome() {
     start: whenIdle(start),
     onCheer: whenIdle(data.onCheer),
     onChooseCentre: whenIdle(() => setIsChoosingCentre(true)),
+    // A card without its exercise, tapped: where it is chosen.
+    onChooseExercise: whenIdle(editing.openSettings),
     onCloseTip: whenIdle((name) => {
       editing.settle();
       finishTip(name);
@@ -202,6 +261,18 @@ export default function WidgetHome() {
       }
     }),
   };
+
+  // PageScrollView's own room, on a scroller the drag can move.
+  const room = useRoomForWorkoutBar(
+    useMemo(
+      () => [
+        styles.contentContainer,
+        styles.fill,
+        isEditing && { paddingBottom: 28 + Math.max(BAR_HEIGHT, sheetHeight) },
+      ],
+      [isEditing, sheetHeight]
+    )
+  );
 
   const showOverSheet = (covered) => {
     // From the bottom of the screen; the page ends above the menu.
@@ -243,106 +314,111 @@ export default function WidgetHome() {
         style={styles.content}
         onLayout={({ nativeEvent }) => {
           page.height = nativeEvent.layout.height;
+          drag.v.height.value = nativeEvent.layout.height;
           page.bottom = nativeEvent.layout.y + nativeEvent.layout.height;
         }}
       >
-        <ScrollView
-          ref={scrollRef}
-          style={styles.content}
-          contentContainerStyle={[
-            styles.contentContainer,
-            styles.fill,
-            isEditing && { paddingBottom: 28 + Math.max(BAR_HEIGHT, sheetHeight) },
-          ]}
-          onScroll={({ nativeEvent }) => {
-            page.y = nativeEvent.contentOffset.y;
-          }}
-          scrollEventThrottle={16}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              enabled={!isEditing}
-              refreshing={data.isRefreshing}
-              onRefresh={data.refresh}
-              tintColor={theme.primary}
-              colors={[theme.primary]}
-              progressBackgroundColor={theme.cardBackground}
-            />
-          }
-        >
-          {/* Keeps its place under the row that says Home is being edited. */}
-          <View
-            pointerEvents={isEditing ? "none" : "auto"}
-            accessibilityElementsHidden={isEditing}
-            importantForAccessibility={isEditing ? "no-hide-descendants" : "auto"}
-            style={isEditing && styles.away}
-          >
-            <GreetingHeader
-              unreadNotificationCount={data.unreadNotificationCount}
-              onOpenNotifications={() =>
-                navigation.navigate("NotificationHistoryPage", {
-                  markNotificationsRead: true,
-                  notificationHistoryOpenId: Date.now(),
-                })
-              }
-              onOpenProfile={() => navigation.navigate("ProfilePage")}
-              displayName={
-                currentUser?.displayName ??
-                user?.user_metadata?.display_name ??
-                user?.email?.split("@")[0] ??
-                null
-              }
-              avatarUrl={currentUser?.avatarUrl ?? null}
-              askBar={data.askEnabled ? <AskBar style={styles.askBar} showMic={false} /> : null}
-            />
-          </View>
-
-          <BackgroundPostBar />
-
-          {error ? (
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel={`${error} ${t("home.retry")}`}
-              activeOpacity={0.85}
-              onPress={data.retry}
-              style={[
-                styles.errorBanner,
-                {
-                  backgroundColor: withAlpha(theme.danger, 0.12),
-                  borderColor: withAlpha(theme.danger, 0.4),
-                },
-              ]}
-            >
-              <ThemedText style={styles.errorText} setColor={theme.danger}>
-                {error}
-              </ThemedText>
-              <ThemedText style={styles.errorRetry} setColor={theme.danger}>
-                {t("home.retry")}
-              </ThemedText>
-            </TouchableOpacity>
-          ) : null}
-
-          <View
-            onLayout={({ nativeEvent }) => {
-              page.top = nativeEvent.layout.y;
+        {/* Around the cards only: nothing else in the app is under these gestures. */}
+        <GestureHandlerRootView style={styles.content}>
+          <Animated.ScrollView
+            ref={scrollRef}
+            style={styles.content}
+            contentContainerStyle={room}
+            onScroll={drag.onScroll}
+            onContentSizeChange={(_width, height) => {
+              drag.v.content.value = height;
             }}
-            style={styles.fill}
-          >
-            <NavigationContext.Provider value={calmNavigation}>
-              <HomeBoard
-                layout={layout}
-                home={home}
-                editing={editing}
-                boardRef={boardRef}
-                onAdd={() => setAdding("social")}
+            scrollEventThrottle={16}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                enabled={!isEditing}
+                refreshing={data.isRefreshing}
+                onRefresh={data.refresh}
+                tintColor={theme.primary}
+                colors={[theme.primary]}
+                progressBackgroundColor={theme.cardBackground}
               />
-            </NavigationContext.Provider>
-          </View>
-        </ScrollView>
+            }
+          >
+            {/* Keeps its place under the row that says Home is being edited. */}
+            <View
+              pointerEvents={isEditing ? "none" : "auto"}
+              accessibilityElementsHidden={isEditing}
+              importantForAccessibility={isEditing ? "no-hide-descendants" : "auto"}
+              style={isEditing && styles.away}
+            >
+              <GreetingHeader
+                unreadNotificationCount={data.unreadNotificationCount}
+                onOpenNotifications={() =>
+                  navigation.navigate("NotificationHistoryPage", {
+                    markNotificationsRead: true,
+                    notificationHistoryOpenId: Date.now(),
+                  })
+                }
+                onOpenProfile={() => navigation.navigate("ProfilePage")}
+                displayName={
+                  currentUser?.displayName ??
+                  user?.user_metadata?.display_name ??
+                  user?.email?.split("@")[0] ??
+                  null
+                }
+                avatarUrl={currentUser?.avatarUrl ?? null}
+                askBar={data.askEnabled ? <AskBar style={styles.askBar} showMic={false} /> : null}
+              />
+            </View>
+
+            <BackgroundPostBar />
+
+            {error ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`${error} ${t("home.retry")}`}
+                activeOpacity={0.85}
+                onPress={data.retry}
+                style={[
+                  styles.errorBanner,
+                  {
+                    backgroundColor: withAlpha(theme.danger, 0.12),
+                    borderColor: withAlpha(theme.danger, 0.4),
+                  },
+                ]}
+              >
+                <ThemedText style={styles.errorText} setColor={theme.danger}>
+                  {error}
+                </ThemedText>
+                <ThemedText style={styles.errorRetry} setColor={theme.danger}>
+                  {t("home.retry")}
+                </ThemedText>
+              </TouchableOpacity>
+            ) : null}
+
+            <View
+              onLayout={({ nativeEvent }) => {
+                page.top = nativeEvent.layout.y;
+                drag.v.top.value = nativeEvent.layout.y;
+              }}
+              style={styles.fill}
+            >
+              <NavigationContext.Provider value={calmNavigation}>
+                <HomeBoard
+                  layout={layout}
+                  home={home}
+                  editing={editing}
+                  drag={drag}
+                  boardRef={boardRef}
+                  onPlaced={handlePlaced}
+                  onAdd={() => setAdding("social")}
+                />
+              </NavigationContext.Provider>
+            </View>
+          </Animated.ScrollView>
+        </GestureHandlerRootView>
 
         {isEditing ? <EditHeader onDone={end} /> : null}
         <EditBar
           isOn={isEditing}
+          lift={workoutBar}
           note={editing.note}
           snap={layout?.snap !== false}
           onUndo={editing.undo}

@@ -7,6 +7,7 @@ import { cardName } from "@utils/homeCardTexts";
 import {
   addCard,
   changeCard,
+  dropCard,
   removeCard,
   resizeCard,
   setSnapping,
@@ -21,13 +22,14 @@ const OFF = { isOn: false, isHeld: false, chosen: null };
  * Editing Home. Holding a card marks all of them, and the one that was held is chosen;
  * every change is kept at once, and Done only stops marking them.
  *
- * `boardRef` is where the cards stand (HomeBoard). `keep(layout)` puts a changed layout
- * on the page and writes it down. `scroll` is { follow(points), show(rect) }. `onAdded(kind)`
+ * `boardRef` is where the cards stand (HomeBoard). `keep(layout, isDone)` puts a changed
+ * layout on the page, and writes it down when it is done. `scroll` is { follow(points), show(rect) }. `onAdded(kind)`
  * is told about a new card and `onEnd()` that it is over.
  *
- * Dragging is not here yet. It is one more way to change the board, beside `step`.
+ * `drag` is useCardDrag: it says when a card is held, lifted and dropped. Until the drop
+ * nothing is written, and a drag that is interrupted has changed nothing.
  */
-export default function useHomeEditing({ boardRef, keep, scroll, onAdded, onEnd }) {
+export default function useHomeEditing({ boardRef, drag, keep, scroll, onAdded, onEnd }) {
   const { t } = useTranslation();
   const [mode, setMode] = useState(OFF);
   const [isMoving, setIsMoving] = useState(false);
@@ -91,9 +93,9 @@ export default function useHomeEditing({ boardRef, keep, scroll, onAdded, onEnd 
       lift.current = null;
       setMode({ isOn: true, isHeld, chosen });
     };
-    const put = (next) => {
+    const put = (next, isDone = true) => {
       boardRef.current = { ...board(), ...next };
-      now().keep(next.layout);
+      now().keep(next.layout, isDone);
     };
     const show = (id) => {
       const rect = board()?.rects.find((one) => one.id === id);
@@ -117,11 +119,17 @@ export default function useHomeEditing({ boardRef, keep, scroll, onAdded, onEnd 
           follow(board().closed, board().rects);
         }
       },
-      /** From a tip or a screen reader, without a finger on a card. */
-      start(id = null) {
+      /**
+       * From a tip, a screen reader or the settings, without a finger on a card. With
+       * `stay` the page does not follow the cards as the hidden ones come out.
+       */
+      start(id = null, { stay = false } = {}) {
         if (board()) {
           mark(id);
-          follow(board().closed, board().rects);
+
+          if (!stay) {
+            follow(board().closed, board().rects);
+          }
         }
       },
       choose(id) {
@@ -135,6 +143,7 @@ export default function useHomeEditing({ boardRef, keep, scroll, onAdded, onEnd 
         }
 
         isOnRef.current = false;
+        drag.stop();
         settle();
         setMode(OFF);
         setSettingsOf(null);
@@ -208,11 +217,12 @@ export default function useHomeEditing({ boardRef, keep, scroll, onAdded, onEnd 
           }
         );
       },
-      resize(id) {
+      /** Its next size, or that size while the handle is still held (`isDone` false). */
+      resize(id, size = null, isDone = true) {
         const item = board()?.layout.items.find((one) => one.id === id);
-        const step = item ? nextSize(item) : null;
+        const step = size ?? (item ? nextSize(item) : null);
 
-        if (step === null) {
+        if (!item || step === null) {
           return;
         }
 
@@ -229,8 +239,11 @@ export default function useHomeEditing({ boardRef, keep, scroll, onAdded, onEnd 
 
         settle();
         lift.current.narrowX = done.narrowX;
-        put(done.board);
-        show(id);
+        put(done.board, isDone);
+
+        if (isDone) {
+          show(id);
+        }
       },
       step(id, direction) {
         const next = board() && stepCard(board(), id, direction);
@@ -270,10 +283,75 @@ export default function useHomeEditing({ boardRef, keep, scroll, onAdded, onEnd 
         }
       },
       openSettings(id) {
-        actions.current.choose(id);
+        if (isOnRef.current) {
+          actions.current.choose(id);
+        }
+
         setSettingsOf(id);
       },
       closeSettings: () => setSettingsOf(null),
+    };
+
+    const { hold, release, resize, choose } = actions.current;
+    // The board as it was when the handle was taken.
+    let before = null;
+
+    drag.handlers.current = {
+      hold,
+      release(id) {
+        if (now().mode.isHeld) {
+          release();
+        } else {
+          choose(id);
+        }
+      },
+      lift(id) {
+        lift.current = null;
+        say(null);
+        setMode((mode) => (mode.isOn ? { ...mode, chosen: id } : mode));
+      },
+      drop(id, rects) {
+        if (!isOnRef.current || !board()) {
+          return;
+        }
+
+        const wasHeld = now().mode.isHeld;
+        const next = dropCard(board(), id, rects);
+
+        put(next);
+
+        if (wasHeld) {
+          setMode((mode) => ({ ...mode, isHeld: false }));
+          follow(rects, next.rects);
+        }
+      },
+      giveUp() {
+        if (isOnRef.current && now().mode.isHeld) {
+          release();
+        }
+      },
+      resizeTo(step) {
+        before = before ?? { board: board(), lift: lift.current };
+        resize(now().mode.chosen, step, false);
+      },
+      resized(isDone) {
+        const was = before;
+
+        before = null;
+
+        if (!was) {
+          return;
+        }
+
+        if (isDone) {
+          put(board());
+          show(now().mode.chosen);
+        } else {
+          lift.current = was.lift;
+          put(was.board, false);
+        }
+      },
+      nextSize: () => resize(now().mode.chosen),
     };
   }
 

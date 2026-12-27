@@ -7,15 +7,22 @@ export const HOLD_MS = 500;
 
 // The cards rock while Home is edited: degrees to each side, and how long there and back
 // takes, different from card to card. The edge moves about 1.5 points on both widths.
-// `restWhileDragging` is for when a card can be dragged: the others then stand still
-// until it is let go. Not settled before it has been measured on an old phone.
+// `restWhileDragging` makes the others stand still while one is dragged: the first thing
+// to try if an old phone cannot keep up.
 export const WOBBLE = {
   half: 1.1,
   wide: 0.55,
   shortest: 280,
   longest: 340,
-  restWhileDragging: true,
+  restWhileDragging: false,
 };
+
+/** How far a finger moves, in all, before a card follows it. Less than that is a tap. */
+export const MOVE_SLOP = 6;
+/** Points a frame the page scrolls with a card at its very edge. */
+export const EDGE_SPEED = 11;
+/** How much larger than the card the layer with its buttons is, on each side. */
+export const MARKS_ROOM = 36;
 
 /** How long an edit is offered to be undone. */
 export const UNDO_MS = 6000;
@@ -49,6 +56,18 @@ export function wobbleOf(id, wide) {
 export function turnAt(ms, { swing, period, phase }) {
   "worklet";
   return swing * Math.sin(2 * Math.PI * (ms / period + phase));
+}
+
+/** Where each card stands, by its id. */
+export function placesOf(rects) {
+  "worklet";
+  const places = {};
+
+  for (const { id, x, y } of rects) {
+    places[id] = { x, y };
+  }
+
+  return places;
 }
 
 /** The field around a chosen card. A card from edge to edge has its lines inside. */

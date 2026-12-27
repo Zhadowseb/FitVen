@@ -293,7 +293,11 @@ async function compareWithTheApp(what) {
     all.withoutRecord.map((row) => [row.name, row.status]),
     [["Biceps Curl", "noRecord"]]
   );
-  // Home holds one estimated 1RM, so a record there takes nothing from it.
+  // Several of each, and a record does not stand in the way of a 1RM of the same lift.
+  assert.deepStrictEqual(
+    statuses(choose({ kind: "orm", onHome: [{ kind: "orm", exercise: " squat" }, { kind: "orm", exercise: "Deadlift" }], chosen: "Deadlift" })),
+    { "Bench Press": "free", Deadlift: "chosen", "Overhead Press": "free", Squat: "onHome" }
+  );
   assert.strictEqual(
     statuses(choose({ kind: "orm", onHome: [{ kind: "pr", exercise: "Squat" }] })).Squat,
     "free"

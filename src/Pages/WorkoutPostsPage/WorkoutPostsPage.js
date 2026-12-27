@@ -1,7 +1,6 @@
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useMemo, useState } from "react";
 import {
-  FlatList,
   RefreshControl,
   TouchableOpacity,
   View,
@@ -23,6 +22,7 @@ import Social from "../../Resources/Icons/UI-icons/Social";
 import TailArrowUpRight from "../../Resources/Icons/UI-icons/TailArrowUpRight";
 import WorkoutSummaryCard from "../FeedPage/Components/WorkoutSummaryCard/WorkoutSummaryCard";
 import {
+  PageFlatList,
   ThemedBottomSheet,
   ThemedConfirmModal,
   ThemedHeader,
@@ -295,7 +295,7 @@ export default function WorkoutPostsPage() {
         </View>
       </ThemedHeader>
 
-      <FlatList
+      <PageFlatList
         data={visiblePosts}
         keyExtractor={(post) => post.id}
         renderItem={renderItem}

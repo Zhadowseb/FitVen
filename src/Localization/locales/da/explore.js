@@ -23,7 +23,7 @@ export default {
     emptyBody: "Udvalgte programmer kommer her, så du kan følge dem, som de er.",
   },
   customExercises: {
-    title: "Custom made exercises",
+    title: "Brugernes øvelser",
     emptyTitle: "Ingen delte øvelser endnu",
     emptyBody: "Når folk deler de øvelser, de selv har lavet, kan du finde dem her og tilføje dem til dine egne.",
   },

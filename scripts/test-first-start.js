@@ -222,6 +222,18 @@ function stubEverything() {
     "react-native-safe-area-context": { useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) },
     "react-native-keyboard-controller": { KeyboardProvider: pass, KeyboardAvoidingView: "View" },
     "expo-status-bar": { StatusBar: "StatusBar" },
+    "react-native-reanimated": new Proxy(
+      {
+        __esModule: true,
+        default: {
+          View: "Animated.View",
+          Text: "Animated.Text",
+          ScrollView: "Animated.ScrollView",
+          createAnimatedComponent: (type) => type,
+        },
+      },
+      { get: (target, key) => target[key] ?? inert }
+    ),
     "expo-screen-orientation": { OrientationLock: {}, lockAsync: async () => {} },
     "expo-constants": { __esModule: true, default: {
         get nativeApplicationVersion() {

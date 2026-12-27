@@ -40,6 +40,19 @@ export default {
     a11yWithTraining:
       "Schritte heute: {walked} gegangen plus {training} aus dem Training, insgesamt {total}. Zone {zone}. Schritte öffnen",
   },
+  // The card on the new Home when steps cannot be shown: what is wrong, and what a tap does.
+  off: {
+    never: "Schritte sind nicht aktiviert",
+    allow: "Tippen für Zugriff",
+    denied: "Wir können deine Schritte nicht lesen",
+    activity: "Körperliche Aktivität ist aus",
+    missing: "{app} fehlt",
+    getIt: "Im Play Store laden",
+    update: "{app} braucht ein Update",
+    openStore: "Play Store öffnen",
+    none: "Keine Schritte in den letzten 7 Tagen",
+    noneFrom: "Keine Schritte aus {app}",
+  },
   periods: {
     day: "Tag",
     week: "Woche",

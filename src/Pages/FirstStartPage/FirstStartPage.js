@@ -10,6 +10,7 @@ import LookStep from "./Components/LookStep";
 import StepHeader from "./Components/StepHeader";
 import styles from "./FirstStartPageStyle";
 import { ThemedView } from "@resources/ThemedComponents";
+import { useWorkoutBarInset } from "@contexts/WorkoutBarInsetContext";
 import { firstStartService, gymService } from "@services";
 import { GYM_STEP, HOME_STEP, LOOK_STEP } from "@utils/firstStart";
 import { DEFAULT_START_LAYOUT } from "@utils/homeStartLayouts";
@@ -30,6 +31,7 @@ export default function FirstStartPage({
   note = null,
 }) {
   const { steps } = start;
+  const workoutBarInset = useWorkoutBarInset();
   const [step, setStep] = useState(start.step);
   const [gymId, setGymId] = useState(start.gymId);
   // The one of that id. Only its name is shown, so not knowing it stops nothing.
@@ -161,7 +163,8 @@ export default function FirstStartPage({
 
   return (
     <KeyboardProvider>
-      <ThemedView style={styles.page}>
+      {/* Only when it is looked at from the profile can a workout's bar lie over it. */}
+      <ThemedView style={[styles.page, workoutBarInset > 0 && { paddingBottom: workoutBarInset }]}>
         <StepHeader
           index={index}
           note={note}

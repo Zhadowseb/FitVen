@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Platform, StyleSheet, View, useColorScheme } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useWorkoutBarInset } from "@contexts/WorkoutBarInsetContext";
 import { Colors } from "../../GlobalStyling/colors";
 import Checkmark from "../../Icons/UI-icons/Checkmark";
 import ThemedText from "../../ThemedComponents/ThemedText";
@@ -14,7 +15,8 @@ import ThemedText from "../../ThemedComponents/ThemedText";
 // Not for errors that need an answer - those stay on the screen that failed.
 
 const DEFAULT_DURATION_MS = 2600;
-// Just above the bottom navigation, which sits under every signed-in screen.
+// Just above the bottom navigation, which sits under every signed-in screen,
+// and above the workout bar floating on it when there is one.
 const ABOVE_NAVIGATION = 92;
 
 let listener = null;
@@ -33,6 +35,7 @@ export default function ToastHost() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
   const insets = useSafeAreaInsets();
+  const workoutBarInset = useWorkoutBarInset();
   const [toast, setToast] = useState(null);
   const progress = useRef(new Animated.Value(0)).current;
   const hideTimerRef = useRef(null);
@@ -65,7 +68,7 @@ export default function ToastHost() {
   }
 
   return (
-    <View pointerEvents="none" style={[styles.host, { bottom: insets.bottom + ABOVE_NAVIGATION }]}>
+    <View pointerEvents="none" style={[styles.host, { bottom: insets.bottom + ABOVE_NAVIGATION + workoutBarInset }]}>
       <Animated.View
         accessibilityLiveRegion="polite"
         style={[
