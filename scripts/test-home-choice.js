@@ -331,6 +331,47 @@ async function keeping() {
   await layouts.deleteHomeLayout(me);
   assert.deepEqual([...phone.keys()], ["fitven.home.layout.account-b"]);
 
+  // When it was changed: by somebody, never by the app, and each change anew.
+  const { now } = Date;
+  const at = (ms) => (Date.now = () => ms);
+  const load = (whose = me) => quietly(() => layouts.loadHomeLayout({ ...whose, width: 360 }));
+
+  try {
+    at(1000);
+    assert.ok(!("changedAt" in (await load())), "shown by the app");
+    assert.equal(await layouts.chooseStartLayout("standard", me), "kept");
+    assert.deepEqual([(await load()).picked, "changedAt" in (await load())], [true, false]);
+    await layouts.saveHomeLayout(await load(), me);
+    assert.deepEqual([(await load()).picked, (await load()).changedAt], [undefined, 1000]);
+    at(2000);
+    assert.equal((await load()).changedAt, 1000, "reading is no change");
+    await layouts.saveHomeLayout(await load(), me);
+    assert.equal((await load()).changedAt, 2000, "the older time came along in the layout");
+
+    // The phone would not keep it: trying again keeps the time of the change.
+    phoneWorks = false;
+    at(3000);
+    assert.equal(await quietly(() => layouts.saveHomeLayout(only("late"), me)), false);
+    phoneWorks = true;
+    at(9000);
+    assert.equal((await load()).changedAt, 3000);
+    assert.equal(JSON.parse(phone.get("fitven.home.layout.account-a")).changedAt, 3000);
+
+    // One from before this was kept.
+    phone.set("fitven.home.layout.account-a", JSON.stringify(only("old")));
+    assert.deepEqual(await load(), only("old"));
+
+    const { removeCard } = loadAppModule("src/Utils/homeEdits.js");
+    const { toRects } = loadAppModule("src/Utils/homeLayout.js");
+    const kept = { ...only("b"), changedAt: 5 };
+    const board = { layout: kept, rects: toRects(kept, 360), width: 360, text: 1, heights: {} };
+
+    assert.equal(removeCard(board, "b").board.layout.changedAt, 5, "an edit carries it");
+    await layouts.deleteHomeLayout(me);
+  } finally {
+    Date.now = now;
+  }
+
   phoneWorks = false;
   assert.deepEqual(await quietly(() => layouts.loadHomeLayout({ ...me, width: 360 })), startLayout(360));
   assert.equal(await quietly(() => layouts.saveHomeLayout(only("x"), me)), false);

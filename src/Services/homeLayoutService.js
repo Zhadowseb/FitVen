@@ -98,7 +98,8 @@ export async function loadHomeLayout({ userId = null, width }) {
 
   if (waiting) {
     if (waiting.layout) {
-      await saveHomeLayout(waiting.layout, { userId });
+      // Trying again is not another change.
+      await keepChanged(waiting.layout, userId);
       return waiting.layout;
     }
 
@@ -122,10 +123,17 @@ export async function loadHomeLayout({ userId = null, width }) {
   return startLayout(width);
 }
 
-/** Keeps the layout, which somebody has now changed. -> whether it was. Never throws. */
-export async function saveHomeLayout(layout, { userId = null } = {}) {
+/**
+ * Keeps the layout, which somebody has now changed, and when. -> whether it was. Never
+ * throws. Only for a change somebody made: `changedAt` is what tells two phones apart.
+ */
+export function saveHomeLayout(layout, { userId = null } = {}) {
   const { picked: _picked, ...own } = layout;
 
+  return keepChanged({ ...own, changedAt: Date.now() }, userId);
+}
+
+async function keepChanged(own, userId) {
   try {
     await inTurn(userId, async () => {
       const { key } = await readKept(userId);

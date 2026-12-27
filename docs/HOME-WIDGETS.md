@@ -30,6 +30,7 @@ One JSON object per account.
 | `width` | How wide Home was when this was saved. Used only to fit the layout to another width, never to place a card. |
 | `text` | How large the text was when this was saved, 1 to 1.3. Used like `width`, and 1 when missing. |
 | `snap` | Snapping on or off. On when missing. |
+| `changedAt` | When somebody last changed it, in milliseconds by the phone's clock. Missing with `picked`, and on one changed before this was kept. |
 | `items` | The order the cards are read in: top to bottom, then left to right. An empty list is a Home somebody emptied; no layout at all means the start layout. |
 | `id` | Unique in the layout and never reused. |
 | `kind` | What the card shows. |
