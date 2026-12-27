@@ -42,25 +42,9 @@ export default {
   title: "Kalender",
   previousMonth: "Vorheriger Monat",
   nextMonth: "Nächster Monat",
-  changeLayout: "Kalenderansicht ändern",
   unavailable: "Kalender nicht verfügbar",
   couldNotLoadWorkouts: "Workouts konnten nicht geladen werden.",
-  layout: "Ansicht",
-  views: {
-    block: "Block",
-    week: "Woche",
-  },
   workoutsHeading: "Workouts",
-  weekLabel: {
-    thisWeek: "Diese Woche",
-    lastWeek: "Letzte Woche",
-    nextWeek: "Nächste Woche",
-    weekOf: "Woche vom {day}. {month}",
-  },
-  weekRange: {
-    sameMonth: "{start}.–{end}. {month}",
-    twoMonths: "{start}. {startMonth} – {end}. {endMonth}",
-  },
   status: {
     completedRecord: "Abgeschlossen – persönlicher Rekord",
     completed: "Abgeschlossen",
@@ -100,19 +84,6 @@ export default {
   },
   copyFailed: "Workout konnte nicht kopiert werden",
   pleaseTryAgain: "Bitte versuche es erneut.",
-
-  weekView: {
-    restDay: "Ruhetag / nichts geplant",
-    workout: "Workout",
-    completed: "Abgeschlossen",
-    today: "Heute",
-    planned: "Geplant",
-    showAllWorkouts: "Alle {count} Workouts anzeigen",
-    previousWeek: "Vorherige Woche",
-    nextWeek: "Nächste Woche",
-    doneOfTotal: "{done} von {total} erledigt",
-    leftThisWeek: "· noch {count} diese Woche",
-  },
 
   library: {
     title: "Deine Workouts",

@@ -42,25 +42,9 @@ export default {
   title: "Kalender",
   previousMonth: "Föregående månad",
   nextMonth: "Nästa månad",
-  changeLayout: "Ändra kalenderns layout",
   unavailable: "Kalendern är inte tillgänglig",
   couldNotLoadWorkouts: "Passen kunde inte laddas.",
-  layout: "Layout",
-  views: {
-    block: "Block",
-    week: "Vecka",
-  },
   workoutsHeading: "Pass",
-  weekLabel: {
-    thisWeek: "Den här veckan",
-    lastWeek: "Förra veckan",
-    nextWeek: "Nästa vecka",
-    weekOf: "Vecka från {day} {month}",
-  },
-  weekRange: {
-    sameMonth: "{start}–{end} {month}",
-    twoMonths: "{start} {startMonth} – {end} {endMonth}",
-  },
   status: {
     completedRecord: "Genomfört – personligt rekord",
     completed: "Genomfört",
@@ -100,19 +84,6 @@ export default {
   },
   copyFailed: "Passet kunde inte kopieras",
   pleaseTryAgain: "Försök igen.",
-
-  weekView: {
-    restDay: "Vilodag / inget planerat",
-    workout: "Pass",
-    completed: "Genomfört",
-    today: "Idag",
-    planned: "Planerat",
-    showAllWorkouts: "Visa alla {count} pass",
-    previousWeek: "Föregående vecka",
-    nextWeek: "Nästa vecka",
-    doneOfTotal: "{done} av {total} klara",
-    leftThisWeek: "· {count} kvar den här veckan",
-  },
 
   library: {
     title: "Dina pass",

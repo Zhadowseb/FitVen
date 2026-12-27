@@ -42,25 +42,9 @@ export default {
   title: "Kalender",
   previousMonth: "Forrige måned",
   nextMonth: "Neste måned",
-  changeLayout: "Bytt kalendervisning",
   unavailable: "Kalenderen er utilgjengelig",
   couldNotLoadWorkouts: "Kunne ikke laste øktene.",
-  layout: "Visning",
-  views: {
-    block: "Blokk",
-    week: "Uke",
-  },
   workoutsHeading: "Økter",
-  weekLabel: {
-    thisWeek: "Denne uken",
-    lastWeek: "Forrige uke",
-    nextWeek: "Neste uke",
-    weekOf: "Uken fra {day}. {month}",
-  },
-  weekRange: {
-    sameMonth: "{start}.–{end}. {month}",
-    twoMonths: "{start}. {startMonth} – {end}. {endMonth}",
-  },
   status: {
     completedRecord: "Fullført - personlig rekord",
     completed: "Fullført",
@@ -100,19 +84,6 @@ export default {
   },
   copyFailed: "Kunne ikke kopiere økten",
   pleaseTryAgain: "Prøv igjen.",
-
-  weekView: {
-    restDay: "Hviledag / ingenting planlagt",
-    workout: "Økt",
-    completed: "Fullført",
-    today: "I dag",
-    planned: "Planlagt",
-    showAllWorkouts: "Vis alle {count} øktene",
-    previousWeek: "Forrige uke",
-    nextWeek: "Neste uke",
-    doneOfTotal: "{done} av {total} fullført",
-    leftThisWeek: "· {count} igjen denne uken",
-  },
 
   library: {
     title: "Øktene dine",

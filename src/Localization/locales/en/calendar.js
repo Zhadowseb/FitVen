@@ -42,25 +42,9 @@ export default {
   title: "Calendar",
   previousMonth: "Previous month",
   nextMonth: "Next month",
-  changeLayout: "Change calendar layout",
   unavailable: "Calendar unavailable",
   couldNotLoadWorkouts: "Could not load workouts.",
-  layout: "Layout",
-  views: {
-    block: "Block",
-    week: "Week",
-  },
   workoutsHeading: "Workouts",
-  weekLabel: {
-    thisWeek: "This week",
-    lastWeek: "Last week",
-    nextWeek: "Next week",
-    weekOf: "Week of {month} {day}",
-  },
-  weekRange: {
-    sameMonth: "{month} {start} - {end}",
-    twoMonths: "{startMonth} {start} - {endMonth} {end}",
-  },
   status: {
     completedRecord: "Completed - personal record",
     completed: "Completed",
@@ -100,19 +84,6 @@ export default {
   },
   copyFailed: "Could not copy workout",
   pleaseTryAgain: "Please try again.",
-
-  weekView: {
-    restDay: "Rest day / nothing planned",
-    workout: "Workout",
-    completed: "Completed",
-    today: "Today",
-    planned: "Planned",
-    showAllWorkouts: "Show all {count} workouts",
-    previousWeek: "Previous week",
-    nextWeek: "Next week",
-    doneOfTotal: "{done} of {total} done",
-    leftThisWeek: "· {count} left this week",
-  },
 
   library: {
     title: "Your workouts",
