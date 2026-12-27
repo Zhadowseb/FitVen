@@ -87,6 +87,7 @@ behind by accident.
 | `20261009090000_a-like-notifies-the-poster.sql` | yes |
 | `20261010090000_more-catalog-exercises.sql` | yes |
 | `20261011090000_daily-steps.sql` | yes |
+| `20261011100000_the-web-planner-keeps-its-items.sql` | yes |
 | `20261012090000_cheers-from-a-notification.sql` | yes |
 | `20261014090000_a-step-per-exercise.sql` | no |
 | `20261016090000_popular-exercises.sql` | no |
@@ -500,6 +501,22 @@ sequences were behind the ids written by hand, so the file now moves both
 past the highest id first. With it the catalog has 2101 muscle rows, past
 PostgREST's 1000-row cap; apps before 2.17.6 read only the first 1000, so
 the new exercises show no muscles there until the API's max rows is raised.
+
+`20261011100000_the-web-planner-keeps-its-items.sql` was run on 2026-10-09, under
+the name `20261011090000_the-web-planner-keeps-its-items.sql`; it was renamed on
+2026-12-14 because `20261011090000_daily-steps.sql` has the same timestamp. Same
+file, so it does not need to run again. It adds
+`public.web_planner_items`, a shared store for the marketing planner on the
+website's developer panel, which has kept everything in the browser's
+localStorage. One row per post, campaign, release, library entry, week plan or
+setting; `id` is made by the client, so an import can be run again without
+duplicates, and `data` is the item as one jsonb object of at most 64 KB. Admin-only:
+RLS on, four policies that all ask `private.is_admin()`, nothing for anon, and an
+invoker trigger that sets `updated_at`. The app does not read it, so it can run at
+any time; run it after `20261001080000_the-admin-guard-runs-as-its-caller.sql`,
+which it trusts. Safe to run twice. `scripts/test-web-planner-items.js` reads the
+file for RLS, anon, the policies and the trigger; the checks to run afterwards are
+at the bottom of it.
 
 This has not been reconciled with Supabase's own migration tracking
 (`supabase_migrations.schema_migrations`), so `supabase db push` would try to
