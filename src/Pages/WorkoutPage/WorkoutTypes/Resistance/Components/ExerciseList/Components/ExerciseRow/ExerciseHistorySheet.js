@@ -85,7 +85,15 @@ const HistorySession = memo(function HistorySession({ session, isNewest, layout,
         >
           {session.dateLabel}
         </ThemedText>
-        <ThemedText style={styles.dateDetail} setColor={theme.quietText}>
+        {/* One line whatever the font; the words are short enough in Roboto. */}
+        <ThemedText
+          style={styles.dateDetail}
+          setColor={theme.quietText}
+          accessibilityLabel={session.relativeLabelFull}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.85}
+        >
           {session.relativeLabel}
         </ThemedText>
         {/* The weights are shown as they were written (4d): per side says so. */}

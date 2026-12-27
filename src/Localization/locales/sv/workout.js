@@ -15,6 +15,9 @@ export default {
     bestUndated: "Bästa",
     firstTime: "Första gången med den här övningen",
     firstTimeDetail: "Dagens set finns här nästa gång.",
+    daysAgoShort: { one: "{count} dag sen", other: "{count} dagar sen" },
+    weeksAgoShort: { one: "{count} vecka sen", other: "{count} veckor sen" },
+    monthsAgoShort: { one: "{count} mån. sen", other: "{count} mån. sen" },
   },
   // Weight per side or for both sides, on the exercise card.
   weightMode: {

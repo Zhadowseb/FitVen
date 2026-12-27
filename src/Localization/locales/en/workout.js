@@ -15,6 +15,10 @@ export default {
     bestUndated: "Best",
     firstTime: "First time doing this exercise",
     firstTimeDetail: "Today's sets will be here next time.",
+    // Under a date in a narrow column: one short line each.
+    daysAgoShort: { one: "{count} day ago", other: "{count} days ago" },
+    weeksAgoShort: { one: "{count} week ago", other: "{count} weeks ago" },
+    monthsAgoShort: { one: "{count} mo. ago", other: "{count} mo. ago" },
   },
   // Weight per side or for both sides, on the exercise card (4d).
   weightMode: {

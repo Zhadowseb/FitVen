@@ -15,6 +15,9 @@ export default {
     bestUndated: "Meilleur",
     firstTime: "Première fois avec cet exercice",
     firstTimeDetail: "Les séries d'aujourd'hui seront ici la prochaine fois.",
+    daysAgoShort: { one: "il y a {count} jour", other: "il y a {count} jours" },
+    weeksAgoShort: { one: "il y a {count} sem.", other: "il y a {count} sem." },
+    monthsAgoShort: { one: "il y a {count} mois", other: "il y a {count} mois" },
   },
   // Charge par côté ou pour les deux côtés, sur la carte d'exercice (4d).
   weightMode: {

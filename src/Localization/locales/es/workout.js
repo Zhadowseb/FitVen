@@ -15,6 +15,9 @@ export default {
     bestUndated: "Mejor",
     firstTime: "Primera vez con este ejercicio",
     firstTimeDetail: "Las series de hoy estarán aquí la próxima vez.",
+    daysAgoShort: { one: "hace {count} día", other: "hace {count} días" },
+    weeksAgoShort: { one: "hace {count} sem.", other: "hace {count} sem." },
+    monthsAgoShort: { one: "hace {count} mes", other: "hace {count} meses" },
   },
   // Peso por lado o de ambos lados, en la tarjeta del ejercicio (4d).
   weightMode: {
