@@ -549,7 +549,7 @@ function UserScopedDatabaseApp() {
   // twice. Waiting costs one AsyncStorage read on a screen that was already
   // waiting for auth. The language is the same story: without the wait the
   // first screen is painted in English and repainted in Danish a tick later.
-  if (isExportShown || isAuthLoading || isThemeLoading || isLanguageLoading) {
+  if (isAuthLoading || isThemeLoading || isLanguageLoading) {
     return <RestoringSession />;
   }
 
