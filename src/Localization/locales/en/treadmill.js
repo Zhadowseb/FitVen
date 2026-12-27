@@ -9,7 +9,6 @@ export default {
   },
   presets: {
     title: "Intervals",
-    intro: "Pick a ready-made programme, or build your own.",
     back: "Treadmill",
     custom: "Build your own",
     customDetail: "Choose your own sets, speed and rests",
@@ -26,7 +25,7 @@ export default {
     intervals: "Intervals",
     columns: {
       set: "Set",
-      distance: "Dist",
+      distance: "Distance",
       speed: "Speed",
       time: "Time",
     },

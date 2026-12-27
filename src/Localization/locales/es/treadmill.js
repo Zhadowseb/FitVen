@@ -8,7 +8,6 @@ export default {
   },
   presets: {
     title: "Intervalos",
-    intro: "Elige un programa ya hecho o crea el tuyo.",
     back: "Cinta de correr",
     custom: "Crea el tuyo",
     customDetail: "Elige tú las series, la velocidad y los descansos",
@@ -25,7 +24,7 @@ export default {
     intervals: "Intervalos",
     columns: {
       set: "Serie",
-      distance: "Dist",
+      distance: "Distancia",
       speed: "Vel.",
       time: "Tiempo",
     },

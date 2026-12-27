@@ -8,7 +8,6 @@ export default {
   },
   presets: {
     title: "Intervaller",
-    intro: "Välj ett färdigt program eller bygg ditt eget.",
     back: "Löpband",
     custom: "Bygg ditt eget",
     customDetail: "Välj själv set, fart och vila",
@@ -25,7 +24,7 @@ export default {
     intervals: "Intervaller",
     columns: {
       set: "Set",
-      distance: "Dist",
+      distance: "Distans",
       speed: "Fart",
       time: "Tid",
     },

@@ -8,7 +8,6 @@ export default {
   },
   presets: {
     title: "Fractionné",
-    intro: "Choisis un programme tout prêt ou crée le tien.",
     back: "Tapis de course",
     custom: "Crée le tien",
     customDetail: "Choisis toi-même les séries, la vitesse et les pauses",
@@ -25,7 +24,7 @@ export default {
     intervals: "Fractions",
     columns: {
       set: "Série",
-      distance: "Dist",
+      distance: "Distance",
       speed: "Vitesse",
       time: "Temps",
     },

@@ -8,7 +8,6 @@ export default {
   },
   presets: {
     title: "Intervalle",
-    intro: "Wähle ein fertiges Programm oder stell dein eigenes zusammen.",
     back: "Laufband",
     custom: "Eigenes erstellen",
     customDetail: "Sätze, Tempo und Pausen selbst wählen",
@@ -25,7 +24,7 @@ export default {
     intervals: "Intervalle",
     columns: {
       set: "Satz",
-      distance: "Dist",
+      distance: "Strecke",
       speed: "Tempo",
       time: "Zeit",
     },
