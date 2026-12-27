@@ -15,6 +15,7 @@ import {
   normalizeSyncVersion,
 } from "@utils/syncUtils";
 import {
+  DAY_CLOUD_TABLE,
   WORKOUT_TYPE_INSTANCE_CLOUD_SYNC_SELECT,
   WORKOUT_TYPE_INSTANCE_CLOUD_TABLE,
   ackCloudDeletionCascade,
@@ -40,6 +41,7 @@ import {
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
+import { loadRowsToMatch, sendPlaceAgain, settleParent } from "./takenCloudRows";
 import { loadQueuedDeletes, loadRowsUnder } from "./ownDeletes";
 import { syncDaysWithCloud } from "./daySync";
 
@@ -142,6 +144,7 @@ export async function uploadDirtyWorkoutTypeInstances(
     // Built inside the request so a retry without started_from rebuilds both.
     const syncResult = await startedFromColumn.withFallback(() =>
       syncDirtyLocalRowToCloud({
+        db,
         tableName: WORKOUT_TYPE_INSTANCE_CLOUD_TABLE,
         selectColumns: startedFromColumn.selectColumns(
           WORKOUT_TYPE_INSTANCE_CLOUD_SYNC_SELECT
@@ -249,11 +252,16 @@ async function reconcileWorkoutTypeInstancesFromCloud(db, userId) {
   });
 
   const [localWorkouts, localDays] = await Promise.all([
-    programRepository.getWorkoutsForCloudSync(db),
+    loadRowsToMatch(db, {
+      tableName: WORKOUT_TYPE_INSTANCE_CLOUD_TABLE,
+      cloudRows: cloudWorkouts,
+      load: () => programRepository.getWorkoutsForCloudSync(db),
+    }),
     programRepository.getDaysForCloudSync(db),
   ]);
   const queuedDeletes =
     await programRepository.getQueuedWorkoutTypeInstanceDeletes(db);
+  const localDaysById = new Map(localDays.map((day) => [day.day_id, day]));
   const localDaysByCloudId = new Map();
   const localWorkoutsByCloudId = new Map();
   const localWorkoutsBySyncId = new Map();
@@ -323,7 +331,7 @@ async function reconcileWorkoutTypeInstancesFromCloud(db, userId) {
         null
       );
       const cloudDayId = normalizeOptionalInteger(cloudWorkout.cloud_day_id, null);
-      const parentDay = localDaysByCloudId.get(cloudDayId);
+      let parentDay = localDaysByCloudId.get(cloudDayId);
       const comparableCloudWorkout =
         getComparableWorkoutTypeInstanceSnapshot(cloudWorkout);
 
@@ -359,7 +367,7 @@ async function reconcileWorkoutTypeInstancesFromCloud(db, userId) {
         continue;
       }
 
-      const localWorkout =
+      let localWorkout =
         localWorkoutsByCloudId.get(cloudWorkoutTypeInstanceId) ??
         localWorkoutsBySyncId.get(cloudSyncId) ??
         acceptLocalIdMatch(localWorkoutsByRemoteLocalId.get(localWorkoutTypeInstanceId), cloudSyncId) ??
@@ -395,6 +403,19 @@ async function reconcileWorkoutTypeInstancesFromCloud(db, userId) {
 
         continue;
       }
+
+      // The parent it has here, not always the one the cloud says.
+      const cloudParent = parentDay;
+
+      ({ parent: parentDay, localRow: localWorkout } = await settleParent(db, {
+        tableName: WORKOUT_TYPE_INSTANCE_CLOUD_TABLE,
+        parentTableName: DAY_CLOUD_TABLE,
+        localRow: localWorkout,
+        cloudRow: cloudWorkout,
+        ownParent: localDaysById.get(localWorkout?.day_id),
+        cloudParent,
+        isCloudNewer: localWorkout !== null && compareEntitySyncVersions(localWorkout, cloudWorkout) < 0,
+      }));
 
       if (!localWorkout) {
         const result = await programRepository.createWorkoutFromCloud(db, {
@@ -486,6 +507,12 @@ async function reconcileWorkoutTypeInstancesFromCloud(db, userId) {
             startedFrom: comparableCloudWorkout.started_from,
           });
           downloadedCount += applied ? 1 : 0;
+          await sendPlaceAgain(db, {
+            tableName: WORKOUT_TYPE_INSTANCE_CLOUD_TABLE,
+            localRow: localWorkout,
+            parent: parentDay,
+            cloudParent,
+          });
         } else if (
           areComparableWorkoutTypeInstancesEqual(
             comparableLocalWorkout,

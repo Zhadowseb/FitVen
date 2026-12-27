@@ -1,0 +1,399 @@
+#!/usr/bin/env node
+// Two phones, and a cloud row that changed hands between them.
+//
+// An older build could let a new record take over an old one's cloud row. The
+// other phone still has the old record whole, and points at that row. It must
+// not lose it there, nor write it over the newer one: the old record keeps its
+// sync id, gets a cloud row of its own, and takes what lies under it along. The
+// same rule for every synced table (cloudSync/takenCloudRows.js).
+//
+// Real services, a database per phone from the app's own start-up, one
+// in-memory cloud (lib/syncPhones.js). Everything in it is made up.
+
+const assert = require("assert");
+const {
+  cloud, cloudRow, enqueueSync, failNextWrite, fullSync, localNames, openWorkout, programService,
+  rows, seedWorkout, settle, startPhone, usePhone, weightliftingService, writeCount,
+} = require("./lib/syncPhones");
+
+console.info = console.warn = console.error = () => {};
+
+// Ahead of every version the app has handed out: those count on from the last one.
+let clock = Math.floor(Date.now() / 1000) + 100000;
+const now = () => (clock += 100);
+const local = (db, sql, ...params) => db.sqlite.prepare(sql).all(...params);
+const run = (db, sql, ...params) => db.sqlite.prepare(sql).run(...params);
+
+// Parent before child. `taken` is what the newer record holds, `edit` what the
+// person changes on the other phone.
+const LEVELS = [
+  { cloud: "Program", local: "Program", id: "program_id", cloudId: "cloud_program_id", taken: { program_name: "Newer" }, edit: ["program_name", "Edited"] },
+  { cloud: "Mesocycle", local: "Mesocycle", id: "mesocycle_id", cloudId: "cloud_mesocycle_id", taken: { focus: "Newer" }, edit: ["focus", "Edited"] },
+  { cloud: "Microcycle", local: "Microcycle", id: "microcycle_id", cloudId: "cloud_microcycle_id", taken: { focus: "Newer" }, edit: ["focus", "Edited"] },
+  { cloud: "Day", local: "Day", id: "day_id", cloudId: "cloud_day_id", taken: { date: "2031-05-05", cloud_microcycle_id: null }, edit: ["done", 1], pick: "day_id IN (SELECT day_id FROM Workout_Type_Instance WHERE label = 'Workout X')" },
+  { cloud: "workout_type_instance", local: "Workout_Type_Instance", id: "workout_id", cloudId: "cloud_workout_type_instance_id", taken: { label: "Newer", date: "2031-05-05" }, edit: ["label", "Edited"], pick: "label = 'Workout X'" },
+  { cloud: "exercise_instance", local: "Exercise_Instance", id: "exercise_instance_id", cloudId: "cloud_exercise_instance_id", taken: { exercise_name: "Exercise F" }, edit: ["note", "Edited"], pick: "exercise_name = 'Exercise A' AND workout_type_instance_id IN (SELECT workout_id FROM Workout_Type_Instance WHERE label = 'Workout X')" },
+  { cloud: "set", local: "Set", id: "sets_id", cloudId: "cloud_set_id", taken: { weight: 999, set_number: 7 }, edit: ["reps", 7], pick: "exercise_instance_id IN (SELECT e.exercise_instance_id FROM Exercise_Instance e JOIN Workout_Type_Instance w ON w.workout_id = e.workout_type_instance_id WHERE w.label = 'Workout X')" },
+];
+const childOf = (level) => LEVELS[LEVELS.indexOf(level) + 1] ?? null;
+const SYNC_COLUMNS = ["cloud_id", "needs_sync", "last_updated", "sync_version"];
+
+async function sync(name, db, times = 1) {
+  usePhone(name);
+  for (let round = 0; round < times; round += 1) {
+    await fullSync(db).catch((error) => {
+      if (!error.message.includes("no connection")) throw error;
+    });
+    await settle();
+  }
+}
+
+/** What is on the phone, without the bookkeeping of the sync. */
+function contentOf(db, level, syncId) {
+  const [row] = local(db, `SELECT * FROM "${level.local}" WHERE sync_id = ?`, syncId);
+  if (!row) return null;
+  const { [level.cloudId]: _cloudId, ...content } = row;
+  for (const column of Object.keys(content)) {
+    if (SYNC_COLUMNS.includes(column) || column.startsWith("remote_local_")) delete content[column];
+  }
+  return content;
+}
+
+/** A row with everything under it: [{ level, sync_id, parent }], from the phone. */
+function treeOf(db, level, row) {
+  const tree = [];
+  const walk = (current, parent) => {
+    const child = childOf(current);
+    if (!child) return;
+    for (const found of local(db, `SELECT * FROM "${child.local}" WHERE ${child.local === "Exercise_Instance" ? "workout_type_instance_id" : current.id} = ?`, parent[current.id])) {
+      tree.push({ level: child, sync_id: found.sync_id, parent: parent.sync_id, content: contentOf(db, child, found.sync_id) });
+      walk(child, found);
+    }
+  };
+  walk(level, row);
+  return tree;
+}
+
+/** Everything on the phone is in the cloud: once, under the parent it has here. */
+function assertInCloud(db, message) {
+  LEVELS.forEach((level, index) => {
+    const parent = LEVELS[index - 1];
+    for (const row of local(db, `SELECT * FROM "${level.local}"`)) {
+      const found = rows(level.cloud).filter((candidate) => candidate.sync_id === row.sync_id);
+      assert.strictEqual(found.length, 1, `${message}: a ${level.local} is ${found.length} times in the cloud`);
+      assert.strictEqual(row.cloud_id, found[0].id, `${message}: a ${level.local} points at another cloud row`);
+      assert.strictEqual(row[level.cloudId], found[0].id, `${message}: the two columns of a ${level.local} differ`);
+      const parentId = parent && row[parent.local === "Workout_Type_Instance" ? "workout_type_instance_id" : parent.id];
+      if (parentId == null) continue;
+      const [above] = local(db, `SELECT sync_id FROM "${parent.local}" WHERE ${parent.id} = ?`, parentId);
+      assert.strictEqual(
+        rows(parent.cloud).find((candidate) => candidate.id === found[0][parent.cloudId])?.sync_id,
+        above.sync_id,
+        `${message}: a ${level.local} lies under another ${parent.local} in the cloud`
+      );
+    }
+  });
+}
+
+/** Nothing waits, and a round on every phone writes nothing. */
+async function assertAtRest(phones, message) {
+  const before = writeCount();
+  for (const [name, db] of Object.entries(phones)) await sync(name, db, 2);
+  assert.strictEqual(writeCount() - before, 0, `${message}: the phones keep writing`);
+  for (const [name, db] of Object.entries(phones)) {
+    for (const level of LEVELS) {
+      assert.strictEqual(local(db, `SELECT 1 FROM "${level.local}" WHERE needs_sync = 1`).length, 0, `${message}: a ${level.local} still waits on phone ${name}`);
+    }
+  }
+}
+
+/** Two phones with the same program: one workout of two exercises, and a loose workout. */
+async function twoPhones() {
+  cloud.tables = {};
+  failNextWrite(0);
+  seedWorkout({ id: 11, number: 3, date: "2030-01-01", exercises: [[21, "Exercise B", 10], [22, "Exercise C", 5]] });
+  const A = await startPhone();
+  const B = await startPhone();
+  await sync("A", A);
+  await programService.createProgram(A, { programName: "Program X", startDate: "07.01.2030", status: "ACTIVE" });
+  const programId = local(A, "SELECT program_id AS id FROM Program")[0].id;
+  await programService.createMesocycle(A, { programId, weeks: 1, focus: "Focus X", startDate: "07.01.2030" });
+  const [day] = local(A, "SELECT day_id AS id, date FROM Day WHERE microcycle_id IS NOT NULL ORDER BY day_id LIMIT 1");
+  await programService.createWorkoutForDay(A, { date: day.date, dayId: day.id, workoutType: "Resistance", label: "Workout X" });
+  const workoutId = local(A, "SELECT workout_id AS id FROM Workout_Type_Instance WHERE label = 'Workout X'")[0].id;
+  await weightliftingService.addExerciseToWorkout(A, { workoutId, exerciseName: "Exercise A" });
+  await weightliftingService.addExerciseToWorkout(A, { workoutId, exerciseName: "Exercise B" });
+  await settle();
+  await sync("A", A, 2);
+  await sync("B", B, 2);
+  await assertAtRest({ A, B }, "before anything is taken over");
+  return { A, B };
+}
+
+const pick = (db, level) => local(db, `SELECT * FROM "${level.local}" WHERE ${level.pick ?? "1 = 1"} LIMIT 1`)[0];
+
+/** The cloud row of `row` is now a newer record's, as the older build left it. */
+function takeOver(level, row) {
+  const id = row[level.cloudId];
+  Object.assign(cloudRow(level.cloud, id), { ...level.taken, sync_id: `newer-${level.cloud}`, sync_version: now(), last_updated: new Date(clock * 1000).toISOString() });
+  return { id, image: takenImage(level, id) };
+}
+function takenImage(level, id) {
+  const { local_watchers: _watchers, ...row } = cloudRow(level.cloud, id);
+  return JSON.stringify(row);
+}
+
+function editOn(db, level, row, version = now() + 60) {
+  const [column, value] = level.edit;
+  run(db, `UPDATE "${level.local}" SET ${column} = ?, needs_sync = 1, sync_version = ? WHERE ${level.id} = ?`, value, version, row[level.id]);
+}
+
+const cases = {};
+
+for (const level of LEVELS) {
+  for (const edited of [false, true]) {
+    cases[`${level.local} taken over, ${edited ? "edited" : "untouched"} on the other phone`] = async () => {
+      const { B } = await twoPhones();
+      const row = pick(B, level);
+      const newer = takeOver(level, row);
+      if (edited) editOn(B, level, row);
+      const content = contentOf(B, level, row.sync_id);
+      const tree = treeOf(B, level, row);
+
+      for (let round = 1; round <= 3; round += 1) {
+        await sync("B", B);
+        assert.deepStrictEqual(contentOf(B, level, row.sync_id), content, `round ${round}: the old record changed`);
+        assert.deepStrictEqual(treeOf(B, level, row), tree, `round ${round}: what lies under it changed`);
+        assert.strictEqual(takenImage(level, newer.id), newer.image, `round ${round}: the newer record was written to`);
+      }
+      assertInCloud(B, "after three rounds");
+      await assertAtRest({ B }, "after three rounds");
+    };
+  }
+}
+
+// The row's own parent gets a cloud row of its own, while the cloud has a newer
+// copy of the row itself - an edit from a third phone. The edit is taken, and
+// the row still does not follow the cloud to the newer parent.
+for (const level of LEVELS.filter(childOf)) {
+  const child = childOf(level);
+
+  cases[`${child.local} edited elsewhere while its ${level.local} was taken over`] = async () => {
+    const { B } = await twoPhones();
+    const row = pick(B, level);
+    const under = local(B, `SELECT * FROM "${child.local}" WHERE ${level.local === "Workout_Type_Instance" ? "workout_type_instance_id" : level.id} = ?`, row[level.id])[0];
+    const newer = takeOver(level, row);
+    const [column, value] = child.edit;
+    Object.assign(cloudRow(child.cloud, under[child.cloudId]), {
+      [column]: typeof under[column] === "number" && value === 1 ? true : value,
+      sync_version: now() + 30,
+      last_updated: new Date((clock + 30) * 1000).toISOString(),
+    });
+    const tree = treeOf(B, level, row).map(({ sync_id, parent }) => [sync_id, parent]);
+
+    await sync("B", B, 4);
+    assert.strictEqual(String(contentOf(B, child, under.sync_id)[column]), String(value), "the edit did not arrive");
+    assert.deepStrictEqual(treeOf(B, level, row).map(({ sync_id, parent }) => [sync_id, parent]), tree, "a row moved to the newer record");
+    assert.strictEqual(takenImage(level, newer.id), newer.image);
+    assertInCloud(B, "after the edit");
+    await assertAtRest({ B }, "after the edit");
+  };
+}
+
+// Start-up gives a row without a sync id one it makes up, and two phones make
+// up two. That is not another record, even after one of them has edited it.
+for (const level of LEVELS) {
+  for (const empty of ["phone", "cloud", "both"]) {
+    cases[`${level.local} without a sync id: ${empty}`] = async () => {
+      const { A, B } = await twoPhones();
+      const row = pick(B, level);
+      const count = rows(level.cloud).length;
+      if (empty !== "cloud") run(B, `UPDATE "${level.local}" SET sync_id = NULL WHERE ${level.id} = ?`, row[level.id]);
+      if (empty !== "phone") cloudRow(level.cloud, row[level.cloudId]).sync_id = null;
+      const inB = local(B, `SELECT 1 FROM "${level.local}"`).length;
+      await sync("B", B, 2);
+      await sync("A", A, 2);
+      assert.strictEqual(rows(level.cloud).length, count, "doubled in the cloud");
+      assert.strictEqual(local(B, `SELECT 1 FROM "${level.local}"`).length, inB, "doubled on the phone");
+    };
+  }
+
+  cases[`${level.local} with a made-up sync id on each phone, edited on one`] = async () => {
+    const { A, B } = await twoPhones();
+    const row = pick(B, level);
+    const inA = pick(A, level);
+    const before = LEVELS.map((each) => [rows(each.cloud).length, local(B, `SELECT 1 FROM "${each.local}"`).length]);
+    cloudRow(level.cloud, row[level.cloudId]).sync_id = null;
+    cloudRow(level.cloud, row[level.cloudId]).sync_version = 0;
+    run(A, `UPDATE "${level.local}" SET sync_id = 'made-up-on-a', sync_version = 1 WHERE ${level.id} = ?`, inA[level.id]);
+    run(B, `UPDATE "${level.local}" SET sync_id = 'made-up-on-b', sync_version = 1 WHERE ${level.id} = ?`, row[level.id]);
+    editOn(A, level, inA);
+    await sync("A", A, 2);
+    await sync("B", B, 2);
+    await sync("A", A, 2);
+    assert.deepStrictEqual(LEVELS.map((each) => [rows(each.cloud).length, local(B, `SELECT 1 FROM "${each.local}"`).length]), before, "doubled");
+    const [column, value] = level.edit;
+    assert.strictEqual(String(contentOf(B, level, "made-up-on-a")?.[column]), String(value), "the edit did not arrive");
+    await assertAtRest({ A, B }, "made-up ids");
+  };
+}
+
+const OLD_WORKOUT = "w11";
+const OLD_NAMES = ["Exercise B 10", "Exercise C 5"];
+const workoutBy = (db, syncId) => local(db, "SELECT workout_id AS id FROM Workout_Type_Instance WHERE sync_id = ?", syncId)[0]?.id;
+
+/** The loose workout's day, workout, first exercise and its set are a newer workout's; its second exercise lies under it still. */
+function takeOverWorkout() {
+  const stamp = { sync_version: now(), last_updated: new Date(clock * 1000).toISOString() };
+  Object.assign(cloudRow("Day", 11), { ...stamp, sync_id: "newer-day", date: "2030-06-06" });
+  Object.assign(cloudRow("workout_type_instance", 11), { ...stamp, sync_id: "newer-workout", date: "2030-06-06", label: "Newer" });
+  Object.assign(cloudRow("exercise_instance", 21), { ...stamp, sync_id: "newer-exercise", exercise_name: "Exercise F" });
+  Object.assign(cloudRow("set", 101), { ...stamp, sync_id: "newer-set", weight: 77 });
+}
+const newerImage = () => JSON.stringify([["Day", 11], ["workout_type_instance", 11], ["exercise_instance", 21], ["set", 101]].map(([table, id]) => ({ ...cloudRow(table, id), local_watchers: 0 })));
+
+cases["a whole workout: it comes back on every phone, the newer one stays, and the phones come to rest"] = async () => {
+  const { A, B } = await twoPhones();
+  takeOverWorkout();
+  const newer = newerImage();
+  // Phone C follows the cloud, so it starts with only the newer one.
+  const C = await startPhone();
+  await sync("C", C, 2);
+  assert.ok(!workoutBy(C, OLD_WORKOUT));
+
+  for (let round = 1; round <= 4; round += 1) {
+    for (const [name, db] of [["B", B], ["C", C], ["A", A]]) {
+      await sync(name, db);
+      if (db !== C) assert.deepStrictEqual(localNames(db, workoutBy(db, OLD_WORKOUT)), OLD_NAMES, `round ${round}: phone ${name} lost it`);
+      assert.strictEqual(newerImage(), newer, `round ${round}: phone ${name} wrote to the newer one`);
+    }
+  }
+  for (const [name, db] of [["A", A], ["B", B], ["C", C]]) {
+    assert.deepStrictEqual(localNames(db, workoutBy(db, OLD_WORKOUT)), OLD_NAMES, `the old workout on phone ${name}`);
+    assert.deepStrictEqual(localNames(db, workoutBy(db, "newer-workout")), ["Exercise F 77"], `the newer workout on phone ${name}`);
+    assertInCloud(db, `phone ${name}`);
+  }
+  await assertAtRest({ A, B, C }, "three phones");
+};
+
+cases["an upload without a pull takes along what lies under it"] = async () => {
+  const { B } = await twoPhones();
+  takeOverWorkout();
+  const newer = newerImage();
+  usePhone("B");
+  for (const [table, column, value] of [["Workout_Type_Instance", "label", "Edited"], ["Exercise_Instance", "note", "Edited"]]) {
+    const where = table === "Workout_Type_Instance" ? "sync_id = 'w11'" : "sync_id = 'e21'";
+    run(B, `UPDATE ${table} SET ${column} = ?, needs_sync = 1, sync_version = ? WHERE ${where}`, value, now() + 60);
+  }
+  for (let round = 0; round < 3; round += 1) {
+    await enqueueSync(() => programService.pushDirtyStrengthHierarchyWithCloud(B));
+    await settle();
+  }
+  assert.strictEqual(newerImage(), newer);
+  const own = rows("workout_type_instance").filter((row) => row.sync_id === OLD_WORKOUT);
+  assert.strictEqual(own.length, 1);
+  const exercises = rows("exercise_instance").filter((row) => row.cloud_workout_type_instance_id === own[0].id);
+  assert.deepStrictEqual(exercises.map((row) => row.sync_id).sort(), ["e21", "e22"]);
+  assert.strictEqual(rows("set").filter((row) => exercises.some((exercise) => exercise.id === row.cloud_exercise_instance_id)).length, 2);
+};
+
+cases["the connection goes at any write: the next syncs finish it"] = async () => {
+  let gotThrough = false;
+  for (let nth = 1; !gotThrough; nth += 1) {
+    assert.ok(nth < 60, "the sync never got through");
+    const { B } = await twoPhones();
+    takeOverWorkout();
+    const newer = newerImage();
+    const start = writeCount();
+    failNextWrite(nth);
+    await sync("B", B);
+    gotThrough = writeCount() - start < nth;
+    assert.deepStrictEqual(localNames(B, workoutBy(B, OLD_WORKOUT)), OLD_NAMES, `write ${nth}`);
+    failNextWrite(0);
+    await sync("B", B, 3);
+    assert.deepStrictEqual(localNames(B, workoutBy(B, OLD_WORKOUT)), OLD_NAMES, `write ${nth}, after`);
+    assert.strictEqual(newerImage(), newer, `write ${nth}: the newer one was written to`);
+    assertInCloud(B, `write ${nth}`);
+    await assertAtRest({ B }, `write ${nth}`);
+  }
+};
+
+cases["opening the old workout before a sync leaves it alone"] = async () => {
+  const { B } = await twoPhones();
+  takeOverWorkout();
+  usePhone("B");
+  const id = workoutBy(B, OLD_WORKOUT);
+  // One set is missing here, which is what makes the screen ask the cloud.
+  run(B, "DELETE FROM \"Set\" WHERE sync_id = 's22'");
+  await openWorkout(B, id);
+  assert.deepStrictEqual(localNames(B, id), OLD_NAMES);
+};
+
+// The cloud no longer knows of the delete: the row that said so is the newer
+// workout's now. A delete to do again is better than a workout lost.
+cases["a workout deleted on one phone, then taken over, comes back from the other"] = async () => {
+  const { A, B } = await twoPhones();
+  usePhone("A");
+  await programService.deleteWorkout(A, workoutBy(A, OLD_WORKOUT));
+  await settle();
+  await sync("A", A);
+  for (const [table, id] of [["Day", 11], ["workout_type_instance", 11], ["exercise_instance", 21], ["set", 101]]) {
+    const row = cloudRow(table, id);
+    if (row) Object.assign(row, { is_deleting: false, deleted_at: null, delete_requested_at: null });
+  }
+  takeOverWorkout();
+  const newer = newerImage();
+  await sync("B", B, 3);
+  await sync("A", A, 2);
+  await sync("B", B, 2);
+  assert.ok(workoutBy(B, OLD_WORKOUT), "it is still on the phone that had it");
+  assert.strictEqual(newerImage(), newer);
+  await assertAtRest({ A, B }, "after it came back");
+};
+
+// A day is a date, not a thing the person made: both phones make one for the
+// same date. The phones settle on it, and each workout stays on its date.
+cases["two phones that each made a workout on the same new date come to rest"] = async () => {
+  const { A, B } = await twoPhones();
+  const [recent] = local(A, "SELECT workout_id AS id FROM Workout_Type_Instance WHERE sync_id = 'w11'");
+  for (const [name, db] of [["A", A], ["B", B]]) {
+    usePhone(name);
+    failNextWrite(1);
+    await programService.copyWorkoutToStandaloneDate(db, { workoutId: recent.id, date: new Date(2030, 5, 6), startedFrom: "recent" });
+    await settle();
+  }
+  failNextWrite(0);
+  for (let round = 0; round < 3; round += 1) {
+    await sync("A", A);
+    await sync("B", B);
+  }
+  await assertAtRest({ A, B }, "the same date");
+  for (const db of [A, B]) {
+    const days = local(db, "SELECT d.date FROM Workout_Type_Instance w JOIN Day d ON d.day_id = w.day_id WHERE w.sync_id != 'w11' AND w.label IS NOT 'Workout X'");
+    assert.deepStrictEqual(days.length, 2);
+    assert.strictEqual(new Set(days.map((day) => day.date)).size, 1);
+  }
+};
+
+async function main() {
+  const only = process.argv[2];
+  let failed = 0;
+  for (const [name, check] of Object.entries(cases)) {
+    if (only && !name.includes(only)) continue;
+    try {
+      await check();
+      if (process.env.SHOW) console.log(`ok - ${name}`);
+    } catch (error) {
+      failed += 1;
+      console.log(`FAILED: ${name}\n    ${String(error.message).split("\n").slice(0, 6).join("\n    ")}`);
+    }
+  }
+  if (failed) {
+    console.log(`${failed} of ${Object.keys(cases).length} cases failed`);
+    process.exit(1);
+  }
+  console.log(`A cloud row that changed hands costs no phone its own record: ${Object.keys(cases).length} cases.`);
+  process.exit(0);
+}
+
+main();

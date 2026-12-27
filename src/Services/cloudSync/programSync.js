@@ -33,6 +33,7 @@ import {
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
+import { loadRowsToMatch } from "./takenCloudRows";
 import { loadQueuedDeletes, loadRowsUnder } from "./ownDeletes";
 
 export async function processQueuedProgramDeletes(db, userId) {
@@ -80,6 +81,7 @@ export async function uploadDirtyPrograms(db, userId) {
     }
 
     const syncResult = await syncDirtyLocalRowToCloud({
+      db,
       tableName: PROGRAM_CLOUD_TABLE,
       selectColumns: PROGRAM_CLOUD_SYNC_SELECT,
       userId,
@@ -139,7 +141,11 @@ async function reconcileProgramsFromCloud(db, userId) {
     cloudRecords: cloudPrograms,
   });
 
-  const localPrograms = await programRepository.getProgramsForCloudSync(db);
+  const localPrograms = await loadRowsToMatch(db, {
+    tableName: PROGRAM_CLOUD_TABLE,
+    cloudRows: cloudPrograms,
+    load: () => programRepository.getProgramsForCloudSync(db),
+  });
   const localProgramsByCloudId = new Map();
   const localProgramsBySyncId = new Map();
   const localProgramsByRemoteLocalId = new Map();

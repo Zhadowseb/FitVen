@@ -31,6 +31,7 @@ import {
 } from "@utils/syncUtils";
 import { getStableSyncDeviceId } from "@utils/deviceIdentity";
 import { queueCloudDeletesUnder } from "./ownDeletes";
+import { keepsCloudRow } from "./takenCloudRows";
 import { createSetDecimalsCloudColumns } from "@utils/setDecimals";
 import { createRestCountedCloudColumn } from "@utils/restCountUp";
 import {
@@ -342,6 +343,8 @@ export async function ensureProgramCloudIdentity(db, userId, localProgram) {
   }
 
   const cloudProgram = await findCloudRecordByIdentity({
+    db,
+    localRow: localProgram,
     tableName: PROGRAM_CLOUD_TABLE,
     selectColumns: "id, local_program_id, sync_id, sync_version, deleted_at",
     userId,
@@ -404,6 +407,8 @@ export async function ensureMesocycleCloudIdentity(db, userId, localMesocycle) {
   }
 
   const cloudMesocycle = await findCloudRecordByIdentity({
+    db,
+    localRow: localMesocycle,
     tableName: MESOCYCLE_CLOUD_TABLE,
     selectColumns: "id, local_mesocycle_id, sync_id, sync_version, deleted_at",
     userId,
@@ -470,6 +475,8 @@ export async function ensureMicrocycleCloudIdentity(db, userId, localMicrocycle)
   }
 
   const cloudMicrocycle = await findCloudRecordByIdentity({
+    db,
+    localRow: localMicrocycle,
     tableName: MICROCYCLE_CLOUD_TABLE,
     selectColumns: "id, local_microcycle_id, sync_id, sync_version, deleted_at",
     userId,
@@ -526,6 +533,8 @@ export async function ensureDayCloudIdentity(db, userId, localDay) {
   }
 
   const cloudDay = await findCloudRecordByIdentity({
+    db,
+    localRow: localDay,
     tableName: DAY_CLOUD_TABLE,
     selectColumns: "id, local_day_id, sync_id, sync_version, deleted_at",
     userId,
@@ -592,6 +601,8 @@ export async function ensureWorkoutTypeInstanceCloudIdentity(db, userId, localWo
   }
 
   const cloudWorkout = await findCloudRecordByIdentity({
+    db,
+    localRow: localWorkout,
     tableName: WORKOUT_TYPE_INSTANCE_CLOUD_TABLE,
     selectColumns:
       "id, local_workout_type_instance_id, sync_id, sync_version, deleted_at",
@@ -696,6 +707,8 @@ export async function ensureExerciseInstanceCloudIdentity(db, userId, localExerc
   }
 
   const cloudExercise = await findCloudRecordByIdentity({
+    db,
+    localRow: localExercise,
     tableName: EXERCISE_INSTANCE_CLOUD_TABLE,
     selectColumns:
       "id, local_exercise_instance_id, sync_id, sync_version, deleted_at",
@@ -1335,6 +1348,9 @@ async function isCloudParentDeleted({ tableName, payload, userId }) {
  * by another row there. -> { record, localNumberTaken }
  */
 async function lookUpCloudRecord({
+  // Both left out by a queued delete, which has no row here any more.
+  db = null,
+  localRow = null,
   tableName,
   selectColumns,
   userId,
@@ -1358,7 +1374,11 @@ async function lookUpCloudRecord({
     // Not when another record lives in that row now: a build from before the
     // local-id guard let a new row take an old one's over, and the old one on
     // the phone still points there. It goes on to its own row, or gets one.
-    if (data && syncIdsAllowSameRecord(syncId, data.sync_id)) {
+    if (
+      data &&
+      (syncIdsAllowSameRecord(syncId, data.sync_id) ||
+        (db && (await keepsCloudRow(db, { tableName, localRow, cloudRow: data }))))
+    ) {
       return { record: data, localNumberTaken: false };
     }
   }
@@ -1448,6 +1468,7 @@ function getCloudMutationPayload(payload) {
 }
 
 export async function syncDirtyLocalRowToCloud({
+  db,
   tableName,
   selectColumns,
   userId,
@@ -1459,6 +1480,8 @@ export async function syncDirtyLocalRowToCloud({
   legacyLocalIdColumn = null,
 }) {
   const { record: existingCloudRecord, localNumberTaken } = await lookUpCloudRecord({
+    db,
+    localRow: localEntity,
     tableName,
     selectColumns,
     userId,

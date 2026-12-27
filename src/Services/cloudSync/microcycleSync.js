@@ -13,6 +13,7 @@ import {
   normalizeSyncVersion,
 } from "@utils/syncUtils";
 import {
+  MESOCYCLE_CLOUD_TABLE,
   MICROCYCLE_CLOUD_SYNC_SELECT,
   MICROCYCLE_CLOUD_TABLE,
   ackCloudDeletionCascade,
@@ -36,6 +37,7 @@ import {
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
+import { loadRowsToMatch, sendPlaceAgain, settleParent } from "./takenCloudRows";
 import { loadQueuedDeletes, loadRowsUnder } from "./ownDeletes";
 import { syncMesocyclesWithCloud } from "./mesocycleSync";
 
@@ -111,6 +113,7 @@ export async function uploadDirtyMicrocycles(
     );
 
     const syncResult = await syncDirtyLocalRowToCloud({
+      db,
       tableName: MICROCYCLE_CLOUD_TABLE,
       selectColumns: MICROCYCLE_CLOUD_SYNC_SELECT,
       userId,
@@ -175,7 +178,11 @@ async function reconcileMicrocyclesFromCloud(db, userId) {
   });
 
   const [localMicrocycles, localMesocycles, localPrograms] = await Promise.all([
-    programRepository.getMicrocyclesForCloudSync(db),
+    loadRowsToMatch(db, {
+      tableName: MICROCYCLE_CLOUD_TABLE,
+      cloudRows: cloudMicrocycles,
+      load: () => programRepository.getMicrocyclesForCloudSync(db),
+    }),
     programRepository.getMesocyclesForCloudSync(db),
     programRepository.getProgramsForCloudSync(db),
   ]);
@@ -232,8 +239,8 @@ async function reconcileMicrocyclesFromCloud(db, userId) {
         cloudMicrocycle.cloud_mesocycle_id,
         null
       );
-      const parentMesocycle = localMesocyclesByCloudId.get(cloudMesocycleId);
-      const parentProgram = localProgramsById.get(parentMesocycle?.program_id);
+      let parentMesocycle = localMesocyclesByCloudId.get(cloudMesocycleId);
+      let parentProgram = localProgramsById.get(parentMesocycle?.program_id);
       const comparableCloudMicrocycle = getComparableMicrocycleSnapshot(
         cloudMicrocycle
       );
@@ -266,7 +273,7 @@ async function reconcileMicrocyclesFromCloud(db, userId) {
         continue;
       }
 
-      const localMicrocycle =
+      let localMicrocycle =
         localMicrocyclesByCloudId.get(cloudMicrocycleId) ??
         localMicrocyclesBySyncId.get(cloudSyncId) ??
         acceptLocalIdMatch(localMicrocyclesByLocalId.get(localMicrocycleId), cloudSyncId) ??
@@ -304,6 +311,20 @@ async function reconcileMicrocyclesFromCloud(db, userId) {
 
         continue;
       }
+
+      // The parent it has here, not always the one the cloud says.
+      const cloudParent = parentMesocycle;
+
+      ({ parent: parentMesocycle, localRow: localMicrocycle } = await settleParent(db, {
+        tableName: MICROCYCLE_CLOUD_TABLE,
+        parentTableName: MESOCYCLE_CLOUD_TABLE,
+        localRow: localMicrocycle,
+        cloudRow: cloudMicrocycle,
+        ownParent: localMesocyclesById.get(localMicrocycle?.mesocycle_id),
+        cloudParent,
+        isCloudNewer: localMicrocycle !== null && compareEntitySyncVersions(localMicrocycle, cloudMicrocycle) < 0,
+      }));
+      parentProgram = localProgramsById.get(parentMesocycle.program_id);
 
       if (!localMicrocycle) {
         // The cloud's number as this row's id when it is free here, else an
@@ -385,6 +406,12 @@ async function reconcileMicrocyclesFromCloud(db, userId) {
             done: comparableCloudMicrocycle.done,
           });
           downloadedCount += applied ? 1 : 0;
+          await sendPlaceAgain(db, {
+            tableName: MICROCYCLE_CLOUD_TABLE,
+            localRow: localMicrocycle,
+            parent: parentMesocycle,
+            cloudParent,
+          });
         } else if (
           areComparableMicrocyclesEqual(
             comparableLocalMicrocycle,

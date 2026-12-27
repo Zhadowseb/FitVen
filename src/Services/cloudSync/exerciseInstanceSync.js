@@ -47,6 +47,7 @@ import {
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
+import { loadRowsToMatch, sendPlaceAgain, settleParent } from "./takenCloudRows";
 import { loadQueuedDeletes, loadRowsUnder } from "./ownDeletes";
 import { syncWorkoutTypeInstancesWithCloud } from "./workoutTypeInstanceSync";
 
@@ -190,6 +191,7 @@ export async function uploadDirtyExerciseInstances(
     try {
       syncResult = await weightModeColumn.withFallback(() =>
         syncDirtyLocalRowToCloud({
+          db,
           tableName: EXERCISE_INSTANCE_CLOUD_TABLE,
           selectColumns: weightModeColumn.selectColumns(
             EXERCISE_INSTANCE_CLOUD_SYNC_SELECT
@@ -281,7 +283,11 @@ async function reconcileExerciseInstancesFromCloud(db, userId) {
   });
 
   const [localExercises, localWorkouts] = await Promise.all([
-    weightliftingRepository.getExercisesForCloudSync(db),
+    loadRowsToMatch(db, {
+      tableName: EXERCISE_INSTANCE_CLOUD_TABLE,
+      cloudRows: cloudExercises,
+      load: () => weightliftingRepository.getExercisesForCloudSync(db),
+    }),
     programRepository.getWorkoutsForCloudSync(db),
   ]);
   const localWorkoutsById = new Map();
@@ -299,9 +305,9 @@ async function reconcileExerciseInstancesFromCloud(db, userId) {
       )
     );
 
+    localWorkoutsById.set(Number(localWorkout.workout_id), localWorkout);
     if (cloudWorkoutTypeInstanceId !== null) {
       localWorkoutsByCloudId.set(cloudWorkoutTypeInstanceId, localWorkout);
-      localWorkoutsById.set(Number(localWorkout.workout_id), localWorkout);
     }
   }
 
@@ -408,25 +414,12 @@ async function reconcileExerciseInstancesFromCloud(db, userId) {
 
       // The sync id first: two exercises here can point at one cloud row, and
       // the sync id says which of them it is.
-      const localExercise =
+      let localExercise =
         localExercisesBySyncId.get(cloudSyncId) ??
         localExercisesByCloudId.get(cloudExerciseInstanceId) ??
         acceptLocalIdMatch(localExercisesByRemoteLocalId.get(localExerciseInstanceId), cloudSyncId) ??
         acceptLocalIdMatch(localExercisesByLocalId.get(localExerciseInstanceId), cloudSyncId) ??
         null;
-      // Two workouts here can point at the same cloud row: an older build let a
-      // new workout take over an old one's. An exercise that already sits in
-      // one of them stays there - it is not moved to the newer.
-      const ownWorkout = localExercise
-        ? localWorkoutsById.get(Number(localExercise.workout_type_instance_id))
-        : null;
-      const parentWorkout =
-        ownWorkout &&
-        parseCloudWorkoutTypeInstanceId(
-          resolveSideBySideCloudId(ownWorkout, "cloud_workout_type_instance_id")
-        ) === cloudWorkoutTypeInstanceId
-          ? ownWorkout
-          : workoutForCloudId;
       // Built once per row, and used for the name check below as well:
       // withKnownWeightMode changes only weight_mode, never the name.
       const cloudExercise = withKnownWeightMode(cloudRow, localExercise);
@@ -490,6 +483,21 @@ async function reconcileExerciseInstancesFromCloud(db, userId) {
       if (!localExercise && foreignWorkoutIds.has(cloudWorkoutTypeInstanceId)) {
         continue;
       }
+
+      // Two workouts here can point at the same cloud row: an older build let a
+      // new workout take over an old one's. An exercise that already sits in
+      // one of them stays there - it is not moved to the newer.
+      let parentWorkout;
+
+      ({ parent: parentWorkout, localRow: localExercise } = await settleParent(db, {
+        tableName: EXERCISE_INSTANCE_CLOUD_TABLE,
+        parentTableName: WORKOUT_TYPE_INSTANCE_CLOUD_TABLE,
+        localRow: localExercise,
+        cloudRow: cloudExercise,
+        ownParent: localWorkoutsById.get(Number(localExercise?.workout_type_instance_id)),
+        cloudParent: workoutForCloudId,
+        isCloudNewer: localExercise !== null && compareEntitySyncVersions(localExercise, cloudExercise) < 0,
+      }));
 
       if (!localExercise) {
         const result = await weightliftingRepository.createExerciseFromCloud(db, {
@@ -581,6 +589,12 @@ async function reconcileExerciseInstancesFromCloud(db, userId) {
             weightMode: comparableCloudExercise.weight_mode,
           });
           downloadedCount += applied ? 1 : 0;
+          await sendPlaceAgain(db, {
+            tableName: EXERCISE_INSTANCE_CLOUD_TABLE,
+            localRow: localExercise,
+            parent: parentWorkout,
+            cloudParent: workoutForCloudId,
+          });
         }
 
         continue;

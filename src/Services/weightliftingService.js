@@ -48,6 +48,7 @@ import {
   restCountedColumn,
   setDecimalColumns,
 } from "./cloudSync/cloudSyncShared";
+import { acceptCloudIdMatch } from "./cloudSync/takenCloudRows";
 import {
   hasSetDecimals,
   resolveCloudSetDecimals,
@@ -3695,7 +3696,10 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
       const cloudExerciseSyncId = normalizeSyncId(cloudExercise?.sync_id);
       const localExercise =
         localExercisesBySyncId.get(cloudExerciseSyncId) ??
-        localExercisesByCloudId.get(cloudExerciseInstanceId) ??
+        acceptCloudIdMatch(localExercisesByCloudId.get(cloudExerciseInstanceId), cloudExercise, {
+          tableName: EXERCISE_INSTANCE_CLOUD_TABLE,
+          parentCloudId: cloudWorkoutTypeInstanceId,
+        }) ??
         acceptLocalIdMatch(
           localExercisesByRemoteLocalId.get(remoteLocalExerciseInstanceId),
           cloudExerciseSyncId
@@ -3978,7 +3982,10 @@ async function hydrateWorkoutStrengthDataFromCloud(db, workoutId) {
       const cloudSetSyncId = normalizeSyncId(cloudSet?.sync_id);
       const localSet =
         localSetsBySyncId.get(cloudSetSyncId) ??
-        localSetsByCloudId.get(cloudSetId) ??
+        acceptCloudIdMatch(localSetsByCloudId.get(cloudSetId), cloudSet, {
+          tableName: SET_CLOUD_TABLE,
+          parentCloudId: cloudExerciseInstanceId,
+        }) ??
         acceptLocalIdMatch(localSetsByRemoteLocalId.get(remoteLocalSetId), cloudSetSyncId) ??
         acceptLocalIdMatch(localSetsByLocalId.get(remoteLocalSetId), cloudSetSyncId) ??
         null;

@@ -1,3 +1,4 @@
+export * as cloudRowRepository from "./cloudRowRepository";
 export * as customExerciseRepository from "./customExerciseRepository";
 export * as healthWalkRepository from "./healthWalkRepository";
 export * as locationRepository from "./locationRepository";
