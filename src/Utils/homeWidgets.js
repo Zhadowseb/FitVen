@@ -1,6 +1,6 @@
 // The cards Home can hold: their sizes, their looks and where a tap leads. The
 // layout's format and what a card gets are in docs/HOME-WIDGETS.md.
-import { GAP, MARGIN, noteHeight } from "./homeBoard";
+import { MARGIN, noteHeight } from "./homeBoard";
 
 export const LOOKS = ["A", "B", "C", "D", "E"];
 
@@ -137,39 +137,4 @@ export function tapTarget(item, data = null) {
   }
 
   return HOME_WIDGET_TAPS[item?.kind]?.(item, data) ?? null;
-}
-
-// What Home shows before anybody has changed it, top to bottom. The owner has not
-// confirmed it, so it is only this list; the places are worked out from it.
-export const START_KINDS = ["friends", "quick", "center", "explore", "days", "steps"];
-
-/** The start layout's cards with a y each. Two half cards in a row share one. */
-export function startItems(pageWidth) {
-  let y = GAP;
-  let left = null;
-
-  return START_KINDS.map((kind) => {
-    const item = newItem(kind, { id: `${kind}-start` });
-
-    // The start layout has a wide counter: half of one would leave a hole.
-    if (kind === "days") {
-      item.size = "W";
-    }
-
-    const box = boxOf(item, pageWidth);
-    const half = sizeOf(item)?.room === "half";
-
-    if (half && left !== null) {
-      const placed = { ...item, col: "right", y: left };
-
-      left = null;
-      return placed;
-    }
-
-    const placed = { ...item, col: half ? "left" : "full", y };
-
-    left = half ? y : null;
-    y += box.h + GAP;
-    return placed;
-  });
 }

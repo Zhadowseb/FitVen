@@ -13,6 +13,7 @@ const L = loadAppModule("src/Utils/homeBoard.js");
 const W = loadAppModule("src/Utils/homeWidgets.js");
 const K = loadAppModule("src/Utils/homeLayout.js");
 const E = loadAppModule("src/Utils/homeEdits.js");
+const S = loadAppModule("src/Utils/homeStartLayouts.js");
 
 function test(name, run) {
   try {
@@ -112,16 +113,49 @@ test("a tap leads somewhere the app has, and nowhere without an exercise", () =>
 
 /* ------------------------------------------------------------ kept and read -- */
 
-test("the start layout is tidy as it is, at every width", () => {
-  for (const width of WIDTHS) {
-    const start = K.startLayout(width);
-    const rects = K.toRects(start, width);
+// Holds for every layout in the list, whatever is in it.
+test("every start layout can be read, and is tidy at every width", () => {
+  const { START_LAYOUTS, DEFAULT_START_LAYOUT } = S;
 
-    assert.equal(rects.length, W.START_KINDS.length);
-    noOverlap(rects);
-    for (const item of start.items) assert.equal(get(rects, item.id).y, item.y, item.id);
-    assert.ok(samePlaces(K.toRects(reopen(K.withPlaces(start, rects, width)), width), rects));
+  assert.ok(START_LAYOUTS[DEFAULT_START_LAYOUT], "the default is one of them");
+
+  for (const [name, data] of Object.entries(START_LAYOUTS)) {
+    const before = JSON.stringify(data);
+    const kept = K.readLayout(before);
+
+    assert.equal(kept.status, "ok", name);
+    assert.deepEqual(kept.layout, data, `${name}: two cards with one id, or a note out of bounds`);
+
+    for (const item of data.items) {
+      assert.ok(W.isKnownKind(item.kind), `${name}: ${item.kind}`);
+      assert.ok(item.kind === "note" || W.HOME_WIDGETS[item.kind].sizes.some((size) => size.key === item.size), `${name}: ${item.id}`);
+    }
+
+    for (const width of WIDTHS) {
+      const start = K.startLayout(width, name);
+      const rects = K.toRects(start, width);
+
+      assert.equal(start.width, width);
+      assert.equal(rects.length, data.items.length);
+      noOverlap(rects);
+      for (const item of start.items) assert.ok(close(get(rects, item.id).y, item.y), `${name}: ${item.id}`);
+      assert.ok(samePlaces(K.toRects(reopen(K.withPlaces(start, rects, width)), width), rects));
+    }
+
+    assert.equal(JSON.stringify(data), before, `${name} was changed by being used`);
   }
+
+  assert.deepEqual(K.startLayout(360, "no such name"), K.startLayout(360));
+  assert.deepEqual(K.startLayout(360, "constructor"), K.startLayout(360));
+});
+
+test("another start layout is only another entry in the list", () => {
+  const layouts = { ...S.START_LAYOUTS, other: layout360({ snap: true }) };
+
+  assert.deepEqual(
+    K.startLayout(360, "other", layouts).items.map((item) => item.id).sort(),
+    layouts.other.items.map((item) => item.id).sort()
+  );
 });
 
 test("nothing kept is not the same as an emptied Home", () => {

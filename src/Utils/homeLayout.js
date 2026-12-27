@@ -12,15 +12,22 @@ import {
   maxBottom,
   tidy,
 } from "./homeBoard";
-import { boxOf, isKnownKind, startItems } from "./homeWidgets";
+import { DEFAULT_START_LAYOUT, START_LAYOUTS } from "./homeStartLayouts";
+import { boxOf, isKnownKind } from "./homeWidgets";
 
 export const LAYOUT_VERSION = 1;
 
 const isObject = (value) =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
-export function startLayout(width) {
-  return { v: LAYOUT_VERSION, width, snap: true, items: startItems(width) };
+/**
+ * One of the start layouts (Utils/homeStartLayouts.js) fitted to a page this
+ * wide. A name that is not there gives the default one.
+ */
+export function startLayout(width, name = DEFAULT_START_LAYOUT, layouts = START_LAYOUTS) {
+  const layout = Object.hasOwn(layouts, name) ? layouts[name] : layouts[DEFAULT_START_LAYOUT];
+
+  return withPlaces(layout, toRects(layout, width), width);
 }
 
 function readItem(item) {

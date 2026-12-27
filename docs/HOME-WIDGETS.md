@@ -40,6 +40,12 @@ One JSON object per account.
 | `x` | Only with `free`: 0 is as far left as a card can go, 1 as far right. A share, so it holds on any phone. |
 | `y` | Points from the top of the page. Order alone cannot say that a card stands beside the second one and not the first, or keep the gaps snapping leaves alone when it is off. |
 
+**The start layouts** are the same format, by name, in
+`src/Utils/homeStartLayouts.js`, with the name of the default one. Any number can be
+there. Picking one is keeping it as the person's own:
+`saveHomeLayout(startLayout(width, name), { userId })`. The one there now is
+temporary and not approved.
+
 **On another width** the columns and `x` follow the phone. `y` is adjusted for
 the cards above that became taller or shorter, and the layout is then tidied
 (snapping on) or only freed of overlaps (off). At the width it was saved at, it
