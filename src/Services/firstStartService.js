@@ -65,7 +65,7 @@ async function askAccount(userId) {
       .eq("user_id", userId)
       .maybeSingle(),
     ACCOUNT_TIMEOUT_MS,
-    new Error("no answer in time")
+    new Error("timeout")
   );
 
   if (error) {

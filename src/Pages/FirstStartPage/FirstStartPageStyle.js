@@ -121,15 +121,15 @@ export default StyleSheet.create({
     borderWidth: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 13,
-    paddingLeft: 17,
-    paddingRight: 8,
+    gap: 10,
+    paddingLeft: 14,
+    paddingRight: 5,
   },
   // One less at the side for the thicker edge, or the text would move.
   colourChosen: {
     borderWidth: 2,
-    paddingLeft: 16,
-    paddingRight: 7,
+    paddingLeft: 13,
+    paddingRight: 4,
   },
   swatch: {
     width: 33,
