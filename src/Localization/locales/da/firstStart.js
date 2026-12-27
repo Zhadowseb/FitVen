@@ -1,0 +1,38 @@
+// Keep in step with ../en/firstStart.js.
+export default {
+  wait: "Et øjeblik",
+  back: "Tilbage",
+  skip: "Spring over",
+  next: "Næste",
+  count: "{step} af {total}",
+  look: {
+    title: "Vælg dit udseende",
+    mode: "Lyst eller mørkt",
+    auto: "Automatisk",
+    light: "Lyst",
+    dark: "Mørkt",
+    colours: "Farver",
+  },
+  gym: {
+    title: "Hvor er dit stamcenter?",
+    seen: "Andre i FitVen kan se dit center.",
+    search: "Søg efter center eller by",
+    several: "Jeg træner flere steder",
+    severalMeta: "Vi viser det center, du bruger mest",
+    atHome: "Jeg træner hjemme",
+    atHomeMeta: "Så er der intet center på forsiden",
+    notListed: "Mit center er ikke på listen",
+    notListedMeta: "Fortsæt uden center",
+    saveFailed: "Dit center kunne ikke gemmes. Prøv igen, eller spring over.",
+  },
+  home: {
+    title: "Vælg din forside",
+    standard: "Standard",
+    standardMeta: "Det vigtigste er klar fra start.",
+    own: "Byg din egen",
+    ownMeta: "Begynd med dine venner, og tilføj resten.",
+    useStandard: "Brug Standard",
+    useOwn: "Byg din egen",
+    later: "Du kan altid lave den om senere.",
+  },
+};

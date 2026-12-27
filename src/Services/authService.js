@@ -8,6 +8,7 @@ import {
   supabase,
 } from "../Database/supaBaseClient";
 import { getDatabaseNameForUserId } from "../Database/localDatabase";
+import * as firstStartService from "./firstStartService";
 import * as homeChoiceService from "./homeChoiceService";
 import * as homeLayoutService from "./homeLayoutService";
 
@@ -130,6 +131,8 @@ export async function deleteAccount({ user } = {}) {
   } catch (storageError) {
     console.warn("Could not remove Home's layout from this phone:", storageError);
   }
+
+  await firstStartService.forgetFirstStart({ userId }).catch(() => {});
 
   return {
     deletedRows: data?.deletedRows ?? {},

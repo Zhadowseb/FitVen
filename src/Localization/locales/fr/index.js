@@ -12,6 +12,7 @@ import errors from "./errors";
 import exerciseSharing from "./exerciseSharing";
 import exercises from "./exercises";
 import explore from "./explore";
+import firstStart from "./firstStart";
 import friends from "./friends";
 import gyms from "./gyms";
 import home from "./home";
@@ -58,6 +59,7 @@ export default {
   exerciseSharing,
   exercises,
   explore,
+  firstStart,
   friends,
   gyms,
   home,

@@ -16,6 +16,7 @@ import * as ScreenOrientation from "expo-screen-orientation";
 
 import LoginPage from './src/Pages/LoginPage/LoginPage';
 import RegisterPage from './src/Pages/RegisterPage/RegisterPage';
+import FirstStartGate from "./src/Pages/FirstStartPage/FirstStartGate";
 import HomeSwitch from './src/Pages/HomePage/HomeSwitch';
 import FeedPage from './src/Pages/FeedPage/FeedPage';
 import ProfilePage from './src/Pages/ProfilePage/ProfilePage';
@@ -120,6 +121,22 @@ const NOTIFICATION_HISTORY_ROUTE = "NotificationHistoryPage";
 // acted on once, even when the navigator is rebuilt and asks for the link
 // the app was opened with again.
 const handledLiveWorkoutLinks = new Set();
+
+// Right before Home is drawn after a first start: a tap on a notification or a link from
+// before or during it is old, and must not open anything on top of Home.
+async function forgetEarlierTaps() {
+  notificationService.clearLastNotificationResponse();
+
+  const url = await Promise.race([
+    Linking.getInitialURL().catch(() => null),
+    new Promise((resolve) => setTimeout(() => resolve(null), 1000)),
+  ]);
+
+  if (url) {
+    handledLiveWorkoutLinks.add(`initial:${url}`);
+  }
+}
+
 const RUN_HEART_RATE_CHART_ROUTE = "RunHeartRateChartPage";
 
 // Changing the accent theme remounts RootNavigator (fresh mounts re-read the
@@ -556,11 +573,14 @@ function UserScopedDatabaseApp() {
       <DailyStepsSync />
       <LiveWorkoutSync />
       <PrivacyConsentGate>
-        {/* Keyed on the language too: a screen's header options and anything
-            else the navigator captured at mount are rebuilt in the new one. */}
-        <RootNavigator key={`accent-${accentTheme}-${language}`} />
-        {/* A walk found on the phone: add it to FitVen? After the policy is accepted. */}
-        <WatchWalkPrompt />
+        {/* Outside the key below: choosing a colour in it must not start it over. */}
+        <FirstStartGate onLeave={forgetEarlierTaps}>
+          {/* Keyed on the language too: a screen's header options and anything
+              else the navigator captured at mount are rebuilt in the new one. */}
+          <RootNavigator key={`accent-${accentTheme}-${language}`} />
+          {/* A walk found on the phone: add it to FitVen? After the policy is accepted. */}
+          <WatchWalkPrompt />
+        </FirstStartGate>
       </PrivacyConsentGate>
     </SQLiteProvider>
   );

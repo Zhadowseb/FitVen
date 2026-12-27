@@ -8,6 +8,7 @@ export * as exercisePopularityService from "./exercisePopularityService";
 export * as exerciseService from "./exerciseService";
 export * as locationService from "./locationService";
 export * as feedbackService from "./feedbackService";
+export * as firstStartService from "./firstStartService";
 export * as gymService from "./gymService";
 export * as heartRateService from "./heartRateService";
 export * as homeChoiceService from "./homeChoiceService";

@@ -425,6 +425,17 @@ async function ensureProfiles(client, ids) {
         { onConflict: "user_id" }
       )
     );
+
+    // A demo account has been here before: no first start on its screenshots. Fails, and
+    // does not matter, until 20261229090000_first-start.sql has been run.
+    const { error: firstStartError } = await client
+      .from("profile_private")
+      .update({ onboarding_state: "done" })
+      .eq("user_id", id);
+
+    if (firstStartError) {
+      console.warn(`First start for ${member.key} not set: ${firstStartError.message}`);
+    }
   }
 }
 
