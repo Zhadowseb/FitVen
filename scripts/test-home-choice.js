@@ -336,8 +336,9 @@ async function picking() {
   const me = { userId: "account-a" };
   const other = { userId: "account-b" };
   const at = (who) => ({ ...who, width: 360 });
+  const places = ({ items }) => items.map(({ id, kind, y }) => ({ id, kind, y }));
   const same = async (layouts, who, name) =>
-    assert.deepEqual(await quietly(() => layouts.loadHomeLayout(at(who))), startLayout(360, name), name);
+    assert.deepEqual(places(await quietly(() => layouts.loadHomeLayout(at(who)))), places(startLayout(360, name)), name);
   const mine = { v: 1, width: 360, snap: true, items: [{ id: "mine", kind: "total", size: "S", col: "left", y: 16 }] };
 
   assert.deepEqual(Object.keys(START_LAYOUTS).sort(), ["own", "standard"]);
@@ -350,7 +351,7 @@ async function picking() {
   const drawn = layouts.loadHomeLayout(at(me));
 
   assert.equal(await answer, "kept");
-  assert.deepEqual(await drawn, startLayout(360, "own"));
+  assert.deepEqual(places(await drawn), places(startLayout(360, "own")));
 
   // The app closed between the choice and Home; and the other account picks for itself.
   layouts = start();
@@ -359,8 +360,8 @@ async function picking() {
   assert.equal(await layouts.chooseStartLayout("standard", other), "kept");
   await same(layouts, me, "own");
 
-  // Only the name is kept, so a better Standard reaches whoever picked it.
-  assert.deepEqual(JSON.parse(phone.get("fitven.home.layout.account-b")), { v: 1, start: "standard" });
+  // All of it is kept, so what the app starts with later never reaches whoever picked.
+  assert.deepEqual(JSON.parse(phone.get("fitven.home.layout.account-b")), { ...START_LAYOUTS.standard, picked: true });
 
   // Picked twice: the last one.
   assert.equal(await layouts.chooseStartLayout("standard", me), "kept");
@@ -409,6 +410,58 @@ async function picking() {
   phoneWorks = true;
   await layouts.deleteHomeLayout(other);
   await same(layouts, other, "standard");
+}
+
+// The choice decides what is put on Home the first time, and nothing after that.
+async function removing() {
+  const { startLayout, toRects } = loadAppModule("src/Utils/homeLayout.js");
+  const { removeCard, addCard } = loadAppModule("src/Utils/homeEdits.js");
+  const { START_LAYOUTS } = loadAppModule("src/Utils/homeStartLayouts.js");
+  const layouts = loadAppModule("src/Services/homeLayoutService.js");
+  const me = { userId: "account-a" };
+  const load = () => layouts.loadHomeLayout({ ...me, width: 360 });
+  const boardOf = (layout) => ({ layout, rects: toRects(layout, 360), width: 360 });
+  const kinds = (layout) => layout.items.map((item) => item.kind);
+  const before = JSON.stringify(START_LAYOUTS);
+
+  for (const picked of ["standard", "own", null]) {
+    // Every card can go, whichever way Home began.
+    for (const { id, kind } of startLayout(360, picked ?? "standard").items) {
+      phone.clear();
+      if (picked) await layouts.chooseStartLayout(picked, me);
+
+      const { board } = removeCard(boardOf(await load()), id);
+
+      assert.equal(await layouts.saveHomeLayout(board.layout, me), true);
+      assert.ok(!kinds(await load()).includes(kind), `${kind} came back`);
+      assert.ok(!phone.get("fitven.home.layout.account-a").includes("picked"));
+
+      // A later app with another Standard, and a new login on the same phone.
+      START_LAYOUTS.standard.items.push({ id: "steps-start", kind: "steps", size: "W", col: "full", y: 592 });
+      assert.ok(!kinds(await load()).includes(kind) && !kinds(await load()).includes("steps"));
+      assert.equal(await layouts.chooseStartLayout("standard", me), "already");
+      assert.ok(!kinds(await load()).includes(kind));
+      START_LAYOUTS.standard.items.pop();
+
+      // Only the person puts it back.
+      const added = addCard(boardOf(await load()), { kind, id: `${kind}-new` });
+
+      await layouts.saveHomeLayout(added.board.layout, me);
+      assert.ok(kinds(await load()).includes(kind));
+    }
+
+    // All of them gone is an empty Home, and stays one.
+    phone.clear();
+    if (picked) await layouts.chooseStartLayout(picked, me);
+
+    let board = boardOf(await load());
+
+    for (const { id } of [...board.layout.items]) board = removeCard(board, id).board;
+    await layouts.saveHomeLayout(board.layout, me);
+    assert.deepEqual((await load()).items, []);
+  }
+
+  assert.equal(JSON.stringify(START_LAYOUTS), before);
 }
 
 /* ---------------------------------------------------------------- the wiring -- */
@@ -477,6 +530,8 @@ function guarding() {
   await choosing();
   await keeping();
   await picking();
+  phone.clear();
+  await removing();
   wiring();
   guarding();
   console.log("Home choice: old until launch, the old one after two failed starts, one layout for each account.");

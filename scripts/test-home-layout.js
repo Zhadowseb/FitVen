@@ -175,14 +175,20 @@ test("an empty Home is a choice of its own, and always says how to add a widget"
 
   assert.deepEqual(empty.items, [], "an empty start layout is not swapped for the default");
   assert.equal(K.readLayout(JSON.stringify(empty)).status, "ok");
-  assert.ok(K.isEmptyHome(empty));
+  assert.equal(K.shownItems(empty).length, 0);
 
-  const only = (kind) => ({ v: 1, width: 360, snap: true, items: [{ id: "a", kind, size: "W", col: "full", y: 16 }] });
+  const only = (...kinds) => ({ v: 1, width: 360, snap: true, items: kinds.map((kind, at) => ({ id: `${at}`, kind, size: "W", col: "full", y: 16 + at * 200 })) });
 
-  assert.ok(!K.isEmptyHome(only("friends")));
-  assert.ok(!K.isEmptyHome(only("now")));
-  assert.ok(K.isEmptyHome(only("now"), ["now"]), "nothing is drawn, so there is nothing to lift");
-  assert.ok(K.isEmptyHome(only("from-a-newer-app")));
+  assert.equal(K.shownItems(only("friends")).length, 1);
+  assert.equal(K.shownItems(only("now"), ["now"]).length, 0, "nothing is drawn, so there is nothing to lift");
+  assert.equal(K.shownItems(only("from-a-newer-app")).length, 0);
+
+  // "Build the rest yourself" goes by what is on Home, not by what was picked.
+  assert.ok(K.hasOnlyFriends(K.startLayout(360, "own")));
+  assert.ok(K.hasOnlyFriends(only("friends", "now"), ["now"]));
+  assert.ok(!K.hasOnlyFriends(only("friends", "days")));
+  assert.ok(!K.hasOnlyFriends(only("days")));
+  assert.ok(!K.hasOnlyFriends(empty));
 });
 
 test("a newer layout is not used", () => {
@@ -404,7 +410,7 @@ test("what the cards are given, and which are away", () => {
   assert.equal(C.centreInitials("  "), "");
   assert.equal(C.centreInitials(null), "");
   assert.equal(C.centreCard({ people: null, gym: null }).state, "loading");
-  assert.equal(C.centreCard({ people: null, failed: true, gym: null }).state, "empty");
+  assert.equal(C.centreCard({ people: null, failed: true, gym: null }).state, "failed", "nobody is asked for a centre they may have");
   assert.equal(C.centreCard({ people: [], gym: null }).state, "empty");
 
   const centre = C.centreCard({ people: [], gym });
@@ -412,13 +418,90 @@ test("what the cards are given, and which are away", () => {
   assert.deepEqual(centre, { state: "ready", data: { gymId: 4, name: "Sample Gym North", photo: null, users: 12 } });
   assert.deepEqual(W.tapTarget({ kind: "center" }, centre.data).params, { gym_id: 4 });
 
-  const away = C.kindsAway({ drawn, hasSteps: true, centre });
+  const away = C.kindsAway({ drawn, hasSteps: true });
 
   assert.ok(!drawn.some((kind) => away.includes(kind)));
   assert.ok(away.includes("now") && away.includes("days"), "a kind this version cannot draw");
-  assert.ok(C.kindsAway({ drawn, hasSteps: false, centre }).includes("steps"));
-  assert.ok(C.kindsAway({ drawn, hasSteps: true, centre: { state: "empty" } }).includes("center"));
-  assert.ok(!C.kindsAway({ drawn, hasSteps: true, centre: { state: "loading" } }).includes("center"));
+  assert.ok(C.kindsAway({ drawn, hasSteps: false }).includes("steps"));
+});
+
+test("the start card and the days card, as drawn", () => {
+  const C = loadAppModule("src/Utils/homeCards.js");
+  const X = loadAppModule("src/Utils/homeCardTexts.js");
+  const { translate } = loadAppModule("src/Localization/i18n.js");
+  const t = (key, params) => translate(key, params, "en");
+  const now = new Date(2026, 11, 20, 18, 0).getTime();
+  const start = (given) => C.startCard(given);
+  const never = { days: null, name: "" };
+  const params = { workout_id: 3 };
+
+  assert.equal(start({ lastTrained: null }).data.isFirst, false, "not said before it is known");
+  assert.deepEqual(X.startTexts(start({ lastTrained: never }).data, t), { title: "Start your first workout", sub: "Strength or a walk" });
+  assert.equal(X.startTexts(start({ lastTrained: { days: 2 } }).data, t).title, "Start a workout");
+  assert.equal(X.startTexts(start({ lastTrained: never, workout: { isPaused: false, params } }).data, t).title, "Workout in progress");
+  assert.equal(X.startTexts(start({ lastTrained: never, workout: { isPaused: true, params } }).data, t).title, "Paused");
+  assert.deepEqual(W.tapTarget({ kind: "start" }, { workout: null }), { screen: "NewWorkoutPage" });
+  assert.deepEqual(W.tapTarget({ kind: "start" }, { workout: { params } }), { screen: "WorkoutPage", params });
+
+  // The treadmill is named in a build that has it.
+  global.__DEV__ = true;
+  assert.equal(X.startTexts(start({ lastTrained: never }).data, t).sub, "Strength, a walk or the treadmill");
+  delete global.__DEV__;
+
+  const days = (lastTrained) => X.daysTexts(C.daysCard({ lastTrained }), t, now);
+
+  assert.deepEqual(days(null), { title: "Days since last", sub: "" });
+  assert.deepEqual(days(never), { title: "Days since last", sub: "Counts from your first workout" });
+  assert.deepEqual(days({ days: 1, name: "Chest and back" }), { title: "day since last", sub: "Chest and back yesterday" });
+  assert.equal(days({ days: 0, name: "Legs" }).sub, "Legs today");
+  assert.equal(days({ days: 3, name: "" }).title, "days since last");
+  assert.equal(X.cardLabel("days", C.daysCard({ lastTrained: never }), t), "Days since last, Counts from your first workout");
+});
+
+test("a card that hides itself keeps its place, and is not removed", () => {
+  const C = loadAppModule("src/Utils/homeCards.js");
+
+  assert.ok(C.isHidden(C.tipCard({ tip: null })) && !C.isHidden(C.tipCard({ tip: "edit" })));
+  assert.ok(!C.isHidden(undefined));
+
+  for (const width of WIDTHS) {
+    for (const snap of [true, false]) {
+      const layout = { ...K.startLayout(width, "standard"), snap };
+      const kept = JSON.stringify(layout);
+      const all = K.toRects(layout, width);
+      const drawn = K.closeUp(all, ["tip-start"]);
+
+      // Hidden: what is under it stands where it stood, and nothing else moves.
+      assert.equal(drawn.length, all.length - 1);
+      assert.equal(get(drawn, "days-start").y, get(all, "tip-start").y);
+      for (const id of ["friends-start", "start-start", "center-start"]) assert.deepEqual(get(drawn, id), get(all, id));
+
+      // Shown again, then edited and finished without a change: as it was.
+      assert.ok(samePlaces(K.closeUp(all, []), all));
+      assert.ok(samePlaces(K.toRects(K.withPlaces(layout, all, width), width), all));
+      assert.equal(JSON.stringify(layout), kept);
+
+      // Another card removed while it is there: the hidden one is still in the layout.
+      const board = E.removeCard({ layout, rects: all, width }, "center-start").board;
+
+      assert.ok(get(board.layout.items, "tip-start"));
+      assert.ok(get(K.closeUp(board.rects, ["tip-start"]), "days-start"));
+
+      // Removed is something else: it does not come back when it has something to say.
+      const without = E.removeCard({ layout, rects: all, width }, "tip-start").board.layout;
+
+      assert.ok(!without.items.some((item) => item.kind === "tip"));
+      assert.ok(!K.toRects(reopen(without), width).some((rect) => rect.id === "tip-start"));
+    }
+  }
+
+  // Beside another card there is no place to close, and the last one leaves none.
+  const beside = [{ id: "a", x: 16, y: 16, w: 159, h: 104 }, { id: "b", x: 185, y: 16, w: 159, h: 104 }, { id: "c", x: 16, y: 136, w: 328, h: 72 }];
+
+  assert.equal(get(K.closeUp(beside, ["b"]), "c").y, 136);
+  assert.equal(K.closeUp(beside, ["c"]).length, 2);
+  // Two that hide, one after the other.
+  assert.equal(get(K.closeUp([...beside, { id: "d", x: 16, y: 224, w: 328, h: 72 }, { id: "e", x: 16, y: 312, w: 328, h: 72 }], ["c", "d"]), "e").y, 136);
 });
 
 test("a card that is away takes no room and is kept", () => {

@@ -158,6 +158,22 @@ const daysAgo = (days) => new Date(2026, 11, 20 - days, 9, 0).toISOString();
     "all twelve friends Home loads are in the row, not the first four"
   );
 
+  const dot = pickFriendsRow(
+    [
+      { id: "done", activityState: "done" },
+      { id: "b", displayName: "Bo", activityState: "live" },
+      { id: "forgotten", activityState: "live", trainedSeconds: 7 * 60 * 60 },
+      { id: "a", displayName: "Anna", activityState: "live" },
+    ],
+    { now: NOW }
+  );
+
+  assert.deepStrictEqual(
+    dot.map((item) => [item.person.id, item.training]),
+    [["a", true], ["b", true], ["done", false], ["forgotten", false]],
+    "the ones training now come first and have the dot, the forgotten one not"
+  );
+
   const friendsRow = read("src/Pages/HomePage/Components/FriendsRow/FriendsRow.js");
   const scrolling = friendsRow.slice(friendsRow.indexOf("if (missing <= 0) {"));
 

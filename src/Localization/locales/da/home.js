@@ -171,11 +171,14 @@ export default {
     friends: "Venner",
     // Under a face in the friends row: when they last trained.
     days: { one: "{count} dag", other: "{count} dage" },
-    followFriends: "Følg dine venner",
     followFriendsSub: "Se når de træner.",
     followMore: "Følg flere",
     followMoreFriends: "Følg flere venner",
     findFriends: "Find venner",
+    // Under the face of a friend who is training; as short as the others there.
+    now: "Træner nu",
+    // Under four empty places, with nobody followed yet.
+    nobodyYet: "Følg dine venner, og se, hvornår de træner.",
     find: "Find",
     openFriend: "Åbn {name}s profil, {when}",
     // Under the numbers on your centre's card. The first counts only the
@@ -204,6 +207,64 @@ export default {
     emptyTitle: "Her er tomt",
     emptyBody: "Vælg de widgets, du vil se på Hjem.",
     add: "Tilføj widget",
+    // On a Home with only the friends on it.
+    restTitle: "Byg resten selv",
+    restBody: "Vælg de widgets, du vil se på din forside.",
+    start: {
+      title: "Start træning",
+      first: "Start din første træning",
+      ways: "Styrke eller gåtur",
+      waysTreadmill: "Styrke, gåtur eller løbebånd",
+      running: "Du er i gang",
+      paused: "På pause",
+      open: "Åbn din træning",
+    },
+    // The number is beside it, larger.
+    days: {
+      name: "Dage siden sidst",
+      since: { one: "dag siden sidst", other: "dage siden sidst" },
+      never: "Tæller fra din første træning",
+    },
+    // For a screen reader, on the picture of Home in the first start.
+    preview: "Et billede af Hjem med: {cards}",
+    // What each card is called where it is added, moved and removed.
+    names: {
+      friends: "Venner",
+      now: "Træner nu",
+      start: "Start træning",
+      quick: "Dit split",
+      center: "Dit center",
+      explore: "Udforsk",
+      days: "Dage siden sidst",
+      steps: "Skridt",
+      tip: "Tips",
+    },
+    tips: {
+      // While Home is edited and there is no tip to show.
+      none: "Ét kort tip ad gangen",
+      close: "Luk tip",
+      edit: {
+        title: "Rediger din forside",
+        body: "Hold på en widget for at redigere",
+      },
+      record: {
+        title: "Vis din rekord her",
+        body: "Tilføj et kort med dit bedste løft",
+      },
+      look: {
+        title: "Skift udseende på et kort",
+        body: "Hold på det, og tryk på tandhjulet",
+      },
+      split: {
+        title: "Vis dit split her",
+        body: "Dine næste træninger som en vifte",
+      },
+    },
+    noCentre: {
+      title: "Hvor træner du?",
+      body: "Se, hvor mange der bruger FitVen i dit center.",
+      choose: "Vælg center",
+    },
     // In place of a card that failed; the rest of Home is still there.
     cardFailed: "Kortet kan ikke vises lige nu.",
   },

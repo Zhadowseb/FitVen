@@ -50,6 +50,7 @@ function dynamicImportToRequire({ types: t, template }) {
 // Stand-ins for packages a test wants to drive rather than avoid - a fake
 // secure store, say. Keyed by the specifier the module imports.
 const stubs = new Map();
+let standIn = null;
 
 function resolveFile(target) {
   if (fs.existsSync(target) && fs.statSync(target).isFile()) return target;
@@ -65,6 +66,10 @@ function resolveFile(target) {
 
 function compile(file) {
   if (cache.has(file)) return cache.get(file).exports;
+
+  if (file.endsWith(".json")) return JSON.parse(fs.readFileSync(file, "utf8"));
+  // A picture or a sound: Metro gives a number for it.
+  if (!file.endsWith(".js")) return 1;
 
   const source = fs.readFileSync(file, "utf8");
   const { code } = babel.transformSync(source, {
@@ -111,6 +116,8 @@ function compile(file) {
     try {
       return projectRequire(specifier);
     } catch {
+      if (standIn) return standIn(specifier);
+
       return new Proxy(
         {},
         {
@@ -151,6 +158,15 @@ loadAppModule.stubModule = function stubModule(specifier, replacement) {
 /** For a test that runs a service reaching another with `await import(...)`. */
 loadAppModule.followDynamicImports = function followDynamicImports() {
   followsDynamicImports = true;
+  cache.clear();
+};
+
+/**
+ * For a test that draws a screen: `make(specifier)` stands in for every package Node
+ * cannot load, instead of the one that fails as soon as it is touched.
+ */
+loadAppModule.standInForMissing = function standInForMissing(make) {
+  standIn = make;
   cache.clear();
 };
 

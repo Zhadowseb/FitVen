@@ -3,7 +3,9 @@ import { Image, View, useColorScheme } from "react-native";
 import { formatNumber, useTranslation } from "@localization";
 
 import styles, { PHOTO_WIDTH } from "./CenterCardStyle";
+import { FailedCard } from "../CardHolder/CardGuard";
 import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
+import MapPin from "@resources/Icons/UI-icons/MapPin";
 import Social from "@resources/Icons/UI-icons/Social";
 import { ThemedText } from "@resources/ThemedComponents";
 import { centreInitials } from "@utils/homeCards";
@@ -11,7 +13,8 @@ import { centreInitials } from "@utils/homeCards";
 /**
  * Your centre: its picture (or the first letters of its name), its name and how many
  * use FitVen there. `size` "S" is one line without the picture. `data` is
- * { name, photo, users }; the number is left out when there is none.
+ * { name, photo, users }; the number is left out when there is none. `state` "empty"
+ * is nobody's centre: the way to choose one.
  */
 export default function CenterCard({ size, width, height, state, data }) {
   const { t } = useTranslation();
@@ -24,9 +27,14 @@ export default function CenterCard({ size, width, height, state, data }) {
     backgroundColor: theme.cardBackground,
     borderColor: theme.cardBorder,
   };
-  const name = data?.name ?? "";
+  const isEmpty = state === "empty";
+  const name = isEmpty ? t("home.widgets.noCentre.title") : data?.name ?? "";
   const users = data?.users > 0 ? data.users : null;
   const usersLabel = users === null ? "" : t("home.sections.fitvenUsers", { count: users });
+
+  if (state === "failed") {
+    return <FailedCard width={width} height={height} />;
+  }
 
   if (size === "S") {
     return (
@@ -39,7 +47,11 @@ export default function CenterCard({ size, width, height, state, data }) {
             {name}
           </ThemedText>
         </View>
-        {users === null ? null : (
+        {isEmpty ? (
+          <ThemedText style={styles.smallUsers} setColor={theme.primaryText} numberOfLines={1}>
+            {t("home.widgets.noCentre.choose")}
+          </ThemedText>
+        ) : users === null ? null : (
           <ThemedText style={styles.smallUsers} setColor={theme.title} numberOfLines={1}>
             {`${formatNumber(users)} ${usersLabel}`}
           </ThemedText>
@@ -63,7 +75,9 @@ export default function CenterCard({ size, width, height, state, data }) {
         />
       ) : (
         <View style={[styles.noPhoto, { height, backgroundColor: withAlpha(theme.title, 0.08) }]}>
-          {state === "loading" ? null : letters ? (
+          {state === "loading" ? null : isEmpty ? (
+            <MapPin width={30} height={30} color={theme.quietText} thickness={1.7} />
+          ) : letters ? (
             <ThemedText style={styles.letters} setColor={theme.quietText} numberOfLines={1}>
               {letters}
             </ThemedText>
@@ -85,6 +99,16 @@ export default function CenterCard({ size, width, height, state, data }) {
         >
           {name}
         </ThemedText>
+        {isEmpty ? (
+          <>
+            <ThemedText style={styles.chooseBody} setColor={theme.quietText} numberOfLines={2}>
+              {t("home.widgets.noCentre.body")}
+            </ThemedText>
+            <ThemedText style={styles.choose} setColor={theme.primaryText} numberOfLines={1}>
+              {t("home.widgets.noCentre.choose")}
+            </ThemedText>
+          </>
+        ) : null}
         {users === null ? null : (
           <View style={styles.users}>
             <View style={styles.number}>

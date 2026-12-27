@@ -7,10 +7,12 @@ import { useTranslation } from "@localization";
 import {
   askService,
   notificationService,
+  programService,
   socialService,
   splitService,
   stepsService,
   weightliftingService,
+  workoutService,
 } from "@services";
 import { getTodaysDate } from "@utils/dateUtils";
 import { useAuth } from "../../Contexts/AuthContext";
@@ -33,6 +35,8 @@ export default function useHomeData() {
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const [circle, setCircle] = useState({ currentUser: null, people: null });
+  // { days, name } of the last workout, `days` null before the first; null until read.
+  const [lastTrained, setLastTrained] = useState(null);
   const [circleFailed, setCircleFailed] = useState(false);
   const [splitGroups, setSplitGroups] = useState([]);
   // What each split session trains, by its last workout's id.
@@ -73,6 +77,20 @@ export default function useHomeData() {
       setError(t("home.couldNotLoad"));
     }
   }, [db, t, userId]);
+
+  const loadLastTrained = useCallback(async () => {
+    try {
+      const [days, [last]] = await Promise.all([
+        workoutService.getDaysSinceLastWorkout(db),
+        programService.getRecentWorkouts(db, { limit: 1 }),
+      ]);
+
+      setLastTrained({ days, name: last?.label ?? "" });
+    } catch (trainedError) {
+      // As it was: a wrong number of days is worse than none.
+      console.warn("Could not read the last workout for Home:", trainedError);
+    }
+  }, [db]);
 
   const loadCircle = useCallback(async () => {
     if (!user?.id) {
@@ -122,8 +140,16 @@ export default function useHomeData() {
   }, [userId]);
 
   const loadAll = useCallback(
-    () => Promise.all([loadSplit(), loadCircle(), loadStepAccess(), loadUnread(), loadAsk()]),
-    [loadAsk, loadCircle, loadSplit, loadStepAccess, loadUnread]
+    () =>
+      Promise.all([
+        loadSplit(),
+        loadLastTrained(),
+        loadCircle(),
+        loadStepAccess(),
+        loadUnread(),
+        loadAsk(),
+      ]),
+    [loadAsk, loadCircle, loadLastTrained, loadSplit, loadStepAccess, loadUnread]
   );
 
   useFocusEffect(
@@ -159,6 +185,10 @@ export default function useHomeData() {
     currentUser: circle.currentUser,
     people: circle.people,
     peopleFailed: circleFailed && !circle.people?.length,
+    // No answer about the centre, rather than no centre.
+    centreFailed: (circleFailed && !circle.currentUser) || Boolean(circle.homeGymFailed),
+    reloadCircle: loadCircle,
+    lastTrained,
     splitGroups,
     splitMuscles,
     hasLoadedSplit,

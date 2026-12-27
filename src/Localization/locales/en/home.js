@@ -181,11 +181,14 @@ export default {
     friends: "Friends",
     // Under a face in the friends row: when they last trained.
     days: { one: "{count} day", other: "{count} days" },
-    followFriends: "Follow your friends",
     followFriendsSub: "See when they train.",
     followMore: "Follow more",
     followMoreFriends: "Follow more friends",
     findFriends: "Find friends",
+    // Under the face of a friend who is training; as short as the others there.
+    now: "Training now",
+    // Under four empty places, with nobody followed yet.
+    nobodyYet: "Follow your friends and see when they train.",
     find: "Find",
     openFriend: "Open {name}'s profile, {when}",
     // Under the numbers on your centre's card. The first counts only the
@@ -214,6 +217,64 @@ export default {
     emptyTitle: "It's empty here",
     emptyBody: "Choose the widgets you want to see on Home.",
     add: "Add widget",
+    // On a Home with only the friends on it.
+    restTitle: "Build the rest yourself",
+    restBody: "Choose the widgets you want to see on Home.",
+    start: {
+      title: "Start a workout",
+      first: "Start your first workout",
+      ways: "Strength or a walk",
+      waysTreadmill: "Strength, a walk or the treadmill",
+      running: "Workout in progress",
+      paused: "Paused",
+      open: "Open your workout",
+    },
+    // The number is beside it, larger.
+    days: {
+      name: "Days since last",
+      since: { one: "day since last", other: "days since last" },
+      never: "Counts from your first workout",
+    },
+    // For a screen reader, on the picture of Home in the first start.
+    preview: "A picture of Home with: {cards}",
+    // What each card is called where it is added, moved and removed.
+    names: {
+      friends: "Friends",
+      now: "Training now",
+      start: "Start a workout",
+      quick: "Your split",
+      center: "Your centre",
+      explore: "Explore",
+      days: "Days since last",
+      steps: "Steps",
+      tip: "Tips",
+    },
+    tips: {
+      // While Home is edited and there is no tip to show.
+      none: "One short tip at a time",
+      close: "Close tip",
+      edit: {
+        title: "Edit your Home",
+        body: "Hold a widget to edit it",
+      },
+      record: {
+        title: "Show your record here",
+        body: "Add a card with your best lift",
+      },
+      look: {
+        title: "Change how a card looks",
+        body: "Hold it, then tap the gear",
+      },
+      split: {
+        title: "Show your split here",
+        body: "Your next workouts as a fan",
+      },
+    },
+    noCentre: {
+      title: "Where do you train?",
+      body: "See how many use FitVen at your centre.",
+      choose: "Choose centre",
+    },
     // In place of a card that failed; the rest of Home is still there.
     cardFailed: "This card can't be shown right now.",
   },
