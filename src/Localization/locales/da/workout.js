@@ -46,7 +46,6 @@ export default {
   setType: {
     overline: "Sæt {label} · {exercise}",
     title: "Type",
-    delete: "Slet",
     deleteSet: "Slet sæt {label}",
     badge: "Sæt {label}. Hold for at skifte type",
     types: {
@@ -70,7 +69,8 @@ export default {
     amrapTarget: "Mål for reps",
     amrapTargetDetail: "Vises ved siden af reps, som 9/6+",
     amrapTargetPlaceholder: "fx 6",
-    note: "Note",
+    noteFor: "Note til sæt {label}",
+    noteForWritten: "Note til sæt {label}, har tekst",
     notePlaceholder: "Tilføj note",
     deleted: "Sæt {label} slettet",
     undo: "Fortryd",

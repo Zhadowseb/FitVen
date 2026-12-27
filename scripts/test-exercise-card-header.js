@@ -82,9 +82,16 @@ const rule = loadAppModule(`${ROW}/exerciseNameRule.js`);
   // A single set's note button follows the same rule, on what is being written.
   const sheet = read("SetList/SetTypeSheet.js");
 
-  assert.ok(/const hasNote = hasNoteText\(note\);/.test(sheet) && /\{hasNote \? <NoteBadge/.test(sheet));
-  assert.ok(/hasNote \? t\("workout\.note\.titleWritten"\) : t\("workout\.setType\.note"\)/.test(sheet));
-  assert.ok(/actionButtonColors\(theme, noteOpen\)/.test(sheet) && !/hasNote \? \{|hasNote \|\|/.test(sheet), "a set's note button lights up for a note again");
+  assert.ok(/const hasNote = hasNoteText\(note\);/.test(sheet) && /\{hasNote \? \(\s+<NoteBadge/.test(sheet));
+  assert.ok(/noteOpen && \{ backgroundColor: noteButton\.surface\.backgroundColor \}/.test(sheet), "an open note does not show on its icon");
+  assert.ok(!/hitSlop/.test(sheet.slice(sheet.indexOf("styles.headerActions"), sheet.indexOf("{noteOpen ? ("))), "the note's and delete's touch areas reach into each other");
+
+  for (const locale of ["en", "da", "de", "es", "fr", "nb", "sv"]) {
+    const { setType } = loadAppModule(`src/Localization/locales/${locale}/workout.js`).default;
+
+    assert.ok([setType.noteFor, setType.noteForWritten, setType.deleteSet].every((text) => text.includes("{label}")), `${locale}: a label does not say which set`);
+    assert.ok(setType.noteForWritten.startsWith(setType.noteFor) && setType.noteForWritten !== setType.noteFor);
+  }
 
   // The set row's own note icon, in the column that can be turned on.
   assert.ok(
@@ -174,6 +181,76 @@ const rule = loadAppModule(`${ROW}/exerciseNameRule.js`);
   })();
 
   assert.ok(touch.width >= 44 && touch.height >= 44, "the note and the history are too small to hit");
+
+  const { headerButton, headerActions } = loadAppModule(`${ROW}/SetList/SetTypeSheetStyle.js`).default;
+
+  assert.ok(headerButton.width >= 44 && headerButton.height >= 44 && headerActions.gap >= 8, "a set's note and delete are too small, or too close");
+}
+
+/* ------------------------------------------- a deleted set can come back -- */
+// The set list's own functions, cut out of it and run on a clock of our own.
+{
+  const list = read("SetList/SetList.js").replace(/\r\n/g, "\n");
+  const cut = (name) => {
+    const start = list.indexOf(`  const ${name} = `);
+    const end = list.indexOf("\n  };\n", start);
+
+    assert.ok(start > 0 && end > start, `${name} is gone from the set list`);
+    return list.slice(start, end + 5);
+  };
+  const open = () => {
+    const deleted = [];
+    const timers = new Map();
+    const shown = { pending: null, sheet: true };
+    const scope = {
+      pendingDeleteRef: { current: null },
+      deletedSetIdsRef: { current: new Set() },
+      updateUIRef: {},
+      onWorkoutMetadataChangeRef: {},
+      db: {},
+      weightliftingService: { deleteSet: async (_, setId) => deleted.push(setId) },
+      setPendingDelete: (next) => { shown.pending = typeof next === "function" ? next(shown.pending) : next; },
+      setSetOptionsVisible: (visible) => { shown.sheet = visible; },
+      labelBySetId: new Map([[7, { label: "2" }], [8, { label: "3" }]]),
+      UNDO_DELETE_MS: 5000,
+      setTimeout: (run) => { timers.set(timers.size + 1, run); return timers.size; },
+      clearTimeout: (timer) => timers.delete(timer),
+    };
+    const make = new Function(
+      ...Object.keys(scope),
+      `let selectedSet; ${["isPersistedSet", "commitPendingDelete", "undoPendingDelete"].map((name) =>
+        name === "isPersistedSet" ? "const isPersistedSet = (setId) => Number.isFinite(Number(setId));" : cut(name)
+      ).join("\n")}\n${cut("deleteSelectedSet")}\nreturn { remove: (set) => { selectedSet = set; deleteSelectedSet(); }, undo: undoPendingDelete };`
+    );
+
+    return { ...make(...Object.values(scope)), deleted, shown, timers, runOut: () => [...timers.values()].forEach((run) => run()) };
+  };
+
+  const undone = open();
+
+  undone.remove({ sets_id: 7 });
+  assert.deepStrictEqual([undone.shown.sheet, undone.shown.pending, undone.deleted], [false, { setId: 7, label: "2" }, []], "nothing is deleted before the undo runs out");
+  undone.undo();
+  assert.ok(undone.shown.pending === null && undone.timers.size === 0);
+  undone.runOut();
+  assert.deepStrictEqual(undone.deleted, [], "a set that was taken back is deleted anyway");
+
+  const kept = open();
+
+  kept.remove({ sets_id: 7 });
+  kept.runOut();
+  assert.deepStrictEqual(kept.deleted, [7], "the set is not deleted when the undo runs out");
+
+  const two = open();
+
+  two.remove({ sets_id: 7 });
+  two.remove({ sets_id: 8 });
+  assert.deepStrictEqual(two.deleted, [7], "a second delete does not make the first final");
+  two.undo();
+  two.runOut();
+  assert.deepStrictEqual(two.deleted, [7], "undo takes back the wrong set");
+
+  assert.ok(/onUndo=\{undoPendingDelete\}/.test(list) && /onDelete=\{deleteSelectedSet\}/.test(list));
 }
 
 console.log("Exercise card header: the name's line, its cut, where it is hit and the two buttons passed.");

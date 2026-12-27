@@ -41,7 +41,6 @@ export default {
   setType: {
     overline: "Satz {label} · {exercise}",
     title: "Typ",
-    delete: "Löschen",
     deleteSet: "Satz {label} löschen",
     badge: "Satz {label}. Halten, um den Typ zu ändern",
     types: {
@@ -65,7 +64,8 @@ export default {
     amrapTarget: "Ziel-Wdh.",
     amrapTargetDetail: "Wird neben den Wdh. angezeigt, etwa als 9/6+",
     amrapTargetPlaceholder: "z. B. 6",
-    note: "Notiz",
+    noteFor: "Notiz zu Satz {label}",
+    noteForWritten: "Notiz zu Satz {label}, mit Text",
     notePlaceholder: "Notiz hinzufügen",
     deleted: "Satz {label} gelöscht",
     undo: "Rückgängig",

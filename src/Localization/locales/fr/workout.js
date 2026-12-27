@@ -46,7 +46,6 @@ export default {
   setType: {
     overline: "Série {label} · {exercise}",
     title: "Type",
-    delete: "Supprimer",
     deleteSet: "Supprimer la série {label}",
     badge: "Série {label}. Maintiens pour changer son type",
     types: {
@@ -70,7 +69,8 @@ export default {
     amrapTarget: "Rép. visées",
     amrapTargetDetail: "Affichées à côté des rép., comme 9/6+",
     amrapTargetPlaceholder: "ex. 6",
-    note: "Note",
+    noteFor: "Note de la série {label}",
+    noteForWritten: "Note de la série {label}, avec du texte",
     notePlaceholder: "Ajouter une note",
     deleted: "Série {label} supprimée",
     undo: "Annuler",

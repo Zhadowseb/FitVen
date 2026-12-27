@@ -46,7 +46,6 @@ export default {
   setType: {
     overline: "Serie {label} · {exercise}",
     title: "Tipo",
-    delete: "Eliminar",
     deleteSet: "Eliminar serie {label}",
     badge: "Serie {label}. Mantén pulsado para cambiar su tipo",
     types: {
@@ -70,7 +69,8 @@ export default {
     amrapTarget: "Reps objetivo",
     amrapTargetDetail: "Se muestra junto a las reps, como 9/6+",
     amrapTargetPlaceholder: "p. ej., 6",
-    note: "Nota",
+    noteFor: "Nota de la serie {label}",
+    noteForWritten: "Nota de la serie {label}, con texto",
     notePlaceholder: "Añadir nota",
     deleted: "Serie {label} eliminada",
     undo: "Deshacer",

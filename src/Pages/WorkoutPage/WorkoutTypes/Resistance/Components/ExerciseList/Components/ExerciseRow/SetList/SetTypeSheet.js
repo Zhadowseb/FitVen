@@ -106,42 +106,39 @@ export default function SetTypeSheet({
           </ThemedText>
         </View>
 
+        {/* Icons alone, with nothing drawn around them: in a red accent the two
+            colours are nearly the same, so the shapes tell them apart. */}
         <View style={styles.headerActions}>
-          {/* Always the same button; the badge says that the set has a note. */}
           <TouchableOpacity
-            activeOpacity={0.84}
+            activeOpacity={0.6}
             accessibilityRole="button"
-            accessibilityLabel={hasNote ? t("workout.note.titleWritten") : t("workout.setType.note")}
+            accessibilityLabel={t(
+              hasNote ? "workout.setType.noteForWritten" : "workout.setType.noteFor",
+              { label: label ?? "" }
+            )}
             accessibilityState={{ expanded: noteOpen }}
-            hitSlop={8}
             onPress={toggleNote}
-            style={[styles.headerButton, noteButton.surface]}
+            style={[
+              styles.headerButton,
+              noteOpen && { backgroundColor: noteButton.surface.backgroundColor },
+            ]}
           >
-            <Note width={15} height={15} color={noteButton.ink} />
-            <ThemedText style={styles.headerButtonText} setColor={noteButton.ink}>
-              {t("workout.setType.note")}
-            </ThemedText>
-            {hasNote ? <NoteBadge cardColor={theme.cardBackground} /> : null}
+            <View>
+              <Note width={22} height={22} color={noteButton.ink} />
+              {hasNote ? (
+                <NoteBadge cardColor={theme.cardBackground} style={styles.noteBadge} />
+              ) : null}
+            </View>
           </TouchableOpacity>
 
           <TouchableOpacity
-            activeOpacity={0.84}
+            activeOpacity={0.6}
             accessibilityRole="button"
             accessibilityLabel={t("workout.setType.deleteSet", { label: label ?? "" })}
-            hitSlop={8}
             onPress={onDelete}
-            style={[
-              styles.headerButton,
-              {
-                backgroundColor: withAlpha(theme.danger, 0.12),
-                borderColor: withAlpha(theme.danger, 0.35),
-              },
-            ]}
+            style={styles.headerButton}
           >
-            <Delete width={15} height={15} color={theme.danger} />
-            <ThemedText style={styles.headerButtonText} setColor={theme.danger}>
-              {t("workout.setType.delete")}
-            </ThemedText>
+            <Delete width={22} height={22} color={theme.danger} />
           </TouchableOpacity>
         </View>
       </View>
