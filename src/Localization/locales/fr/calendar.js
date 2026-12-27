@@ -40,7 +40,6 @@ export default {
   monthTitle: "{month} {year}",
 
   title: "Calendrier",
-  loading: "Chargement…",
   previousMonth: "Mois précédent",
   nextMonth: "Mois suivant",
   changeLayout: "Changer l'affichage du calendrier",
@@ -75,6 +74,12 @@ export default {
     week: "Semaine {number}",
     programDay: "Jour du programme",
     addTo: "Ajouter à {location}",
+  },
+  // What a screen reader says for a day in the calendar; `today` is also the way-back button.
+  day: {
+    date: "{weekday} {day} {month} {year}",
+    today: "Aujourd'hui",
+    noWorkout: "Aucune séance",
   },
   daySheet: {
     addWorkout: "Ajouter une séance",

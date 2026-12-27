@@ -40,7 +40,6 @@ export default {
   monthTitle: "{month} {year}",
 
   title: "Kalender",
-  loading: "Laddar...",
   previousMonth: "Föregående månad",
   nextMonth: "Nästa månad",
   changeLayout: "Ändra kalenderns layout",
@@ -75,6 +74,12 @@ export default {
     week: "Vecka {number}",
     programDay: "Programdag",
     addTo: "Lägg till i {location}",
+  },
+  // What a screen reader says for a day in the calendar; `today` is also the way-back button.
+  day: {
+    date: "{weekday} {day} {month} {year}",
+    today: "Idag",
+    noWorkout: "Inget pass",
   },
   daySheet: {
     addWorkout: "Lägg till pass",

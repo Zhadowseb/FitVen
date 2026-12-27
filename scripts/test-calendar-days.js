@@ -325,21 +325,24 @@ const calendarPage = fs.readFileSync(
   path.join(root, "src/Pages/WorkoutCalendarPage/WorkoutCalendarPage.js"),
   "utf8"
 );
+const monthList = fs.readFileSync(
+  path.join(root, "src/Pages/WorkoutCalendarPage/Components/CalendarMonthList/CalendarMonthList.js"),
+  "utf8"
+);
 const trainBlock = fs.readFileSync(
   path.join(root, "src/Pages/ExerciseLibraryPage/Components/TrainCalendarBlock/TrainCalendarBlock.js"),
   "utf8"
 );
 
 for (const [name, source] of [
-  ["WorkoutCalendarPage", calendarPage],
+  ["CalendarMonthList", monthList],
   ["TrainCalendarBlock", trainBlock],
 ]) {
   assert.ok(source.includes('from "@utils/calendarDays"'), `${name} reads its days from Utils/calendarDays.js`);
   assert.ok(source.includes("enrichCalendarDay("), `${name} builds its days with enrichCalendarDay`);
 }
 
-// The Workouts rows under the month are one component, drawn by the calendar
-// and by the split editor's calendar - not a copy in each.
+// The split editor's calendar draws the shared rows, not a copy of them.
 const weekRows = fs.readFileSync(
   path.join(root, "src/Pages/WorkoutCalendarPage/Components/CalendarWeekRows/CalendarWeekRows.js"),
   "utf8"
@@ -350,13 +353,8 @@ const splitPicker = fs.readFileSync(
 );
 
 assert.ok(weekRows.includes("enrichCalendarDay("), "CalendarWeekRows builds its days with enrichCalendarDay");
-for (const [name, source] of [
-  ["WorkoutCalendarPage", calendarPage],
-  ["SplitWorkoutPicker", splitPicker],
-]) {
-  assert.ok(/<CalendarWeekRows\b/.test(source), `${name} draws the Workouts rows with CalendarWeekRows`);
-  assert.ok(!/<DayCell\b/.test(source), `${name} draws day cells of its own again`);
-}
+assert.ok(/<CalendarWeekRows\b/.test(splitPicker), "SplitWorkoutPicker draws the Workouts rows with CalendarWeekRows");
+assert.ok(!/<DayCell\b/.test(splitPicker), "SplitWorkoutPicker draws day cells of its own again");
 
 for (const helper of ["getWeekPage", "getMonthPage", "getMonthTitle", "getWorkoutType", "getWorkoutIconLabel", "isProgramDaySick", "startOfDay"]) {
   assert.ok(

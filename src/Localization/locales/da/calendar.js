@@ -40,7 +40,6 @@ export default {
   monthTitle: "{month} {year}",
 
   title: "Kalender",
-  loading: "Indlæser...",
   previousMonth: "Forrige måned",
   nextMonth: "Næste måned",
   changeLayout: "Skift kalendervisning",
@@ -75,6 +74,12 @@ export default {
     week: "Uge {number}",
     programDay: "Programdag",
     addTo: "Tilføj til {location}",
+  },
+  // Hvad en skærmlæser siger om en dag i kalenderen; `today` er også knappen tilbage.
+  day: {
+    date: "{weekday} den {day}. {month} {year}",
+    today: "I dag",
+    noWorkout: "Ingen træning",
   },
   daySheet: {
     addWorkout: "Tilføj træning",
