@@ -3,14 +3,12 @@
 export default {
   kinds: {
     title: "Løbebånd",
-    intro: "Vælg hvilken slags løb du vil lave.",
     back: "Træningstyper",
     intervals: "Intervaller",
     intervalsDetail: "Hurtige stræk med pause imellem",
   },
   presets: {
     title: "Intervaller",
-    intro: "Vælg et færdigt program, eller byg dit eget.",
     back: "Løbebånd",
     custom: "Byg dit eget",
     customDetail: "Vælg selv sæt, fart og pauser",
@@ -27,7 +25,7 @@ export default {
     intervals: "Intervaller",
     columns: {
       set: "Sæt",
-      distance: "Dist",
+      distance: "Distance",
       speed: "Fart",
       time: "Tid",
     },
