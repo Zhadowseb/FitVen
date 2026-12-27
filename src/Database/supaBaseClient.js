@@ -9,7 +9,6 @@ import {
 } from "./secureSessionStorage";
 
 import { watchConnection } from "../Utils/connectionEvents";
-import { isRequestHeld } from "../Utils/cloudHold";
 import { fetchWithTimeout } from "../Utils/fetchTimeout";
 import {
   isValidUsernameBase,
@@ -43,11 +42,6 @@ function isRetryableNetworkError(error) {
 }
 
 async function retryingFetch(input, init) {
-  // Never in a store build; see Utils/cloudHold.js.
-  if (isRequestHeld(input)) {
-    throw new Error("Network request failed");
-  }
-
   let latestError = null;
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
