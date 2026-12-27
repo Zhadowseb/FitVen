@@ -1,0 +1,70 @@
+// De fem små kortene på Hjem. Samme nøkler som ../en/smallCards.js.
+export default {
+  title: {
+    pr: "Min rekord",
+    orm: "Estimert 1RM",
+    streak: "Uker på rad",
+    total: "Økter totalt",
+    followers: "Følgere",
+  },
+  kg: "kg",
+  oneRepMax: "1RM",
+  kgOneRepMax: "kg 1RM",
+  chooseExercise: "Velg en øvelse",
+  noRecord: "Ingen rekord ennå",
+  afterFirstSet: "Kommer etter første sett",
+  oneRepMaxAfterFirstSet: "1RM etter første sett",
+  noRecentSet: "Ingen sett på 30 dager",
+  followersOffline: "Vises når du er på nett",
+  // {set} is "90×6".
+  fromSet: "1RM i kg · fra {set}",
+  toGo: "{left} til {goal}",
+  firstGoal: "Første mål: {goal}",
+
+  a11y: {
+    pr: "Min rekord, {name}, {weight} kilo",
+    prEmpty: "Min rekord, {name}, ingen rekord ennå",
+    orm: "Estimert 1RM, {name}, {value} kilo, ut fra {weight} kilo ganger {reps}",
+    ormEmpty: "Estimert 1RM, {name}, kommer etter første sett",
+    ormNoRecentSet: "Estimert 1RM, {name}, ingen sett på 30 dager",
+    streak: {
+      one: "{weeks} uke på rad, {done} av {goal} økter denne uken",
+      other: "{weeks} uker på rad, {done} av {goal} økter denne uken",
+    },
+    total: { one: "{total} økt totalt", other: "{total} økter totalt" },
+    followers: { one: "{total} følger", other: "{total} følgere" },
+    followersFresh: { one: ", {fresh} ny", other: ", {fresh} nye" },
+    choose: "{title}, velg en øvelse",
+    offline: "{title}, vises når du er på nett",
+  },
+
+  // The gear on a card and the sheet it opens.
+  settings: {
+    open: "Innstillinger for {title}",
+    onlyThisCard: "Gjelder bare dette kortet",
+    exercise: "Øvelse",
+    look: "Utseende",
+    lookA11y: "{name}, {position} av {count}",
+  },
+  looks: {
+    pr: { A: "Vektskive", B: "Medalje", C: "Linjal", D: "Løfter", E: "Stråler" },
+    orm: { A: "Blokk", B: "Prikker", C: "Bue", D: "Fjell", E: "Fylt tall" },
+    streak: { A: "Kjede", B: "Bølge", C: "Plante", D: "Bål", E: "Vei" },
+    total: { A: "Telleverk", B: "Neste mål", C: "Klippekort", D: "Startnummer", E: "Lystavle" },
+    followers: { A: "Ansikter", B: "Ringer", C: "Publikum", D: "Bilder", E: "Vegg" },
+  },
+  exercises: {
+    title: "Velg øvelse",
+    search: "Søk etter en øvelse",
+    withRecord: "Med rekord",
+    withoutRecord: "Ingen rekord ennå",
+    afterFirstRecord: "Kan velges etter din første rekord",
+    choose: "Velg",
+    add: "+ Legg til",
+    chosen: "Valgt",
+    onHome: "På Hjem",
+    none: "Ingen øvelser passer til søket ditt",
+    chooseA11y: "Velg {name}",
+    addA11y: "Legg til {name}",
+  },
+};

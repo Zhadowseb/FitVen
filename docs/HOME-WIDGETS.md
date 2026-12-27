@@ -199,6 +199,25 @@ Weights are kilos, as numbers. A list of people is newest first.
 `streak` and `total` are drawn at both widths by their looks, but can only be
 half width for now.
 
+#### Their settings
+
+The gear on a lifted small card opens a sheet with its exercise and its look. All
+of it is in `src/Pages/HomePage/Widgets/CardSettings/index.js`. It only tells what was
+chosen; the page changes the card (`changeCard`) and keeps the layout.
+
+| | What it is given |
+|---|---|
+| `CardGear` | Nothing. Only the drawing, 30 x 30: the page has the tap (at least 44 x 44) and says `smallCards.settings.open`. On the five small cards and no others. |
+| `CardSettings` | `item`: the card in the layout, `null` when closed. `content`: its `{ state, data }`, so the five looks show the person's own number. `numbers`: from `getSmallCardNumbers`. `exerciseNameOf(storedName)`: the name to show. `onHome`: the layout's items. |
+| | `onChange({ look })` or `onChange({ exercise })`: at once, on every tap. The sheet stays open and there is no Save. `onClose()`. `onHeight(height)`: how much of the screen it covers, again when that changes and 0 when it closes, so the page can scroll the card clear of it. |
+| `ChooseExercise` | The exercise list on its own, for adding a card: `visible`, `kind`, `numbers`, `exerciseNameOf`, `onHome`, `onPick(storedName)`, `onClose()`, `onDismiss()`. With `chosen` and `isChange` it is the one the sheet opens. |
+
+Only an exercise with a record can be chosen, and as "My record" only one that is
+not on Home already (`src/Utils/exerciseChoices.js`). The sheet and the list are
+never open at the same time: iOS drops a modal shown over one that is leaving. So
+when a card has been added, open its settings from the list's `onDismiss`, not from
+`onPick`.
+
 ### The large cards
 
 `friends`, `now` (Training now), `quick` (the split), `center`, `explore`, `days`,

@@ -1305,10 +1305,18 @@ export async function getFollowers({
     throw normalizeSocialError(error);
   }
 
-  return fetchProfilesByIds({
-    profileIds: (followRows ?? []).map((row) => row.follower_id),
+  const followedAt = new Map(
+    (followRows ?? []).map((row) => [row.follower_id, row.created_at])
+  );
+  const profiles = await fetchProfilesByIds({
+    profileIds: [...followedAt.keys()],
     currentUserId,
   });
+
+  return profiles.map((profile) => ({
+    ...profile,
+    followedAt: followedAt.get(profile.id) ?? null,
+  }));
 }
 
 export async function getFollowing({

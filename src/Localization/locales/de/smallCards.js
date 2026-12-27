@@ -1,0 +1,70 @@
+// Die fünf kleinen Karten auf Home. Gleiche Schlüssel wie ../en/smallCards.js.
+export default {
+  title: {
+    pr: "Mein Rekord",
+    orm: "Geschätztes 1RM",
+    streak: "Wochen in Folge",
+    total: "Workouts gesamt",
+    followers: "Follower",
+  },
+  kg: "kg",
+  oneRepMax: "1RM",
+  kgOneRepMax: "kg 1RM",
+  chooseExercise: "Wähle eine Übung",
+  noRecord: "Noch kein Rekord",
+  afterFirstSet: "Kommt nach dem ersten Satz",
+  oneRepMaxAfterFirstSet: "1RM nach dem ersten Satz",
+  noRecentSet: "Kein Satz in 30 Tagen",
+  followersOffline: "Sichtbar, sobald du online bist",
+  // {set} is "90×6".
+  fromSet: "1RM in kg · aus {set}",
+  toGo: "{left} bis {goal}",
+  firstGoal: "Erstes Ziel: {goal}",
+
+  a11y: {
+    pr: "Mein Rekord, {name}, {weight} Kilo",
+    prEmpty: "Mein Rekord, {name}, noch kein Rekord",
+    orm: "Geschätztes 1RM, {name}, {value} Kilo, aus {weight} Kilo mal {reps}",
+    ormEmpty: "Geschätztes 1RM, {name}, kommt nach dem ersten Satz",
+    ormNoRecentSet: "Geschätztes 1RM, {name}, kein Satz in 30 Tagen",
+    streak: {
+      one: "{weeks} Woche in Folge, {done} von {goal} Workouts diese Woche",
+      other: "{weeks} Wochen in Folge, {done} von {goal} Workouts diese Woche",
+    },
+    total: { one: "{total} Workout insgesamt", other: "{total} Workouts insgesamt" },
+    followers: { one: "{total} Follower", other: "{total} Follower" },
+    followersFresh: { one: ", {fresh} neu", other: ", {fresh} neu" },
+    choose: "{title}, wähle eine Übung",
+    offline: "{title}, sichtbar, sobald du online bist",
+  },
+
+  // The gear on a card and the sheet it opens.
+  settings: {
+    open: "Einstellungen für {title}",
+    onlyThisCard: "Gilt nur für diese Karte",
+    exercise: "Übung",
+    look: "Aussehen",
+    lookA11y: "{name}, {position} von {count}",
+  },
+  looks: {
+    pr: { A: "Hantelscheibe", B: "Medaille", C: "Lineal", D: "Heber", E: "Strahlen" },
+    orm: { A: "Block", B: "Punkte", C: "Bogen", D: "Berg", E: "Gefüllte Zahl" },
+    streak: { A: "Kette", B: "Welle", C: "Pflanze", D: "Lagerfeuer", E: "Straße" },
+    total: { A: "Zählwerk", B: "Nächstes Ziel", C: "Stempelkarte", D: "Startnummer", E: "Leuchttafel" },
+    followers: { A: "Gesichter", B: "Ringe", C: "Publikum", D: "Fotos", E: "Wand" },
+  },
+  exercises: {
+    title: "Übung wählen",
+    search: "Nach einer Übung suchen",
+    withRecord: "Mit Rekord",
+    withoutRecord: "Noch kein Rekord",
+    afterFirstRecord: "Wählbar nach deinem ersten Rekord",
+    choose: "Wählen",
+    add: "+ Hinzufügen",
+    chosen: "Gewählt",
+    onHome: "Auf Home",
+    none: "Keine Übung passt zu deiner Suche",
+    chooseA11y: "{name} wählen",
+    addA11y: "{name} hinzufügen",
+  },
+};

@@ -28,6 +28,7 @@ export * as publicProfileService from "./publicProfileService";
 export * as restCountUpService from "./restCountUpService";
 export * as runningService from "./runningService";
 export * as stepCounterService from "./stepCounterService";
+export * as smallCardsService from "./smallCardsService";
 export * as socialPostService from "./socialPostService";
 export * as socialService from "./socialService";
 export * as splitService from "./splitService";
