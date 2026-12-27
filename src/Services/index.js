@@ -13,6 +13,7 @@ export * as heartRateService from "./heartRateService";
 export * as homeChoiceService from "./homeChoiceService";
 export * as homeExploreService from "./homeExploreService";
 export * as homeLayoutService from "./homeLayoutService";
+export * as homeTipsService from "./homeTipsService";
 export * as cheerService from "./cheerService";
 export * as keepAwakeService from "./keepAwakeService";
 export * as knowledgeService from "./knowledgeService";
