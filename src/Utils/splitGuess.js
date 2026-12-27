@@ -8,13 +8,30 @@
 // allowed to be wrong - the page it feeds has no Edit button, and correcting it
 // belongs on the Train tab where a split can also be named.
 
+import { splitByLoad } from "./splitLoads";
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Below this a group is a coincidence rather than a habit. */
 export const SPLIT_MIN_OCCURRENCES = 3;
 
-/** How much two workouts' exercises have to overlap to be the same session. */
+/** How much of the exercises a name has to carry over to be a renamed session. */
 export const SPLIT_OVERLAP_THRESHOLD = 0.6;
+
+// Two groups of workouts are one session when their exercises overlap this
+// much on average. Low, because the same session done with other accessories
+// overlaps by about a half ...
+const JOIN_OVERLAP = 0.35;
+// ... and not when each is much more like itself than like the other: two
+// upper body days that share the bench and the row are two sessions. Squared,
+// so a session whose accessories change a lot is held to less.
+const JOIN_TO_WITHIN = 0.65;
+// A name that covers this much of the history ("Workout 12", "Gym") says
+// nothing about which session it is.
+const CATCH_ALL_SHARE = 0.8;
+// Unnamed sessions that together are less than this much of what was trained
+// are a few workouts that happened to look alike.
+const MIN_COVERAGE = 0.5;
 
 /** A weekday shows when at least this share of the group landed on it. */
 export const SPLIT_WEEKDAY_SHARE = 0.5;
@@ -81,21 +98,172 @@ export function exerciseOverlap(left = [], right = []) {
   return shared / (a.size + b.size - shared);
 }
 
-function belongsToGroup(workout, group) {
-  const name = splitWorkoutName(workout);
+const average = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
-  for (const member of group.workouts) {
-    if (name && name === splitWorkoutName(member)) {
-      return true;
+function meanOverlap(left, right) {
+  return average(left.flatMap((a) => right.map((b) => exerciseOverlap(a.exerciseIds, b.exerciseIds))));
+}
+
+function overlapWithin(workouts) {
+  const pairs = workouts.flatMap((a, index) =>
+    workouts.slice(index + 1).map((b) => exerciseOverlap(a.exerciseIds, b.exerciseIds))
+  );
+
+  return pairs.length > 0 ? average(pairs) : 1;
+}
+
+function groupBy(items, keyOf) {
+  const groups = new Map();
+
+  for (const item of items) {
+    const key = keyOf(item);
+
+    groups.set(key, [...(groups.get(key) ?? []), item]);
+  }
+
+  return groups;
+}
+
+// The number in a name ("Push 2" -> "2"), dates left out.
+function nameNumber(workout) {
+  const name = String(workout?.name ?? "").replace(/\d{1,4}[-./]\d{1,2}([-./]\d{1,4})?/g, " ");
+
+  return (name.match(/\d+/g) ?? []).join(".");
+}
+
+/**
+ * Joins groups `{ name, workouts }` whose exercises are alike, the most alike
+ * first. Two groups with different names never join; an unnamed one takes the
+ * name of the one it joins. The average over all members decides, not any one
+ * of them, so a group cannot drift from one session into another.
+ */
+function joinByExercises(start) {
+  const groups = start.map((group) => ({ ...group, within: overlapWithin(group.workouts) }));
+  const overlaps = groups.map((a, i) => groups.map((b, j) => (j > i ? meanOverlap(a.workouts, b.workouts) : 0)));
+  const between = (i, j) => (i < j ? overlaps[i][j] : overlaps[j][i]);
+  const alive = new Set(groups.keys());
+
+  for (;;) {
+    let best = null;
+
+    for (const i of alive) {
+      for (const j of alive) {
+        const overlap = j > i ? overlaps[i][j] : 0;
+        const [a, b] = [groups[i], groups[j]];
+
+        if (overlap < JOIN_OVERLAP || (best && overlap <= best.overlap) || (a.name && b.name && a.name !== b.name)) {
+          continue;
+        }
+
+        const both = Math.min(a.workouts.length, b.workouts.length) >= SPLIT_MIN_OCCURRENCES;
+
+        if (!both || overlap >= JOIN_TO_WITHIN * Math.min(a.within, b.within) ** 2) {
+          best = { i, j, overlap };
+        }
+      }
     }
 
-    if (exerciseOverlap(workout.exerciseIds, member.exerciseIds) >= SPLIT_OVERLAP_THRESHOLD) {
-      return true;
+    if (!best) {
+      return [...alive].map((index) => ({ name: groups[index].name, workouts: groups[index].workouts }));
+    }
+
+    const { i, j } = best;
+    const [a, b] = [groups[i], groups[j]];
+    const [m, n] = [a.workouts.length, b.workouts.length];
+
+    alive.delete(j);
+
+    for (const k of alive) {
+      if (k !== i) {
+        const joined = (between(i, k) * m + between(j, k) * n) / (m + n);
+
+        overlaps[Math.min(i, k)][Math.max(i, k)] = joined;
+      }
+    }
+
+    const workouts = [...a.workouts, ...b.workouts];
+
+    groups[i] = { name: a.name || b.name, workouts, within: overlapWithin(workouts) };
+  }
+}
+
+/**
+ * "Push 1, Push 2, Push 3 ..." counts; "Day 1, Day 2, Day 3, Day 1 ..." names
+ * three sessions. The number is part of the name when it comes back and the
+ * workouts under it are more like each other than like the other numbers'.
+ */
+function numbersAreSessions(workouts) {
+  const variants = [...groupBy(workouts, nameNumber).values()];
+  const repeating = variants.filter((variant) => variant.length >= SPLIT_MIN_OCCURRENCES);
+
+  if (repeating.length < 2 || repeating.flat().length < workouts.length * CATCH_ALL_SHARE) {
+    return false;
+  }
+
+  const within = average(repeating.map(overlapWithin));
+  const across = average(
+    repeating.flatMap((a, index) => repeating.slice(index + 1).map((b) => meanOverlap(a, b)))
+  );
+
+  return across < within * JOIN_TO_WITHIN;
+}
+
+// The workouts under the name they carry; the unnamed ones each on their own.
+function groupsByName(ordered) {
+  const groups = [];
+
+  for (const [name, workouts] of groupBy(ordered, splitWorkoutName)) {
+    if (!name) {
+      groups.push(...workouts.map((workout) => ({ name: "", workouts: [workout] })));
+    } else if (numbersAreSessions(workouts)) {
+      for (const [number, variant] of groupBy(workouts, nameNumber)) {
+        groups.push({ name: `${name} ${number}`, workouts: variant });
+      }
+    } else {
+      const unnamed = workouts.map((workout) => ({ name: "", workouts: [{ ...workout, name: "" }] }));
+      const inside = workouts.length >= ordered.length * CATCH_ALL_SHARE ? joinByExercises(unnamed) : [];
+
+      // One name on nearly everything, and more than one session under it.
+      if (inside.filter((group) => group.workouts.length >= SPLIT_MIN_OCCURRENCES).length >= 2) {
+        groups.push(...unnamed);
+      } else {
+        groups.push({ name, workouts });
+      }
     }
   }
 
-  return false;
+  return groups;
 }
+
+/**
+ * A session that was renamed: one name stops, another starts after it, and the
+ * exercises carry on. Two names in use at the same time are two sessions,
+ * however alike they are.
+ */
+function joinRenamed(groups) {
+  const joined = [];
+
+  for (const group of groups) {
+    const before = joined.find(
+      (earlier) =>
+        group.name &&
+        earlier.name &&
+        earlier.workouts[earlier.workouts.length - 1].at < group.workouts[0].at &&
+        meanOverlap(earlier.workouts.slice(-3), group.workouts.slice(0, 3)) >= SPLIT_OVERLAP_THRESHOLD
+    );
+
+    if (before) {
+      before.workouts.push(...group.workouts);
+    } else {
+      joined.push({ ...group, workouts: [...group.workouts] });
+    }
+  }
+
+  return joined;
+}
+
+const byFirst = (left, right) => left.workouts[0].at - right.workouts[0].at;
+const inOrder = (group) => ({ ...group, workouts: [...group.workouts].sort((a, b) => a.at - b.at) });
 
 function pickGroupName(group) {
   const counts = new Map();
@@ -161,7 +329,9 @@ function pickWeekdays(group, now) {
  * The split, as far as it can be read out of the history.
  *
  * `workouts` are finished strength workouts, newest first, each
- * `{ workoutId, name, at, exerciseIds, exerciseCount, setCount }`.
+ * `{ workoutId, name, at, exerciseIds, exerciseCount, setCount }`. With
+ * `exercises` too (workoutService.getSplitHistory) a heavy and a light day of
+ * the same exercises are two sessions, marked `load`; without, they are one.
  *
  * Returns [] when there is no recognisable split - fewer than two groups that
  * repeat. Home then offers an empty workout and nothing else; half a guess is
@@ -169,29 +339,42 @@ function pickWeekdays(group, now) {
  * reading.
  */
 export function guessSplitGroups(workouts = [], { now = Date.now() } = {}) {
-  const groups = [];
-
   // Oldest first, so a group's `workouts` run in the order they happened and
   // the tie-break in "whose turn" is the historical one.
   const ordered = [...workouts]
     .filter((workout) => Number.isFinite(workout?.at))
     .sort((left, right) => left.at - right.at);
 
-  for (const workout of ordered) {
-    const existing = groups.find((group) => belongsToGroup(workout, group));
+  const sessions = joinRenamed(joinByExercises(groupsByName(ordered)).map(inOrder).sort(byFirst))
+    .flatMap((group) => {
+      const loads = splitByLoad(group.workouts);
 
-    if (existing) {
-      existing.workouts.push(workout);
-    } else {
-      groups.push({ workouts: [workout] });
-    }
-  }
+      return loads
+        ? [
+            { ...group, workouts: loads.heavy, load: "heavy" },
+            { ...group, workouts: loads.light, load: "light" },
+          ]
+        : [group];
+    })
+    .filter((group) => group.workouts.length >= SPLIT_MIN_OCCURRENCES)
+    .sort(byFirst);
 
-  const repeating = groups.filter(
-    (group) => group.workouts.length >= SPLIT_MIN_OCCURRENCES
-  );
+  // A split somebody has left: two or more sessions started after its last day.
+  const repeating = sessions.filter((group) => {
+    const last = group.workouts[group.workouts.length - 1].at;
+
+    return sessions.filter((other) => other.workouts[0].at > last).length < 2;
+  });
 
   if (repeating.length < 2) {
+    return [];
+  }
+
+  const since = Math.min(...repeating.map((group) => group.workouts[0].at));
+  const trained = ordered.filter((workout) => workout.at >= since).length;
+  const covered = repeating.flatMap((group) => group.workouts).length;
+
+  if (repeating.every((group) => !group.name) && covered < trained * MIN_COVERAGE) {
     return [];
   }
 
@@ -208,6 +391,8 @@ export function guessSplitGroups(workouts = [], { now = Date.now() } = {}) {
       setCount: latest.setCount ?? 0,
       weekdays: pickWeekdays(group, now),
       occurrences: group.workouts.length,
+      workoutIds: group.workouts.map((workout) => workout.workoutId),
+      load: group.load ?? null,
       historyOrder: index,
     };
   });
