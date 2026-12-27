@@ -95,7 +95,13 @@ export default function SplitFanCard({ card, index, count, position, isFront, is
       </View>
 
       <View style={styles.copy}>
-        <ThemedText style={[styles.kicker, !isFront && styles.hidden]} setColor={quiet} numberOfLines={1}>
+        <ThemedText
+          style={[styles.kicker, !isFront && styles.hidden]}
+          setColor={quiet}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}
+        >
           {t("home.hero.quickStart")}
         </ThemedText>
         <ThemedText
@@ -103,7 +109,7 @@ export default function SplitFanCard({ card, index, count, position, isFront, is
           setColor={ink}
           numberOfLines={title.lines}
           adjustsFontSizeToFit
-          minimumFontScale={0.45}
+          minimumFontScale={0.4}
         >
           {title.text}
         </ThemedText>
@@ -113,7 +119,7 @@ export default function SplitFanCard({ card, index, count, position, isFront, is
             setColor={ink}
             numberOfLines={subtitle.lines}
             adjustsFontSizeToFit
-            minimumFontScale={0.6}
+            minimumFontScale={0.45}
           >
             {subtitle.text}
           </ThemedText>
