@@ -4,7 +4,8 @@
 - **The new Home draws its cards where the layout has them:** friends, start a workout, your centre, a short tip, days since last, your split, Explore and steps. Still not visible to anybody.
 - **Two ways for the new Home to begin:** Standard, or your friends and the rest up to you. It is only how the cards are first put there: any of them can go, and one that is removed never comes back by itself.
 - **A picture of either Home** for the first start to show, drawn with the real cards.
-- **Training now on the new Home:** the friends who are training, each with a cheer. It is only there when somebody is, and a cheer that could not be sent can be tried again on the button.
+- **Training now on the new Home:** the friends who are training, with gym and minutes on the card, each with a cheer. It is only there when somebody is, and a cheer that could not be sent can be tried again on the button.
+- **The start card on the new Home knows the workout in progress,** running or paused, and goes back to it instead of offering another.
 - **Editing the new Home:** hold a card and all of them can be removed, get another size, or another look. What was removed can be undone, and "Add widget" shows every card as it will look. A card is moved by dragging it. A tap on a small card opens what it is about, and back is Home again.
 - **"Edit Home" in the settings,** for whoever has the new Home: all the cards are marked at once, without having to know that they can be held.
 - **The steps card on the new Home says what is wrong when it has no steps to show,** and one tap on it does something about it: gives access, opens Health Connect, the settings or the store. Health Connect that is too old is told from one that is missing.

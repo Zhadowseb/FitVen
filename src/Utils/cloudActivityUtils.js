@@ -185,6 +185,8 @@ export function buildCloudActivityPreview(workouts) {
   const liveWorkout = workouts.find((workout) => isCloudWorkoutLive(workout));
 
   if (liveWorkout) {
+    const trainedSeconds = getCloudWorkoutElapsedSeconds(liveWorkout);
+
     return {
       activityState: "live",
       activityDetail: formatCloudWorkoutElapsedDetail(liveWorkout),
@@ -192,7 +194,13 @@ export function buildCloudActivityPreview(workouts) {
       workoutLabel: getCloudWorkoutDisplayLabel(liveWorkout),
       workoutId: liveWorkout.id ?? null,
       activityAt: getCloudWorkoutActivityAt(liveWorkout),
-      trainedSeconds: getCloudWorkoutElapsedSeconds(liveWorkout),
+      trainedSeconds,
+      // When the clock would have stood at zero, so it can be counted on without asking
+      // again. Null while it stands still.
+      trainedFrom:
+        getCloudWorkoutTimerStartSeconds(liveWorkout) === null
+          ? null
+          : Date.now() - trainedSeconds * 1000,
       gym: mapCloudWorkoutGym(liveWorkout),
       music: mapCloudWorkoutMusic(liveWorkout, "live"),
     };

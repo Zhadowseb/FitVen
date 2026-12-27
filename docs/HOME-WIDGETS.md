@@ -270,8 +270,12 @@ page needs it before anything is drawn.
 
 - Who is on it is settled when Home reads the friends: when it is opened or pulled down.
   It never comes or goes while somebody looks at the page.
-- It says that a friend is training, and nothing else about the workout. Whether it may
-  say more has not been answered.
+- It has the gym and minutes on it: the minutes after the name and the gym below. Without a
+  gym the minutes go below, and with neither it says that the friend is training. A long
+  gym or name is cut, the minutes never. Two friends on a narrow phone have no room for both,
+  and the gym is left out (`isNarrow`). The minutes count on while Home is open, from
+  `trainedFrom` (`buildCloudActivityPreview`), without asking again; a clock that stands
+  still does not count.
 - The button is the cheer on the notification that the workout started
   (`cheerService.sendCheer`). A friend whose start reached nobody's inbox here, or who does
   not take cheers, has no button. A cheer that fails turns it into "Try again"; nothing
@@ -298,11 +302,10 @@ The split's card leaves room for a workout name on two lines.
 tap opens the workout types, or that workout. The treadmill is only named in a build that
 has it (`isWorkoutTypeComingSoon`).
 
-The workout comes from `RunningWorkoutContext`, and **nothing fills it in yet**: the bar
-over the menu already asks for it (`workoutService.getWorkoutInProgress` in
-`ThemedBottomNavigation.js`) and is to do it when the branch that lets the bar float has
-been merged. The card must not ask by itself: two answers could disagree. Until then it
-always offers to start a workout.
+The workout comes from `RunningWorkoutContext`: the bar over the menu reads it
+(`ThemedBottomNavigation.js`, `onWorkoutInProgress`) and `App.js` keeps it. The card must not
+ask by itself: two answers could disagree. One paused more than eight hours after it started
+is no longer in progress, for the bar and so for the card.
 
 **`quick` without a split** is Train's own box, where a split is chosen, in the middle of
 the fan's height. Its button opens Train.

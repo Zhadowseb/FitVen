@@ -53,7 +53,7 @@ export default {
     update: "{app} doit être mis à jour",
     openStore: "Ouvrir Google Play",
     none: "Aucun pas ces 7 derniers jours",
-    noneFrom: "Aucun pas depuis {app}",
+    noneFrom: "Aucun pas dans {app}",
   },
   periods: {
     day: "Jour",

@@ -203,7 +203,7 @@ function oneThatFails() {
 
     assert.equal(page.text().filter((text) => text === failed).length, 1);
     assert.ok(!page.text().includes("40"));
-    for (const name of ["streak", "pr"]) assert.ok(page.text().includes(translate(`smallCards.title.${name}`)) || name === "pr", name);
+    assert.ok(page.text().includes(translate("smallCards.title.streak")));
     assert.ok(page.text().includes("100") && page.text().includes("3"));
     assert.deepEqual(places(page), whole);
     assert.equal(whole.length, 3);
@@ -337,7 +337,10 @@ function backFromTheRest() {
 
     const page = read(`src/Pages/${screen}/${screen}.js`);
 
-    assert.ok(/<ThemedHeader/.test(page) && !/showBack=\{false\}/.test(page), screen);
+    // Its own top bar is as good, when that has the way back.
+    const hasArrow = /<ThemedHeader/.test(page) || /onBack=\{\(\) => navigation\.goBack\(\)\}/.test(page);
+
+    assert.ok(hasArrow && !/showBack=\{false\}/.test(page), screen);
     assert.ok(!/BackHandler|beforeRemove|gestureEnabled/.test(page), screen);
   }
 }

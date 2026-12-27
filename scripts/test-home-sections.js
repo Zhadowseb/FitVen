@@ -70,6 +70,13 @@ const daysAgo = (days) => new Date(2026, 11, 20 - days, 9, 0).toISOString();
   assert.strictEqual(countFriendsTrainingAt(people, "7"), 1, "a centre id as text is the same centre");
   assert.strictEqual(countFriendsTrainingAt(people, null), 0, "no centre, nobody there");
 
+  const { buildCloudActivityPreview } = loadAppModule("src/Utils/cloudActivityUtils.js");
+  const at = (workouts) => [{ id: "a", ...buildCloudActivityPreview(workouts) }];
+  const running = { id: 1, is_active: 1, done: 0, gym_id: 7, timer_start: Math.trunc(Date.now() / 1000) - 600, elapsed_time: 0 };
+
+  assert.strictEqual(countFriendsTrainingAt(at([running]), 7), 1);
+  assert.strictEqual(countFriendsTrainingAt(at([]), 7), 0, "a friend with no workout to show is not counted");
+
   const live = (id, name, activityAt) => ({ id, displayName: name, activityState: "live", activityAt });
   const now = Date.parse("2026-12-20T17:30:00Z");
   const names = (list) => pickTrainingNow(list, { now }).map((person) => person.id);
