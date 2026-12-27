@@ -27,9 +27,32 @@ const moduleResolver = (babelConfig.plugins ?? []).find(
 
 const EXTENSIONS = [".js", ".json"];
 const cache = new Map();
+let followsDynamicImports = false;
+
+// `await import("./x")` as a require through this loader. Off by default:
+// Node gets those as they are and fails to load them, which is what keeps the
+// background uploads out of most tests.
+function dynamicImportToRequire({ types: t, template }) {
+  const build = template.expression("Promise.resolve().then(() => require(SOURCE))");
+  const replace = (path, source) => path.replaceWith(build({ SOURCE: t.cloneNode(source) }));
+
+  return {
+    visitor: {
+      CallExpression(path) {
+        if (path.node.callee.type === "Import") replace(path, path.node.arguments[0]);
+      },
+      ImportExpression(path) {
+        replace(path, path.node.source);
+      },
+    },
+  };
+}
 // Stand-ins for packages a test wants to drive rather than avoid - a fake
 // secure store, say. Keyed by the specifier the module imports.
 const stubs = new Map();
+// The compiled source per file. It does not depend on the stubs, so a test that
+// loads the app several times compiles it once.
+const compiledCode = new Map();
 
 function resolveFile(target) {
   if (fs.existsSync(target) && fs.statSync(target).isFile()) return target;
@@ -43,8 +66,10 @@ function resolveFile(target) {
   return fs.existsSync(index) ? index : null;
 }
 
-function compile(file) {
-  if (cache.has(file)) return cache.get(file).exports;
+function transform(file) {
+  const key = `${followsDynamicImports}:${file}`;
+
+  if (compiledCode.has(key)) return compiledCode.get(key);
 
   const source = fs.readFileSync(file, "utf8");
   const { code } = babel.transformSync(source, {
@@ -53,6 +78,7 @@ function compile(file) {
     configFile: false,
     plugins: [
       moduleResolver,
+      ...(followsDynamicImports ? [dynamicImportToRequire] : []),
       // The barrels (Services/index.js, Repository/index.js) are
       // `export * as x from`, which the app's preset transforms and the
       // CommonJS plugin alone refuses. Without it nothing that imports a
@@ -66,6 +92,15 @@ function compile(file) {
     ],
   });
 
+  compiledCode.set(key, code);
+
+  return code;
+}
+
+function compile(file) {
+  if (cache.has(file)) return cache.get(file).exports;
+
+  const code = transform(file);
   const compiled = new Module(file, null);
   compiled.filename = file;
   compiled.paths = Module._nodeModulePaths(path.dirname(file));
@@ -124,6 +159,12 @@ function loadAppModule(relativePath) {
  */
 loadAppModule.stubModule = function stubModule(specifier, replacement) {
   stubs.set(specifier, replacement);
+  cache.clear();
+};
+
+/** For a test that runs a service reaching another with `await import(...)`. */
+loadAppModule.followDynamicImports = function followDynamicImports() {
+  followsDynamicImports = true;
   cache.clear();
 };
 

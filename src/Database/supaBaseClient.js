@@ -8,6 +8,7 @@ import {
   secureSessionStorage,
 } from "./secureSessionStorage";
 
+import { watchConnection } from "../Utils/connectionEvents";
 import { fetchWithTimeout } from "../Utils/fetchTimeout";
 import {
   isValidUsernameBase,
@@ -66,7 +67,7 @@ async function retryingFetch(input, init) {
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   global: {
-    fetch: retryingFetch,
+    fetch: watchConnection(retryingFetch),
   },
   auth: {
     ...(Platform.OS !== "web"

@@ -44,6 +44,7 @@ async function postingFlow() {
     },
   }, [
     ['import("./programService")', "Promise.resolve(programMock)"],
+    ['import("./cloudSync")', "Promise.resolve(programMock)"],
     ['import("./socialPostService")', "Promise.resolve(postMock)"],
   ]);
   assert.equal(await service.repostWorkoutSummaryPost({}, { workoutId: 7, note: "A note" }), post);
@@ -216,47 +217,6 @@ async function postDialog() {
   assert.deepEqual(wentHome, ["nav"], "Post does not take the person Home");
 }
 
-async function backgroundPost() {
-  // The background post reports through workoutPostEvents: posting, then
-  // posted - or failed, and a retry sends it again with the same note.
-  const events = load("src/Utils/workoutPostEvents.js");
-  let failure = new Error("Network request failed");
-  const notes = [];
-  const service = load("src/Services/workoutService.js", {
-    enqueueSync: (task) => task(),
-    startBackgroundSync: () => {},
-    setTimeout: () => {},
-    getWorkoutPostStatus: events.getWorkoutPostStatus,
-    setWorkoutPostStatus: events.setWorkoutPostStatus,
-    updateWorkoutPostStatus: events.updateWorkoutPostStatus,
-    clearWorkoutPostStatus: events.clearWorkoutPostStatus,
-    postMock: { createWorkoutSummaryPostForCompletedWorkout: async (db, options) => {
-      notes.push(options.note);
-      if (failure) throw failure;
-      return { id: 1 };
-    } },
-    programMock: { prepareWorkoutForSummaryPost: async () => {} },
-  }, [
-    ['import("./programService")', "Promise.resolve(programMock)"],
-    ['import("./socialPostService")', "Promise.resolve(postMock)"],
-  ]);
-  const settle = () => new Promise((resolve) => setImmediate(resolve));
-
-  service.postWorkoutSummaryInBackground({}, { workoutId: 7, note: "Heavy day" });
-  assert.equal(events.getWorkoutPostStatus().state, "posting", "Home is not told the post is under way");
-  await settle();
-  assert.equal(events.getWorkoutPostStatus().state, "failed", "A failed post is not reported");
-
-  failure = null;
-  service.retryBackgroundWorkoutPost({});
-  await settle();
-  assert.equal(events.getWorkoutPostStatus().state, "posted", "The retry did not report the post as done");
-  assert.deepEqual(notes, ["Heavy day", "Heavy day"], "The retry lost the note");
-
-  service.dismissBackgroundWorkoutPost();
-  assert.equal(events.getWorkoutPostStatus(), null);
-}
-
 function catalogRepair() {
   // The seed SQL uses syntax shared with SQLite, so exercise its data effects
   // against real foreign keys. This is not a substitute for a PostgreSQL check.
@@ -278,8 +238,7 @@ function catalogRepair() {
   db.close();
 }
 
-// A request that stalls ends, a task that stalls stops holding the queue, and a
-// post that was going out when the app closed comes back as "failed".
+// A request that stalls ends, and a task that stalls stops holding the queue.
 async function stalledNetwork() {
   const timeouts = load("src/Utils/fetchTimeout.js");
 
@@ -328,30 +287,12 @@ async function stalledNetwork() {
   await assert.rejects(scheduler.enqueueSync(async () => { throw new Error("boom"); }), /boom/, "a failing task still rejects as before");
   assert.match(read("src/Services/syncScheduler.js"), /SYNC_TASK_TIMEOUT_MS = 150000/);
 
-  // The post that was going out when the app closed.
-  const events = load("src/Utils/workoutPostEvents.js");
-  const record = events.pendingPostRecord({ id: 4, workoutId: 7, note: "Heavy day", shareRoute: true, state: "posting", error: null }, "db-a");
-
-  assert.equal(record.workoutId, 7);
-  assert.equal(record.note, "Heavy day");
-  assert.equal(events.pendingPostRecord({ id: 4, state: "posted" }, "db-a"), null, "a post that went out is not kept");
-  assert.equal(events.pendingPostRecord(null, "db-a"), null);
-
-  const back = events.restoredPostStatus(record, "db-a");
-
-  assert.equal(back.state, "failed", "what was posting when the app closed did not finish");
-  assert.equal(back.error, "interrupted");
-  assert.equal(back.note, "Heavy day", "the retry keeps the note");
-  assert.equal(back.shareRoute, true);
-  assert.equal(events.restoredPostStatus({ ...record, state: "failed", error: "Network request failed" }, "db-a").error, "Network request failed", "a failure keeps its reason");
-  assert.equal(events.restoredPostStatus(record, "db-b"), null, "another account's post is not shown");
-  assert.equal(events.restoredPostStatus({ workoutId: "x" }, null), null);
-
-  // Wired: the client uses the timeout, Home restores, the bar says why.
+  // Wired: the client uses the timeout, what waits goes on when the app opens,
+  // the bar says why. The waiting itself is scripts/test-post-queue.js.
   assert.match(read("src/Database/supaBaseClient.js"), /fetchWithTimeout\(fetch, input, init\)/, "the Supabase client does not use the timeout");
-  assert.match(read("src/Pages/HomePage/Components/BackgroundPostBar/BackgroundPostBar.js"), /keepWorkoutPostAcrossRestarts\(db\)/);
-  assert.match(read("src/Pages/HomePage/Components/BackgroundPostBar/BackgroundPostBar.js"), /home\.backgroundPost\.interrupted/);
-  assert.match(read("src/Pages/HomePage/Components/BackgroundPostBar/BackgroundPostBar.js"), /home\.backgroundPost\.tookTooLong/);
+  assert.match(read("App.js"), /<WorkoutPostSync \/>/, "nothing goes on with the posts that wait");
+  assert.match(read("src/Sync/WorkoutPostSync.js"), /resumeBackgroundWorkoutPosts\(db\)/);
+  assert.match(read("src/Pages/HomePage/Components/BackgroundPostBar/BackgroundPostBar.js"), /home\.backgroundPost\.workoutMissing/);
 }
 
 (async () => {
@@ -359,7 +300,6 @@ async function stalledNetwork() {
   await scopedUpload();
   await statusAndErrors();
   await postDialog();
-  await backgroundPost();
   await stalledNetwork();
   catalogRepair();
   console.log("Social posting: isolated upload, shared queue, retry, post status, error messages and catalog repair passed.");
