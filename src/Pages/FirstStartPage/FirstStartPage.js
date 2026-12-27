@@ -21,14 +21,13 @@ import { DEFAULT_START_LAYOUT } from "@utils/homeStartLayouts";
  *
  * `start` is firstStartService.checkFirstStart's answer. `onDone` puts Home in its place.
  * Everything it keeps goes through `service`, so it can also be shown without keeping
- * anything (FirstStartTrialPage), and `note` is the line that says so on every step.
+ * anything (FirstStartTrialPage).
  */
 export default function FirstStartPage({
   userId,
   start,
   onDone,
   service = firstStartService,
-  note = null,
 }) {
   const { steps } = start;
   const workoutBarInset = useWorkoutBarInset();
@@ -167,7 +166,6 @@ export default function FirstStartPage({
       <ThemedView style={[styles.page, workoutBarInset > 0 && { paddingBottom: workoutBarInset }]}>
         <StepHeader
           index={index}
-          note={note}
           total={steps.length}
           onBack={index > 0 ? goBack : null}
           onSkip={goOn}

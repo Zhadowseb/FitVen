@@ -5,7 +5,6 @@ export default {
   skip: "Überspringen",
   next: "Weiter",
   count: "{step} von {total}",
-  trial: "Nur zum Ansehen. Nichts wird gespeichert.",
   look: {
     title: "Wähle dein Design",
     mode: "Hell oder dunkel",
@@ -16,14 +15,10 @@ export default {
   },
   gym: {
     title: "Wo ist dein Stammgym?",
-    seen: "Andere in FitVen können dein Gym sehen.",
     search: "Gym oder Stadt suchen",
     several: "Ich trainiere an mehreren Orten",
-    severalMeta: "Wir zeigen das Gym, das du am meisten nutzt",
     atHome: "Ich trainiere zu Hause",
-    atHomeMeta: "Ohne Gym fortfahren",
     notListed: "Mein Gym ist nicht in der Liste",
-    notListedMeta: "Ohne Gym fortfahren",
     saveFailed: "Dein Gym konnte nicht gespeichert werden. Versuche es erneut oder überspringe.",
   },
   home: {

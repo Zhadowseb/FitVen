@@ -5,7 +5,6 @@ export default {
   skip: "Hoppa över",
   next: "Nästa",
   count: "{step} av {total}",
-  trial: "Bara för att titta. Inget sparas.",
   look: {
     title: "Välj utseende",
     mode: "Ljust eller mörkt",
@@ -16,14 +15,10 @@ export default {
   },
   gym: {
     title: "Var är ditt stamgym?",
-    seen: "Andra i FitVen kan se ditt gym.",
     search: "Sök efter gym eller ort",
     several: "Jag tränar på flera ställen",
-    severalMeta: "Vi visar gymmet du använder mest",
     atHome: "Jag tränar hemma",
-    atHomeMeta: "Fortsätt utan gym",
     notListed: "Mitt gym finns inte på listan",
-    notListedMeta: "Fortsätt utan gym",
     saveFailed: "Ditt gym kunde inte sparas. Försök igen, eller hoppa över.",
   },
   home: {

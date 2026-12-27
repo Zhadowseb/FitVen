@@ -5,7 +5,6 @@ export default {
   skip: "Omitir",
   next: "Siguiente",
   count: "{step} de {total}",
-  trial: "Solo para ver. No se guarda nada.",
   look: {
     title: "Elige tu aspecto",
     mode: "Claro u oscuro",
@@ -16,14 +15,10 @@ export default {
   },
   gym: {
     title: "¿Cuál es tu gimnasio habitual?",
-    seen: "Otras personas en FitVen pueden ver tu gimnasio.",
     search: "Busca un gimnasio o una ciudad",
     several: "Entreno en varios sitios",
-    severalMeta: "Mostramos el gimnasio que más usas",
     atHome: "Entreno en casa",
-    atHomeMeta: "Continuar sin gimnasio",
     notListed: "Mi gimnasio no está en la lista",
-    notListedMeta: "Continuar sin gimnasio",
     saveFailed: "No se pudo guardar tu gimnasio. Inténtalo de nuevo u omite este paso.",
   },
   home: {

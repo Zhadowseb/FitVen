@@ -5,7 +5,6 @@ export default {
   skip: "Hopp over",
   next: "Neste",
   count: "{step} av {total}",
-  trial: "Bare for å se. Ingenting blir lagret.",
   look: {
     title: "Velg utseende",
     mode: "Lyst eller mørkt",
@@ -16,14 +15,10 @@ export default {
   },
   gym: {
     title: "Hvor er ditt faste senter?",
-    seen: "Andre i FitVen kan se senteret ditt.",
     search: "Søk etter senter eller by",
     several: "Jeg trener flere steder",
-    severalMeta: "Vi viser senteret du bruker mest",
     atHome: "Jeg trener hjemme",
-    atHomeMeta: "Fortsett uten senter",
     notListed: "Senteret mitt er ikke på listen",
-    notListedMeta: "Fortsett uten senter",
     saveFailed: "Senteret ditt kunne ikke lagres. Prøv igjen, eller hopp over.",
   },
   home: {

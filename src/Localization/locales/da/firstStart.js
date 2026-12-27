@@ -5,7 +5,6 @@ export default {
   skip: "Spring over",
   next: "Næste",
   count: "{step} af {total}",
-  trial: "Kun til at se. Intet bliver gemt.",
   look: {
     title: "Vælg dit udseende",
     mode: "Lyst eller mørkt",
@@ -16,14 +15,10 @@ export default {
   },
   gym: {
     title: "Hvor er dit stamcenter?",
-    seen: "Andre i FitVen kan se dit center.",
     search: "Søg efter center eller by",
     several: "Jeg træner flere steder",
-    severalMeta: "Vi viser det center, du bruger mest",
     atHome: "Jeg træner hjemme",
-    atHomeMeta: "Fortsæt uden center",
     notListed: "Mit center er ikke på listen",
-    notListedMeta: "Fortsæt uden center",
     saveFailed: "Dit center kunne ikke gemmes. Prøv igen, eller spring over.",
   },
   home: {

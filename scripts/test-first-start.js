@@ -65,8 +65,9 @@ const answerOf = (make) =>
       );
 
 const GYMS = [
-  { id: 7, name: "North Gym", short_name: "North Gym", city: "Northtown" },
-  { id: 8, name: "South Gym", short_name: "South Gym", city: "Southtown" },
+  { id: 7, name: "North Gym", short_name: "North Gym", chain: "Chainfit", city: "Northtown" },
+  { id: 8, name: "South Gym", short_name: "South Gym", chain: null, city: "Southtown" },
+  { id: 9, name: "East Gym", short_name: "East Gym", chain: "Chainfit", city: null },
 ];
 
 function query(table) {
@@ -374,6 +375,10 @@ function drive(tree) {
 const textOf = (node) =>
   typeof node === "string" ? node : (node.children ?? []).map(textOf).join(" ").trim();
 
+/** What a screen reader hears about how far it is. */
+const stepOf = (app) =>
+  app.find((node) => node.props.accessibilityRole === "progressbar")?.props.accessibilityLabel;
+
 const quietly = async (run) => {
   const { warn, error } = console;
 
@@ -515,7 +520,7 @@ check("a new account: the terms first, no glimpse of Home, and then the first st
   accept.props.onPress();
   await quietly(() => app.settle(200, watch));
   assert.deepEqual([...seen], ["first start"]);
-  assert.ok(app.has("1 of 3"));
+  assert.ok(stepOf(app) === "1 of 3");
   app.unmount();
 });
 
@@ -547,7 +552,7 @@ check("closed halfway, it continues on the same step with the centre still chose
   await app.press("Dark");
   await app.press("Coral");
   await app.press("Next");
-  assert.ok(app.has(GYM) && app.has("2 of 3"));
+  assert.ok(app.has(GYM) && stepOf(app) === "2 of 3");
   await appState("background");
   app.unmount();
 
@@ -561,7 +566,7 @@ check("closed halfway, it continues on the same step with the centre still chose
   app.unmount();
 
   app = await open();
-  assert.ok(app.has(HOME) && app.has("3 of 3"));
+  assert.ok(app.has(HOME) && stepOf(app) === "3 of 3");
   await app.press("Back");
   assert.ok(app.has("South Gym"), "the chosen one stands first");
   assert.equal(phone.get("fitapp.theme-preference"), "dark");
@@ -613,6 +618,56 @@ check("the three ways without a centre go on, and take back one just chosen", as
     assert.deepEqual(world.gymWrites, [7, null]);
     app.unmount();
   }
+});
+
+check("a centre has its chain and town under the name, in the search and as the chosen one", async () => {
+  const under = (app, label) => textOf(app.button(label)).slice(label.length).trim();
+  const app = await open({ row: isNew() });
+
+  await app.press("Next");
+  for (const [label, search, line] of [
+    ["North Gym", "north", "Chainfit · Northtown"],
+    ["South Gym", "south", "Southtown"],
+    ["East Gym", "east", "Chainfit"],
+  ]) {
+    await app.type(search);
+    assert.equal(under(app, label), line);
+    await app.press(label);
+    await app.press("Back");
+    assert.equal(under(app, label), line, "chosen");
+  }
+  app.unmount();
+});
+
+check("no small texts: not the step's number, and no second line under the ways without a centre", async () => {
+  const { setLanguage } = loadAppModule("src/Localization/i18n.js");
+  const page = loadAppModule("src/Pages/FirstStartPage/FirstStartPageStyle.js").default;
+  const without = ["I train in several places", "I train at home", "My gym is not on the list"];
+  const app = await open({ row: isNew() });
+
+  setLanguage("en");
+  for (const [index, title] of [LOOK, GYM, HOME].entries()) {
+    assert.ok(app.has(title));
+    assert.equal(stepOf(app), `${index + 1} of 3`, "a screen reader still gets it");
+    assert.ok(!/\d of \d|nothing is saved/i.test(app.text()), app.text());
+    if (title === GYM) {
+      assert.ok(!/others in fitven|can see your/i.test(app.text()));
+      for (const label of without.slice(0, 2)) assert.equal(textOf(app.button(label)), label);
+      await app.type("nowhere");
+      assert.equal(textOf(app.button(without[2])), without[2]);
+    }
+    if (title !== HOME) await app.press("Skip");
+  }
+  app.unmount();
+
+  assert.ok(page.row.minHeight >= 44 && page.row.alignItems === "center");
+  for (const language of fs.readdirSync(path.join(root, "src/Localization/locales"))) {
+    const texts = loadAppModule(`src/Localization/locales/${language}/firstStart.js`).default;
+
+    assert.ok(!("trial" in texts), language);
+    assert.deepEqual(Object.keys(texts.gym).filter((key) => key === "seen" || key.endsWith("Meta")), [], language);
+  }
+  assert.ok(!/\bnote=/.test(read("src/Pages/FirstStartPage/FirstStartTrialPage.js")), "nor when looked at");
 });
 
 check("a centre that cannot be kept says so, and stays", async () => {
@@ -765,9 +820,9 @@ check("with the old Home there are two steps, and nothing about layouts", async 
 
   let app = await open({ row: isNew() });
 
-  assert.ok(app.has("1 of 2"));
+  assert.ok(stepOf(app) === "1 of 2");
   await app.press("Next");
-  assert.ok(app.has("2 of 2"));
+  assert.ok(stepOf(app) === "2 of 2");
   await app.press("I train at home");
   assert.ok(app.home());
   assert.equal(pickedLayout(), null);
@@ -836,7 +891,7 @@ check("killed on the first two steps, however often, all three are still there",
     const app = await open({ row: isNew() });
 
     if (step === GYM && app.has(LOOK)) await app.press("Next");
-    assert.ok(app.has(step) && app.has("of 3"), step);
+    assert.ok(app.has(step) && stepOf(app).endsWith("of 3"), step);
     assert.equal(starts(), 0);
     kill(app);
   }
@@ -868,7 +923,7 @@ check("killed twice on the last step: finished without it, and the next version 
 
   let app = await open();
 
-  assert.ok(app.has(GYM) && app.has("2 of 2"));
+  assert.ok(app.has(GYM) && stepOf(app) === "2 of 2");
   await app.press("Skip");
   assert.ok(app.home());
   assert.equal(await app.choice.openHome(me), "old");
@@ -965,9 +1020,9 @@ check("Home already changed on this phone: nothing is asked that would not happe
 
   let app = await open({ row: isNew() });
 
-  assert.ok(app.has("1 of 2"));
+  assert.ok(stepOf(app) === "1 of 2");
   await app.press("Skip");
-  assert.ok(app.has("2 of 2"));
+  assert.ok(stepOf(app) === "2 of 2");
   await app.press("Skip");
   assert.ok(app.home());
   assert.deepEqual(pickedLayout(), mine);
@@ -978,7 +1033,7 @@ check("Home already changed on this phone: nothing is asked that would not happe
   resetWorld();
   phone.set("fitven.home.layout.account-a", JSON.stringify(pickedStart("own")));
   app = await open({ row: isNew() });
-  assert.ok(app.has("1 of 3"));
+  assert.ok(stepOf(app) === "1 of 3");
   app.unmount();
 });
 
@@ -1022,9 +1077,7 @@ check("looked at from the profile: every choice in every step, and nothing is wr
 
     await app.settle();
     colours ??= JSON.stringify(Colors);
-    assert.ok(app.has("Nothing is saved"));
     await steps(app, () => left);
-    assert.ok(app.has("Nothing is saved"));
     assert.equal(look, "light volt", "the app looks as it did");
     assert.equal(JSON.stringify(Colors), colours);
     app.unmount();

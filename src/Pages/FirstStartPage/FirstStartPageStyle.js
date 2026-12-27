@@ -42,11 +42,6 @@ export default StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  count: {
-    fontSize: 14,
-    fontWeight: "500",
-    marginHorizontal: 8,
-  },
   skip: {
     height: 44,
     justifyContent: "center",
@@ -54,13 +49,6 @@ export default StyleSheet.create({
   skipText: {
     fontSize: 14,
     fontWeight: "600",
-  },
-
-  note: {
-    fontSize: 13,
-    textAlign: "center",
-    paddingHorizontal: PAGE_SIDE,
-    paddingBottom: 8,
   },
 
   content: {
@@ -171,11 +159,6 @@ export default StyleSheet.create({
     paddingHorizontal: PAGE_SIDE,
     paddingBottom: 4,
   },
-  sub: {
-    marginTop: 5,
-    fontSize: 14,
-    lineHeight: 19,
-  },
   search: {
     marginTop: 12,
     height: 48,
@@ -203,7 +186,7 @@ export default StyleSheet.create({
     paddingBottom: 16,
   },
   row: {
-    minHeight: 60,
+    minHeight: 52,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,

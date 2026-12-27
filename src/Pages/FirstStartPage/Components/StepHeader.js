@@ -7,10 +7,10 @@ import ChevronLeft from "@resources/Icons/UI-icons/ChevronLeft";
 import { ThemedText } from "@resources/ThemedComponents";
 
 /**
- * How far, back and "Skip". The line is the whole width on the last step. `note` is a
- * short line under it, or null.
+ * How far, back and "Skip". The line is the whole width on the last step. The step is
+ * not written: only a screen reader is told its number.
  */
-export default function StepHeader({ index, total, onBack, onSkip, note = null }) {
+export default function StepHeader({ index, total, onBack, onSkip }) {
   const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
@@ -18,11 +18,17 @@ export default function StepHeader({ index, total, onBack, onSkip, note = null }
   return (
     <View>
       <View
-        style={[
-          styles.progress,
-          { width: `${((index + 1) / total) * 100}%`, backgroundColor: theme.primary },
-        ]}
-      />
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityLabel={t("firstStart.count", { step: index + 1, total })}
+      >
+        <View
+          style={[
+            styles.progress,
+            { width: `${((index + 1) / total) * 100}%`, backgroundColor: theme.primary },
+          ]}
+        />
+      </View>
       <View style={styles.header}>
         <View style={styles.headerSide}>
           {onBack ? (
@@ -36,9 +42,6 @@ export default function StepHeader({ index, total, onBack, onSkip, note = null }
             </TouchableOpacity>
           ) : null}
         </View>
-        <ThemedText style={styles.count} setColor={theme.quietText}>
-          {t("firstStart.count", { step: index + 1, total })}
-        </ThemedText>
         <View style={[styles.headerSide, styles.headerEnd]}>
           <TouchableOpacity accessibilityRole="button" onPress={onSkip} style={styles.skip}>
             <ThemedText style={styles.skipText} setColor={theme.title} numberOfLines={1}>
@@ -47,11 +50,6 @@ export default function StepHeader({ index, total, onBack, onSkip, note = null }
           </TouchableOpacity>
         </View>
       </View>
-      {note ? (
-        <ThemedText style={styles.note} setColor={theme.quietText}>
-          {note}
-        </ThemedText>
-      ) : null}
     </View>
   );
 }

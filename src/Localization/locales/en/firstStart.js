@@ -5,7 +5,6 @@ export default {
   skip: "Skip",
   next: "Next",
   count: "{step} of {total}",
-  trial: "Only to look at. Nothing is saved.",
   look: {
     title: "Choose your look",
     mode: "Light or dark",
@@ -16,14 +15,10 @@ export default {
   },
   gym: {
     title: "Where is your home gym?",
-    seen: "Others in FitVen can see your gym.",
     search: "Search for a gym or town",
     several: "I train in several places",
-    severalMeta: "We show the gym you use most",
     atHome: "I train at home",
-    atHomeMeta: "Continue without a gym",
     notListed: "My gym is not on the list",
-    notListedMeta: "Continue without a gym",
     saveFailed: "Your gym could not be saved. Try again, or skip.",
   },
   home: {

@@ -1,7 +1,6 @@
 import FirstStartPage from "./FirstStartPage";
 import * as trialAnswers from "./trialAnswers";
 import { ThemeModeTrial } from "@contexts/ThemeContext";
-import { useTranslation } from "@localization";
 import { NEW_HOME } from "@utils/homeChoice";
 import { firstStartSteps } from "@utils/firstStart";
 
@@ -14,15 +13,12 @@ const START = { steps: STEPS, step: STEPS[0], gymId: null };
  * account; the look only shows as chosen on its own page. It ends where it was opened.
  */
 export default function FirstStartTrialPage({ navigation }) {
-  const { t } = useTranslation();
-
   return (
     <ThemeModeTrial>
       <FirstStartPage
         userId={null}
         start={START}
         service={trialAnswers}
-        note={t("firstStart.trial")}
         onDone={() => navigation.goBack()}
       />
     </ThemeModeTrial>

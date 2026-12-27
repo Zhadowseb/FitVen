@@ -125,7 +125,7 @@ export default function GymStep({
     renderRow({
       key: `gym-${gym.id}`,
       title: gym.shortName || gym.name,
-      meta: gym.city,
+      meta: [gym.chain, gym.city].filter(Boolean).join(" · "),
       isChosen: gym.id === gymId,
       onPress: () => answer(`gym-${gym.id}`, gym),
     });
@@ -136,9 +136,6 @@ export default function GymStep({
         <ThemedTitle type="h2" style={styles.title} accessibilityRole="header">
           {t("firstStart.gym.title")}
         </ThemedTitle>
-        <ThemedText style={styles.sub} setColor={theme.quietText}>
-          {t("firstStart.gym.seen")}
-        </ThemedText>
         <View
           style={[
             styles.search,
@@ -179,7 +176,6 @@ export default function GymStep({
             {renderRow({
               key: "not-listed",
               title: t("firstStart.gym.notListed"),
-              meta: t("firstStart.gym.notListedMeta"),
               isLast: true,
               onPress: () => answer("not-listed", null),
             })}
@@ -190,13 +186,11 @@ export default function GymStep({
             {renderRow({
               key: "several",
               title: t("firstStart.gym.several"),
-              meta: t("firstStart.gym.severalMeta"),
               onPress: () => answer("several", null),
             })}
             {renderRow({
               key: "at-home",
               title: t("firstStart.gym.atHome"),
-              meta: t("firstStart.gym.atHomeMeta"),
               isLast: true,
               onPress: () => answer("at-home", null),
             })}
