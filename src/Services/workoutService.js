@@ -1,3 +1,5 @@
+import { t } from "@localization";
+
 import { weightliftingRepository, workoutRepository } from "../Repository";
 import { guessSplitGroups } from "@utils/splitGuess";
 import * as gymService from "./gymService";
@@ -373,24 +375,24 @@ export async function finishWorkout(
     });
 }
 
+// Why a post was not made, by the reason the post service gives. The message
+// is shown as it is - in the repost alert, and on Home's bar when a post in
+// the background fails - so it is in the person's language, looked up when it
+// is needed rather than once at import.
 const WORKOUT_SUMMARY_REPOST_SKIP_MESSAGES = {
-  signed_out: "You need to be signed in to repost a workout summary.",
-  not_completed: "Finish the workout before reposting its summary.",
-  no_sets_logged:
-    "There is nothing to post yet - this workout has no completed sets.",
-  nothing_recorded:
-    "There is nothing to post: this phone has no record of this walk.",
-  unsupported_workout_type:
-    "Workout summaries can only be posted for Resistance and Walk workouts right now.",
-  missing_cloud_workout_id:
-    "This workout has not synced to Supabase yet. Try again in a moment.",
-  error: "Could not repost the workout summary.",
+  signed_out: "workout.page.repostSkipped.signedOut",
+  not_completed: "workout.page.repostSkipped.notCompleted",
+  no_sets_logged: "workout.page.repostSkipped.noSetsLogged",
+  nothing_recorded: "workout.page.repostSkipped.nothingRecorded",
+  unsupported_workout_type: "workout.page.repostSkipped.unsupportedWorkoutType",
+  missing_cloud_workout_id: "workout.page.repostSkipped.missingCloudWorkoutId",
+  error: "workout.page.repostSkipped.error",
 };
 
 function getWorkoutSummaryRepostErrorMessage(result) {
-  return (
+  return t(
     WORKOUT_SUMMARY_REPOST_SKIP_MESSAGES[result?.reason] ??
-    "Could not repost the workout summary."
+      WORKOUT_SUMMARY_REPOST_SKIP_MESSAGES.error
   );
 }
 

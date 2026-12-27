@@ -2,6 +2,7 @@
 export default {
   title: "Training",
   yourLibrary: "Deine Bibliothek",
+  newWorkout: "Neues Training",
   program: {
     badge: "Aktives Programm",
     blockLine: "Block {block} von {blocks}",

@@ -27,6 +27,7 @@ import SplitEditorSheet from "./Components/SplitCard/SplitEditorSheet";
 import TrainCalendarBlock from "./Components/TrainCalendarBlock/TrainCalendarBlock";
 import TrainLibraryGrid from "./Components/TrainLibrary/TrainLibraryGrid";
 import TrainTools from "./Components/TrainTools/TrainTools";
+import NewWorkoutButton from "./Components/NewWorkoutButton/NewWorkoutButton";
 
 const FALLBACK_WORKOUT_TYPE = "Resistance";
 
@@ -263,6 +264,8 @@ export default function ExerciseLibraryPage() {
           {t("train.title")}
         </ThemedTitle>
 
+        <NewWorkoutButton onPress={() => navigation.navigate("NewWorkoutPage")} />
+
         {!loaded ? (
           <ThemedStateBlock style={styles.loading} />
         ) : programCard ? (
@@ -279,20 +282,29 @@ export default function ExerciseLibraryPage() {
             onStart={startToday}
           />
         ) : (
-          <View>
-            <SplitCard
-              split={split}
-              isRepeating={isRepeating}
-              onEdit={() => setIsEditorOpen(true)}
-              onRepeat={(session) =>
-                repeatToday({
-                  workoutId: session.lastWorkoutId,
-                  label: session.name,
-                  workoutType: session.workoutType,
-                  entry: session.entry ?? null,
-                })
-              }
-            />
+          <SplitCard
+            split={split}
+            isRepeating={isRepeating}
+            onEdit={() => setIsEditorOpen(true)}
+            onRepeat={(session) =>
+              repeatToday({
+                workoutId: session.lastWorkoutId,
+                label: session.name,
+                workoutType: session.workoutType,
+                entry: session.entry ?? null,
+              })
+            }
+          />
+        )}
+
+        <View style={styles.library}>
+          <ThemedText style={styles.sectionEyebrow} setColor={theme.quietText}>
+            {t("train.yourLibrary")}
+          </ThemedText>
+          <TrainCalendarBlock mode={mode} />
+          {/* Below the calendar, not under the split card: the split already
+              offers its next workout, and these are the ones to fall back on. */}
+          {loaded && !programCard ? (
             <RepeatAlso
               items={split?.repeatAlso ?? []}
               onPress={(item) =>
@@ -303,14 +315,7 @@ export default function ExerciseLibraryPage() {
                 })
               }
             />
-          </View>
-        )}
-
-        <View style={styles.library}>
-          <ThemedText style={styles.sectionEyebrow} setColor={theme.quietText}>
-            {t("train.yourLibrary")}
-          </ThemedText>
-          <TrainCalendarBlock mode={mode} />
+          ) : null}
           <TrainLibraryGrid />
           <TrainTools />
         </View>

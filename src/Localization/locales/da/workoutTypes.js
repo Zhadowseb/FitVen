@@ -13,4 +13,5 @@ export default {
   mobility: "Mobilitet",
   run: "Løb",
   walk: "Gåtur",
+  treadmill: "Løbebånd",
 };

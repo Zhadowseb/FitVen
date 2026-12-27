@@ -96,6 +96,16 @@ export default {
     repostedMessage: "Øktsammendraget er laget på nytt.",
     repostFailedTitle: "Kunne ikke legge ut sammendraget på nytt",
     repostFailedMessage: "Øktsammendraget kunne ikke lages på nytt.",
+    // Why a post was not made, shown when posting or reposting it fails.
+    repostSkipped: {
+      signedOut: "Du må være logget inn for å legge ut øktsammendraget.",
+      notCompleted: "Fullfør økten før du legger ut sammendraget.",
+      noSetsLogged: "Det er ingenting å legge ut ennå - økten har ingen fullførte sett.",
+      nothingRecorded: "Det er ingenting å legge ut: økten er ikke lagret på denne telefonen.",
+      unsupportedWorkoutType: "Sammendrag kan ikke legges ut for denne typen økt ennå.",
+      missingCloudWorkoutId: "Økten er ikke synkronisert ennå. Prøv igjen om litt.",
+      error: "Kunne ikke legge ut øktsammendraget på nytt.",
+    },
     deleteTitle: "Slette økten?",
     deleteMessage: "Dette fjerner økten og alle settene som er lagret i den.",
     deleteConfirm: "Slett økt",

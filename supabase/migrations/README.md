@@ -91,6 +91,9 @@ behind by accident.
 | `20261014090000_a-step-per-exercise.sql` | no |
 | `20261016090000_popular-exercises.sql` | no |
 | `20261026090000_ask-fitven.sql` | no |
+| `20261220090000_a-treadmill-workout-type.sql` | yes |
+| `20261220100000_treadmill-plan.sql` | yes |
+| `20261220110000_push-token-language.sql` | yes |
 `20260917120000_gyms-and-lift-verification.sql` and
 `20260917120100_workout-music.sql` carry version 2.0: centres, the workout ->
 centre match, per-centre lift leaderboards with video verification, and what
@@ -544,3 +547,10 @@ after five seconds if the table is busy, so run it again then. Deleting an accou
 `20261012090000_cheers-from-a-notification.sql` was run on 2026-10-16. It creates `public.workout_cheer` and the triggers that
 prepare a cheer and notify the person it is for. The `send-cheer-notification` function, its webhook on `workout_cheer` and a new
 deploy of the workout-started function still have to be done for a cheer to reach a phone.
+
+`20261220090000_a-treadmill-workout-type.sql`, `20261220100000_treadmill-plan.sql` and
+`20261220110000_push-token-language.sql` were run on 2026-12-20, in that order. The catalog has the treadmill type
+(not active, so apps that are out do not offer it), `public.treadmill_plan` takes a treadmill workout's plan, owner only,
+and `public.push_tokens` has a `language` column. The plans a phone kept marked go up with its next push. The
+`manage-push-token` and `send-workout-started-notification` functions still have to be deployed for the "workout started"
+push to reach each follower in their own language; until then it is English, as before.

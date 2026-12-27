@@ -17,6 +17,13 @@
 // carrying the badge and still refusing to open.
 const COMING_SOON_TYPES = new Set(["run", "runs", "running"]);
 
+// Treadmill (WorkoutTypes/Treadmill/) is being built. A development build
+// offers it, so it can be tried on a phone; a release build leaves it out
+// like Run until it is finished and this entry is removed.
+const PREVIEW_TYPES = new Set(["treadmill"]);
+
+const isDevelopmentBuild = () => typeof __DEV__ !== "undefined" && __DEV__ === true;
+
 export const COMING_SOON_LABEL = "COMING SOON";
 
 /** True for a workout type id/label that is not released yet. */
@@ -25,7 +32,13 @@ export function isWorkoutTypeComingSoon(type) {
     return false;
   }
 
-  return COMING_SOON_TYPES.has(type.trim().toLowerCase());
+  const key = type.trim().toLowerCase();
+
+  if (PREVIEW_TYPES.has(key)) {
+    return !isDevelopmentBuild();
+  }
+
+  return COMING_SOON_TYPES.has(key);
 }
 
 /**

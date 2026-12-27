@@ -219,5 +219,6 @@ export default {
     lowerbody: "Bas",
     run: "Course",
     walk: "Marche",
+    treadmill: "Tapis",
   },
 };

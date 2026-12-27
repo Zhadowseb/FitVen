@@ -143,12 +143,14 @@ function rowDay(row) {
 }
 
 /**
- * What a workout was, from its stored type. Run and Walk are their own; every
- * other type in the catalog - Resistance, and the older Upperbody, Legs and
- * StrengthTraining - is a strength session.
+ * What a workout was, from its stored type. Run and Walk are their own, and a
+ * treadmill run is a run: its distance is the planned distance of the steps
+ * that were done, since the phone cannot see the belt. Every other type in the
+ * catalog - Resistance, and the older Upperbody, Legs and StrengthTraining -
+ * is a strength session.
  */
 export function workoutKind(type) {
-  if (type === "Run") {
+  if (type === "Run" || type === "Treadmill") {
     return "run";
   }
 

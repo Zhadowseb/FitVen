@@ -66,7 +66,8 @@ function getWorkoutType(workout) {
 function getWorkoutIconType(workout) {
   const workoutType = getWorkoutType(workout);
 
-  if (workoutType === "Run") {
+  // A treadmill run is drawn as a run.
+  if (workoutType === "Run" || workoutType === "Treadmill") {
     return "run";
   }
 

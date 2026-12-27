@@ -219,5 +219,6 @@ export default {
     lowerbody: "Inferior",
     run: "Carrera",
     walk: "Caminata",
+    treadmill: "Cinta",
   },
 };

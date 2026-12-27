@@ -39,6 +39,7 @@ import {
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
 import { syncDaysWithCloud } from "./daySync";
+import { isWorkoutTypeMissingFromCloudError } from "@utils/cloudWorkoutTypeCatalog";
 
 // `started_from` is the one column here the app may reach before the cloud
 // has it: it comes with 20261001090000_dev-kpis.sql, and a select or payload
@@ -140,26 +141,41 @@ export async function uploadDirtyWorkoutTypeInstances(
     }
 
     // Built inside the request so a retry without started_from rebuilds both.
-    const syncResult = await startedFromColumn.withFallback(() =>
-      syncDirtyLocalRowToCloud({
-        tableName: WORKOUT_TYPE_INSTANCE_CLOUD_TABLE,
-        selectColumns: startedFromColumn.selectColumns(
-          WORKOUT_TYPE_INSTANCE_CLOUD_SYNC_SELECT
-        ),
-        userId,
-        localEntity: localWorkout,
-        payload: startedFromColumn.sendablePayload(payload),
-        cloudId: parseCloudWorkoutTypeInstanceId(
-          resolveSideBySideCloudId(
-            localWorkout,
-            "cloud_workout_type_instance_id"
-          )
-        ),
-        syncId: normalizeSyncId(localWorkout.sync_id),
-        legacyLocalId: payload.local_workout_type_instance_id,
-        legacyLocalIdColumn: "local_workout_type_instance_id",
-      })
-    );
+    let syncResult;
+
+    try {
+      syncResult = await startedFromColumn.withFallback(() =>
+        syncDirtyLocalRowToCloud({
+          tableName: WORKOUT_TYPE_INSTANCE_CLOUD_TABLE,
+          selectColumns: startedFromColumn.selectColumns(
+            WORKOUT_TYPE_INSTANCE_CLOUD_SYNC_SELECT
+          ),
+          userId,
+          localEntity: localWorkout,
+          payload: startedFromColumn.sendablePayload(payload),
+          cloudId: parseCloudWorkoutTypeInstanceId(
+            resolveSideBySideCloudId(
+              localWorkout,
+              "cloud_workout_type_instance_id"
+            )
+          ),
+          syncId: normalizeSyncId(localWorkout.sync_id),
+          legacyLocalId: payload.local_workout_type_instance_id,
+          legacyLocalIdColumn: "local_workout_type_instance_id",
+        })
+      );
+    } catch (error) {
+      // A type the cloud catalog does not have yet: this workout waits, the
+      // rest go up (Utils/cloudWorkoutTypeCatalog.js).
+      if (isWorkoutTypeMissingFromCloudError(error)) {
+        console.warn(
+          `Workout ${localWorkout.workout_id} is a "${localWorkout.workout_type}" workout, which the cloud does not know yet; it stays on this phone until it does.`
+        );
+        continue;
+      }
+
+      throw error;
+    }
 
     if (!syncResult.uploaded) {
       continue;

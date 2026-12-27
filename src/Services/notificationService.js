@@ -1,7 +1,7 @@
 import { Platform } from "react-native";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
-import { subscribeToLanguage, t } from "@localization";
+import { getLanguage, subscribeToLanguage, t } from "@localization";
 
 import { supabase } from "../Database/supaBaseClient";
 import { attachAvatarUrls } from "./avatarUrls";
@@ -541,6 +541,10 @@ export async function registerPushTokenForUser({
   }
 
   const expoPushToken = await getExpoPushToken(devicePushToken);
+  // The language goes with the token, so a push to this phone - somebody you
+  // follow starting a workout - is written in it. It is the language the app
+  // is shown in, "system" already resolved, and PushNotificationRegistrationSync
+  // registers again when it changes. A function from before it ignores it.
   const { data, error } = await supabase.functions.invoke(
     MANAGE_PUSH_TOKEN_FUNCTION,
     {
@@ -548,6 +552,7 @@ export async function registerPushTokenForUser({
         action: "register",
         expoPushToken,
         platform: Platform.OS,
+        language: getLanguage(),
       },
     }
   );

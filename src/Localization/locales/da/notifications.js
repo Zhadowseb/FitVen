@@ -21,6 +21,11 @@ export default {
     bodyFallback: "Dit træningsopslag",
     someone: "Nogen",
   },
+  workoutStarted: {
+    title: "Træning startet: {name}",
+    titleNoName: "Træning startet",
+    body: "{name} har startet en træning!",
+  },
   emptyTitle: "Du er helt opdateret",
   emptyBody:
     "Her ser du, når nogen starter en træning eller synes godt om et af dine opslag.",

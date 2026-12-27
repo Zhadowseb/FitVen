@@ -12,6 +12,7 @@ import {
   parseCustomDate,
 } from "@utils/dateUtils";
 import { normalizeWorkoutLabel } from "@utils/askSuggestion";
+import { TREADMILL_WORKOUT_TYPE } from "@utils/treadmillPlan";
 import { getProgramEndDate } from "@utils/programUtils";
 import { buildProgramCard, pickCardProgram } from "@utils/programCard";
 import { t } from "@localization";
@@ -197,6 +198,12 @@ async function cloneWorkoutContents(
       statPriority: runSet.stat_priority,
       done: 0,
     });
+  }
+
+  // A treadmill plan goes to the cloud like the one it was copied from
+  // (cloudSync/treadmillPlanSync.js). Any other workout is not marked.
+  if (runSets.length > 0) {
+    await runningRepository.markTreadmillPlanForSync(db, targetWorkoutId);
   }
 }
 
@@ -995,6 +1002,10 @@ function buildWorkoutTypeLabel(workoutType) {
 
   if (workoutType === "Walk") {
     return t("workoutStart.types.walk");
+  }
+
+  if (workoutType === "Treadmill") {
+    return t("workoutTypes.treadmill");
   }
 
   return workoutType ?? t("workoutStart.types.workout");
@@ -2531,7 +2542,22 @@ export async function copyWorkoutToStandaloneDate(
     throw new Error(t("programs.errors.recentWorkoutNotFound"));
   }
 
-  if (!LOCATION_WORKOUT_TYPES.has(sourceMetadata.workout_type)) {
+  // A treadmill workout that came from another phone may have its plan only
+  // in the cloud. Fetched first, outside the transaction below, so the copy
+  // has the intervals to copy.
+  if (sourceMetadata.workout_type === TREADMILL_WORKOUT_TYPE) {
+    const { pullTreadmillPlan } = await import("./cloudSync/treadmillPlanSync");
+    await pullTreadmillPlan(db, workoutId);
+  }
+
+  // Only a strength workout's sets are fetched from the cloud first. A run, a
+  // walk and a treadmill run are rows in Run, which the copy takes as they
+  // are on the phone; asking the cloud for their sets found none and then
+  // pulled every strength workout down, on every copy.
+  if (
+    !LOCATION_WORKOUT_TYPES.has(sourceMetadata.workout_type) &&
+    sourceMetadata.workout_type !== TREADMILL_WORKOUT_TYPE
+  ) {
     const localExercises =
       await weightliftingRepository.getExercisesByWorkoutId(db, workoutId);
     const localSetCountRow =

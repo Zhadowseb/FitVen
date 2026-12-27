@@ -42,6 +42,9 @@ import WeekPage from './src/Pages/WeekPage/WeekPage';
 import WorkoutPage from './src/Pages/WorkoutPage/WorkoutPage';
 import ExerciseCatalogPage from "./src/Pages/ExerciseCatalogPage/ExerciseCatalogPage";
 import ExerciseLibraryPage from "./src/Pages/ExerciseLibraryPage/ExerciseLibraryPage";
+import NewWorkoutPage from "./src/Pages/NewWorkoutPage/NewWorkoutPage";
+import TreadmillPage from "./src/Pages/TreadmillPage/TreadmillPage";
+import TreadmillIntervalsPage from "./src/Pages/TreadmillIntervalsPage/TreadmillIntervalsPage";
 import PersonalRecordsPage from "./src/Pages/PersonalRecordsPage/PersonalRecordsPage";
 import RecordsExercisePage from "./src/Pages/RecordsExercisePage/RecordsExercisePage";
 import StatisticsPage from "./src/Pages/StatisticsPage/StatisticsPage";
@@ -426,6 +429,9 @@ function RootNavigator() {
                 <Stack.Screen name="ExerciseCatalogPage" component={ExerciseCatalogPage} options={{ headerShown: false }} />
                 <Stack.Screen name="MyExercisePage" component={MyExercisePage} options={{ headerShown: false }} />
                 <Stack.Screen name="ExerciseLibraryPage" component={ExerciseLibraryPage} options={{ headerShown: false }} />
+                <Stack.Screen name="NewWorkoutPage" component={NewWorkoutPage} options={{ headerShown: false }} />
+                <Stack.Screen name="TreadmillPage" component={TreadmillPage} options={{ headerShown: false }} />
+                <Stack.Screen name="TreadmillIntervalsPage" component={TreadmillIntervalsPage} options={{ headerShown: false }} />
                 <Stack.Screen name="PersonalRecordsPage" component={PersonalRecordsPage} options={{ headerShown: false }} />
                 <Stack.Screen name="RecordsExercisePage" component={RecordsExercisePage} options={{ headerShown: false }} />
                 <Stack.Screen name="StatisticsPage" component={StatisticsPage} options={{ headerShown: false }} />

@@ -219,5 +219,6 @@ export default {
     lowerbody: "Underkr.",
     run: "Löpning",
     walk: "Promenad",
+    treadmill: "Löpband",
   },
 };

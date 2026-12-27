@@ -10,6 +10,7 @@ import { ensureOwnProfile } from "./socialService";
 import { formatOptionalNumber } from "../Utils/numberUtils";
 import { TOTAL, convertWeight, totalLoadSql, weightModeOf } from "@utils/weightMode";
 import { attachAvatarUrls } from "./avatarUrls";
+import * as treadmillPostService from "./treadmillPostService";
 import * as walkPostService from "./walkPostService";
 
 const SOCIAL_POST_TABLE = "social_post";
@@ -59,7 +60,11 @@ const SOCIAL_POST_SELECT_FIELDS = `
     updated_at
   )
 `;
-const SUPPORTED_AUTO_POST_WORKOUT_TYPES = new Set(["Resistance", "Walk"]);
+const SUPPORTED_AUTO_POST_WORKOUT_TYPES = new Set([
+  "Resistance",
+  "Walk",
+  "Treadmill",
+]);
 
 function normalizeWorkoutSummaryPostMode(mode) {
   return Object.values(WORKOUT_SUMMARY_POST_MODES).includes(mode)
@@ -1017,25 +1022,32 @@ export async function buildLocalWorkoutSummaryPost(
   }
 ) {
   const isWalk = workout.workout_type === "Walk";
+  const isTreadmill = workout.workout_type === "Treadmill";
   // Same hidden-exercise filter the publish path uses, so the preview matches
   // what would actually go out.
   const payload = isWalk
     ? await walkPostService.buildWalkSummaryPayload(db, workout.workout_id, {
         shareRoute: walkShareRoute,
       })
-    : await buildWorkoutSummaryPayload(
-        db,
-        {
-          workout_id: workout.workout_id,
-          workout_type: workout.workout_type,
-          elapsed_time: workout.elapsed_time,
-        },
-        { hiddenExerciseIds }
-      );
+    : isTreadmill
+      ? await treadmillPostService.buildTreadmillSummaryPayload(
+          db,
+          workout.workout_id
+        )
+      : await buildWorkoutSummaryPayload(
+          db,
+          {
+            workout_id: workout.workout_id,
+            workout_type: workout.workout_type,
+            elapsed_time: workout.elapsed_time,
+          },
+          { hiddenExerciseIds }
+        );
 
-  // A walk this phone has no record of (it was tracked on another one, or has
-  // nothing in it) has no card to show.
-  if (isWalk && !payload) {
+  // A walk or a treadmill run this phone has no record of (it was done on
+  // another one and its numbers are not here, or it has nothing in it) has no
+  // card to show.
+  if ((isWalk || isTreadmill) && !payload) {
     return null;
   }
 
@@ -1053,7 +1065,9 @@ export async function buildLocalWorkoutSummaryPost(
     workoutType: workout.workout_type,
     title: isWalk
       ? walkPostService.walkPostTitle(workout)
-      : workout.workout_label ?? workout.workout_type,
+      : isTreadmill
+        ? treadmillPostService.treadmillPostTitle(workout)
+        : workout.workout_label ?? workout.workout_type,
     body: publishedPost?.body ?? "",
     payload,
     performedDate: workout.date ?? null,
@@ -1212,6 +1226,7 @@ export async function createWorkoutSummaryPostForCompletedWorkout(
   await ensureOwnProfile(user);
 
   const isWalk = workoutSource.workout_type === "Walk";
+  const isTreadmill = workoutSource.workout_type === "Treadmill";
   let payload;
   let postTitle = workoutSource.workout_label ?? workoutSource.workout_type;
 
@@ -1238,6 +1253,24 @@ export async function createWorkoutSummaryPostForCompletedWorkout(
       postMode: normalizeWorkoutSummaryPostMode(selectedPostMode),
     };
     postTitle = walkPostService.walkPostTitle(workoutSource);
+  } else if (isTreadmill) {
+    // A treadmill run's post is made from its steps on this phone. Without
+    // them there is no post, and one already out is left as it is.
+    const treadmillPayload =
+      await treadmillPostService.buildTreadmillSummaryPayload(db, workoutId, {
+        summaryOnly:
+          selectedPostMode === WORKOUT_SUMMARY_POST_MODES.SUMMARY_ONLY,
+      });
+
+    if (!treadmillPayload) {
+      return { skipped: true, reason: "nothing_recorded" };
+    }
+
+    payload = {
+      ...treadmillPayload,
+      postMode: normalizeWorkoutSummaryPostMode(selectedPostMode),
+    };
+    postTitle = treadmillPostService.treadmillPostTitle(workoutSource);
   } else {
     const hiddenExerciseIds = await getHiddenWorkoutSummaryExerciseIds({ user });
     const summaryPayload = await buildWorkoutSummaryPayload(db, workoutSource, {
@@ -1260,9 +1293,11 @@ export async function createWorkoutSummaryPostForCompletedWorkout(
   });
 
   // A walk's post is written again every time: the person may have changed
-  // their mind about the route.
+  // their mind about the route. A treadmill run's too: the comparison below
+  // weighs exercises and top sets, which say nothing about a run.
   if (
     !isWalk &&
+    !isTreadmill &&
     shouldKeepExistingWorkoutSummaryPost(existingPost, payload, {
       visibility: selectedPostVisibility,
     })

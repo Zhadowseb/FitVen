@@ -36,6 +36,11 @@ Nothing in the code connects step 1 to step 7, and nothing fails loudly.
 Synced tables: `Program`, `Mesocycle`, `Microcycle`, `Day`, `Sickness`,
 `Workout_Type_Instance`, `Exercise_Instance`, `Set`.
 
+A treadmill workout's `Run` rows go up as one snapshot per workout
+(`cloudSync/treadmillPlanSync.js`, the shape in
+`Utils/treadmillPlanSnapshot.js`), not through this checklist: a new `Run`
+column a treadmill plan should keep goes in that snapshot's `normalizeStep`.
+
 Custom exercises (`Exercise` rows with `is_custom = 1`) sync on a path of
 their own, not through `cloudSync/`: `syncCustomExercisesWithCloud` in
 `src/Services/exerciseService.js`, planned by `planCustomExerciseSync` in

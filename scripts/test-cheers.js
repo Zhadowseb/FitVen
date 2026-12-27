@@ -143,7 +143,30 @@ assert.strictEqual(
 assert.deepStrictEqual(
   history.describeNotification(startedRow(5, { title: "Push started", body: "Bo has started a push!" }), da),
   { title: "Push started", body: "Bo has started a push!" },
-  "the workout-started row is shown as the server wrote it, as before"
+  "a workout-started row without the workout in its data is shown as the server wrote it"
+);
+// With it, in the reader's language - the same words as the push
+// (scripts/test-workout-started-push-language.js holds the two together).
+assert.deepStrictEqual(
+  history.describeNotification(
+    startedRow(5, {
+      title: "Push workout started",
+      body: "Bo has started a push workout!",
+      actor: { displayName: "Bo" },
+      data: { cheers: true, workoutType: "Resistance", workoutLabel: "Push" },
+    }),
+    da
+  ),
+  { title: "Træning startet: Push", body: "Bo har startet en træning!" },
+  "a workout-started row is drawn in the reader's language from its data"
+);
+assert.strictEqual(
+  cheers.isCheerableRow(
+    startedRow(5, { data: { cheers: true, workoutType: "Resistance", workoutLabel: "Push" } }),
+    { now }
+  ),
+  true,
+  "and keeps its cheer buttons"
 );
 assert.strictEqual(history.notificationTarget(cheerRow()).route, "SocialPage", "a cheer row opens Social, as the other rows do");
 assert.strictEqual(history.pushNotificationTarget({ type: "cheer", actorId: FRIEND }), null, "a tapped cheer push stops at the notification page");

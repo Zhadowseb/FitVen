@@ -26,6 +26,13 @@ export default {
     bodyFallback: "Ta publication de séance",
     someone: "Quelqu'un",
   },
+  // La ligne que le serveur écrit quand quelqu'un que tu suis démarre une séance.
+  // {name} dans le titre est la séance, dans le corps la personne.
+  workoutStarted: {
+    title: "Séance démarrée : {name}",
+    titleNoName: "Séance démarrée",
+    body: "{name} a démarré une séance !",
+  },
   emptyTitle: "Tu es à jour",
   emptyBody: "Quand quelqu'un démarre une séance ou aime une de tes publications, tu le verras ici.",
   openSettings: "Ouvrir les réglages de notification",

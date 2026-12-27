@@ -26,6 +26,13 @@ export default {
     bodyFallback: "Øktinnlegget ditt",
     someone: "Noen",
   },
+  // Innboksraden serveren skriver når noen du følger starter en økt.
+  // {name} i tittelen er økten, i teksten personen.
+  workoutStarted: {
+    title: "Økt startet: {name}",
+    titleNoName: "Økt startet",
+    body: "{name} har startet en økt!",
+  },
   emptyTitle: "Du er oppdatert",
   emptyBody: "Når noen starter en økt eller liker et av innleggene dine, ser du det her.",
   openSettings: "Åpne varselinnstillinger",

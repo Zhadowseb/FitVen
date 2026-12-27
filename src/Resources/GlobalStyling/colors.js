@@ -46,6 +46,13 @@ export const Colors = {
         muscleLegs: "#4ED39A",
         muscleCore: "#B48CFF",
 
+        // The workout types' own colours, on the Workout types page and the
+        // treadmill screens: strength is the accent, a walk is cyan and the
+        // treadmill green, as in the design. Fixed, so an accent theme does
+        // not turn two types the same colour.
+        workoutWalk: "#22C7F2",
+        workoutTreadmill: "#4ED39A",
+
         // How long since a friend trained, on their resting tile: hot coral,
         // pink, cool blue, then grey. Its own set rather than borrowed, so it
         // stays clear of the status colours (orange, green, yellow) and of
@@ -190,6 +197,10 @@ export const Colors = {
         musclePull: "#39668F",
         muscleLegs: "#146B47",
         muscleCore: "#5B47D6",
+
+        // Darker than the dark theme's, to read as text on white.
+        workoutWalk: "#0A7896",
+        workoutTreadmill: "#17794F",
 
         heatHot: "#C4342F",
         heatWarm: "#C23B8E",

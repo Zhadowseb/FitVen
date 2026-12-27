@@ -1,5 +1,14 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+import {
+  DEFAULT_LANGUAGE,
+  groupTokensByLanguage,
+  isMissingColumnError,
+  languageByRecipient,
+  workoutStartedText,
+  type Language,
+} from "./message.ts";
+
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 const EXPO_BATCH_SIZE = 100;
 const WEBHOOK_SECRET_HEADER = "x-fitven-webhook-secret";
@@ -51,6 +60,10 @@ type PushTokenRow = {
   id: string;
   user_id: string;
   expo_push_token: string;
+  // Not there before 20261220110000_push-token-language.sql has run; see
+  // selectRecipientPushTokens.
+  language?: string | null;
+  last_seen_at?: string | null;
 };
 
 type NotificationPreferenceRow = {
@@ -282,65 +295,15 @@ function getWorkoutSourceId(workout: WorkoutRecord) {
   );
 }
 
-function lowerFirst(value: string) {
-  return value ? `${value.charAt(0).toLowerCase()}${value.slice(1)}` : value;
-}
-
-function upperFirst(value: string) {
-  return value ? `${value.charAt(0).toUpperCase()}${value.slice(1)}` : value;
-}
-
-function sentenceCasePhrase(value: string) {
-  return value
-    .trim()
-    .split(/\s+/)
-    .map((word) => (/^[A-Z0-9]+$/.test(word) ? word : lowerFirst(word)))
-    .join(" ");
-}
-
-function getIndefiniteArticle(value: string) {
-  return /^[aeiou]/i.test(value.trim()) ? "an" : "a";
-}
-
-function getWorkoutNotificationPhrase(workoutLabel: string) {
-  const normalized = workoutLabel.trim();
-
-  if (!normalized || normalized.toLowerCase() === "workout") {
-    return "workout";
-  }
-
-  const type = sentenceCasePhrase(normalized);
-
-  if (/\bworkout$/i.test(type)) {
-    return type;
-  }
-
-  return `${type} workout`;
-}
-
-function getWorkoutNotificationTitle(workoutLabel: string) {
-  const phrase = getWorkoutNotificationPhrase(workoutLabel);
-
-  if (phrase === "workout") {
-    return "Workout started";
-  }
-
-  return `${upperFirst(phrase)} started`;
-}
-
-function getWorkoutNotificationBody(actorName: string, workoutLabel: string) {
-  const phrase = getWorkoutNotificationPhrase(workoutLabel);
-
-  return `${actorName} has started ${getIndefiniteArticle(phrase)} ${phrase}!`;
-}
-
+// Null when the athlete has no name to show: each language has its own word
+// for "someone" (./message.ts).
 function getDisplayName(profile: JsonRecord | null | undefined) {
   const displayName =
     typeof profile?.display_name === "string" ? profile.display_name.trim() : "";
   const username =
     typeof profile?.username === "string" ? profile.username.trim() : "";
 
-  return displayName || username || "Someone";
+  return displayName || username || null;
 }
 
 function chunkArray<T>(items: T[], size: number) {
@@ -551,6 +514,37 @@ async function readCheersSwitch(
   }
 
   return data?.cheer_notifications !== false;
+}
+
+// The followers' phones, with the language each one registered its token in
+// and when it was last seen. The language column comes with
+// 20261220110000_push-token-language.sql. A deploy that runs ahead of that
+// migration must not stop every push, so a select refused for that one column
+// is asked again without it, and every phone then reads English - as every
+// push did before.
+async function selectRecipientPushTokens(
+  supabase: ReturnType<typeof createClient>,
+  recipientIds: string[]
+) {
+  const withLanguage = await supabase
+    .from("push_tokens")
+    .select("id, user_id, expo_push_token, language, last_seen_at")
+    .in("user_id", recipientIds)
+    .eq("enabled", true);
+
+  if (withLanguage.error && isMissingColumnError(withLanguage.error, "language")) {
+    console.warn(
+      "push_tokens.language is missing; sending in English until 20261220110000_push-token-language.sql has run."
+    );
+
+    return await supabase
+      .from("push_tokens")
+      .select("id, user_id, expo_push_token, last_seen_at")
+      .in("user_id", recipientIds)
+      .eq("enabled", true);
+  }
+
+  return withLanguage;
 }
 
 async function sendExpoPushes(tokens: PushTokenRow[], message: JsonRecord) {
@@ -805,13 +799,30 @@ Deno.serve(async (req) => {
 
     const actorName = getDisplayName(actorProfile);
     const workoutLabel = getWorkoutLabel(workout);
+    // The words, once per language that needs them. The history page draws
+    // the same row on the device from data.workoutLabel and data.workoutType
+    // (src/Utils/notificationHistory.js), so these are made from exactly
+    // those two, and come out the same.
+    const textByLanguage = new Map<Language, { title: string; body: string }>();
+    const textFor = (language: Language) => {
+      if (!textByLanguage.has(language)) {
+        textByLanguage.set(
+          language,
+          workoutStartedText(language, {
+            label: workoutLabel,
+            type: workout.workout_type ?? null,
+            actorName,
+          })
+        );
+      }
+
+      return textByLanguage.get(language)!;
+    };
     // Reply buttons only if the athlete can receive the cheers: one decision
     // per workout, because it is their setting. Not knowing - the column is
     // not there yet, the lookup failed - means no buttons.
     const athleteTakesCheers = await readCheersSwitch(supabase, actorId);
     const message = {
-      title: getWorkoutNotificationTitle(workoutLabel),
-      body: getWorkoutNotificationBody(actorName, workoutLabel),
       sound: "default",
       priority: "high",
       ttl: 3600,
@@ -820,6 +831,9 @@ Deno.serve(async (req) => {
       data: {
         type: "workout_started",
         actorId,
+        // The name the push says, for a history row whose reader can no
+        // longer see the athlete's profile.
+        actorName,
         // The workout's notification event: what a cheer is sent against.
         eventId: event.id,
         // Whether the athlete takes cheers. The inbox row keeps it, so the
@@ -832,18 +846,44 @@ Deno.serve(async (req) => {
         workoutLabel,
       },
     };
+
+    // The phones are read before the history rows are written, because a
+    // row is in its reader's language and that is known from their phones.
+    const [
+      { data: pushTokens, error: tokensError },
+      { data: actorTokens, error: actorTokensError },
+    ] = await Promise.all([
+      selectRecipientPushTokens(supabase, filteredRecipientIds),
+      supabase
+        .from("push_tokens")
+        .select("id, user_id, expo_push_token")
+        .eq("user_id", actorId)
+        .eq("enabled", true),
+    ]);
+
+    const registeredTokens = (tokensError ? [] : pushTokens ?? []) as PushTokenRow[];
+    const recipientLanguages = languageByRecipient(registeredTokens);
+
+    // Written even when the phones could not be read - then in English - so
+    // the history keeps the start whatever happens to the push.
     const { error: inboxError } = await supabase
       .from("notification_inbox")
       .upsert(
-        filteredRecipientIds.map((recipientId) => ({
-          user_id: recipientId,
-          actor_id: actorId,
-          event_id: event.id,
-          event_type: "workout_started",
-          title: message.title,
-          body: message.body,
-          data: message.data,
-        })),
+        filteredRecipientIds.map((recipientId) => {
+          const text = textFor(
+            recipientLanguages.get(recipientId) ?? DEFAULT_LANGUAGE
+          );
+
+          return {
+            user_id: recipientId,
+            actor_id: actorId,
+            event_id: event.id,
+            event_type: "workout_started",
+            title: text.title,
+            body: text.body,
+            data: message.data,
+          };
+        }),
         {
           onConflict: "user_id,event_id",
           ignoreDuplicates: true,
@@ -854,22 +894,6 @@ Deno.serve(async (req) => {
       throw inboxError;
     }
 
-    const [
-      { data: pushTokens, error: tokensError },
-      { data: actorTokens, error: actorTokensError },
-    ] = await Promise.all([
-      supabase
-        .from("push_tokens")
-        .select("id, user_id, expo_push_token")
-        .in("user_id", filteredRecipientIds)
-        .eq("enabled", true),
-      supabase
-        .from("push_tokens")
-        .select("id, user_id, expo_push_token")
-        .eq("user_id", actorId)
-        .eq("enabled", true),
-    ]);
-
     if (tokensError) {
       throw tokensError;
     }
@@ -878,7 +902,6 @@ Deno.serve(async (req) => {
       throw actorTokensError;
     }
 
-    const registeredTokens = (pushTokens ?? []) as PushTokenRow[];
     const actorPushTokens = new Set(
       ((actorTokens ?? []) as PushTokenRow[])
         .map((token) => token.expo_push_token)
@@ -922,10 +945,21 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { responses, invalidTokenIds } = await sendExpoPushes(
-      tokens,
-      message
-    );
+    // One send per language, each phone in the language it registered with.
+    const responses: ExpoPushResponse[] = [];
+    const invalidTokenIds: string[] = [];
+    const tokenCountByLanguage: Record<string, number> = {};
+
+    for (const [language, languageTokens] of groupTokensByLanguage(tokens)) {
+      const sent = await sendExpoPushes(languageTokens, {
+        ...message,
+        ...textFor(language),
+      });
+
+      responses.push(...sent.responses);
+      invalidTokenIds.push(...sent.invalidTokenIds);
+      tokenCountByLanguage[language] = languageTokens.length;
+    }
 
     if (invalidTokenIds.length) {
       await supabase
@@ -952,6 +986,7 @@ Deno.serve(async (req) => {
       eventKey,
       inboxRecipientCount: filteredRecipientIds.length,
       pushRecipientCount: tokens.length,
+      pushRecipientCountByLanguage: tokenCountByLanguage,
       invalidTokenCount: invalidTokenIds.length,
     });
   } catch (error) {

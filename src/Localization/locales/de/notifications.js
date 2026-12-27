@@ -21,6 +21,11 @@ export default {
     bodyFallback: "Dein Workout-Beitrag",
     someone: "Jemand",
   },
+  workoutStarted: {
+    title: "Workout gestartet: {name}",
+    titleNoName: "Workout gestartet",
+    body: "{name} hat ein Workout gestartet!",
+  },
   emptyTitle: "Du bist auf dem neuesten Stand",
   emptyBody: "Wenn jemand ein Workout startet oder einen deiner Beiträge liked, siehst du es hier.",
   openSettings: "Benachrichtigungseinstellungen öffnen",

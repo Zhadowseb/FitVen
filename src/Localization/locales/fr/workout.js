@@ -96,6 +96,16 @@ export default {
     repostedMessage: "Le résumé de la séance a été régénéré.",
     repostFailedTitle: "Impossible de republier le résumé",
     repostFailedMessage: "Le résumé de la séance n'a pas pu être régénéré.",
+    // Why a post was not made, shown when posting or reposting it fails.
+    repostSkipped: {
+      signedOut: "Connecte-toi pour publier le résumé de la séance.",
+      notCompleted: "Termine la séance avant de publier son résumé.",
+      noSetsLogged: "Rien à publier pour l'instant : cette séance n'a aucune série terminée.",
+      nothingRecorded: "Rien à publier : cette séance n'est pas enregistrée sur ce téléphone.",
+      unsupportedWorkoutType: "Les résumés ne peuvent pas encore être publiés pour ce type de séance.",
+      missingCloudWorkoutId: "Cette séance n'est pas encore synchronisée. Réessaie dans un instant.",
+      error: "Impossible de republier le résumé de la séance.",
+    },
     deleteTitle: "Supprimer la séance ?",
     deleteMessage: "La séance et toutes les séries enregistrées dedans seront supprimées.",
     deleteConfirm: "Supprimer la séance",
