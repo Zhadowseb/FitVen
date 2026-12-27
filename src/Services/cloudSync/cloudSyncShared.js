@@ -38,6 +38,7 @@ import {
   normalizeBooleanFlag,
   normalizeCloudTimeString,
   normalizeDayDate,
+  normalizeExerciseName,
   normalizeExerciseVisibleColumns,
   normalizeLastUpdatedMs,
   normalizeOptionalInteger,
@@ -1027,6 +1028,79 @@ async function hardDeleteCloudRecordIfReady({ tableName, userId, cloudId }) {
   return true;
 }
 
+// What a row says that nothing in the app changes, and what it lies under.
+const SAID_IN_CLOUD = {
+  set: { parent: EXERCISE_INSTANCE_CLOUD_TABLE, columns: "id, cloud_exercise_instance_id" },
+  exercise_instance: {
+    parent: WORKOUT_TYPE_INSTANCE_CLOUD_TABLE,
+    columns: "id, exercise_name, cloud_workout_type_instance_id",
+  },
+  workout_type_instance: { columns: "id, date" },
+  Day: { columns: "id, date" },
+};
+
+/**
+ * Whether the cloud row a delete is about to mark is the row that was deleted
+ * here. The ids are not proof: an older build could put a new record in an old
+ * one's cloud row, under the same sync id.
+ *
+ * It is when nobody changed it since this phone had it. If somebody did, it must
+ * not say another name, or lie on another date, than the deleted one (`said`,
+ * programRepository.noteDeletedRow). A program can move its dates, so there they
+ * say nothing. Not known what it said: then it is left. A delete that has to be
+ * done again is better than another record lost.
+ */
+async function isTheDeletedRow({ tableName, userId, cloudRow, said }) {
+  if (!SAID_IN_CLOUD[tableName]) {
+    return true;
+  }
+
+  if (!said) {
+    return false;
+  }
+
+  if (
+    normalizeSyncVersion(said.sync_version, 0) === normalizeSyncVersion(cloudRow.sync_version, 0)
+  ) {
+    return true;
+  }
+
+  const isOutsidePrograms = said.program_id === null && said.microcycle_id === null;
+  let level = tableName;
+  let id = normalizeOptionalInteger(cloudRow.id, null);
+
+  while (level && id !== null) {
+    const { parent, columns } = SAID_IN_CLOUD[level];
+    const { data, error } = await supabase
+      .from(level)
+      .select(columns)
+      .eq("id", id)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (error) {
+      throw error;
+    }
+
+    const name = normalizeExerciseName(data?.exercise_name)?.toLowerCase();
+    const date = normalizeDayDate(data?.date);
+
+    if (
+      (name && name !== normalizeExerciseName(said.exercise_name)?.toLowerCase()) ||
+      (isOutsidePrograms && date && date !== normalizeDayDate(said.date))
+    ) {
+      return false;
+    }
+
+    id = parent
+      ? normalizeOptionalInteger(data?.[CLOUD_CHILD_RELATIONSHIPS[parent].foreignKey], null)
+      : null;
+    level = parent;
+  }
+
+  return true;
+}
+
 // The rows under a deleted cloud row, lowest first. `own` says which of them
 // are this phone's to delete or to let go of (ownDeletes.js); the parent's
 // cloud id alone does not, since another record's rows can lie under it.
@@ -1067,7 +1141,15 @@ async function releaseCloudDescendants({
     if (
       childCloudId === null ||
       !ownRow ||
-      !(mark || isCloudSnapshotDeleted(childRow))
+      !(mark || isCloudSnapshotDeleted(childRow)) ||
+      (mark &&
+        !isConfirmed &&
+        !(await isTheDeletedRow({
+          tableName: childRelationship.tableName,
+          userId,
+          cloudRow: childRow,
+          said: ownRow.said,
+        })))
     ) {
       continue;
     }
@@ -1653,6 +1735,19 @@ export async function applyQueuedCloudDelete({
     normalizeDeletedAt(deletedAt) ?? new Date().toISOString();
   // An inherited mark is not enough: this row is now deleted for its own sake.
   const isDeletedAlready = isConfirmedCloudDelete(existingCloudRecord);
+
+  if (
+    !isDeletedAlready &&
+    ownDeletes &&
+    !(await isTheDeletedRow({
+      tableName,
+      userId,
+      cloudRow: existingCloudRecord,
+      said: ownDeletes.find(tableName, { id: cloudId, sync_id: syncId })?.said,
+    }))
+  ) {
+    return false;
+  }
 
   if (
     !isDeletedAlready &&

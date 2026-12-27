@@ -2667,6 +2667,7 @@ export async function deleteWorkout(db, workoutId) {
       cloudWorkoutTypeInstanceId !== null ||
       remoteLocalWorkoutTypeInstanceId !== null
     ) {
+      await programRepository.noteDeletedRow(db, "workout", workoutId);
       await programRepository.queueWorkoutTypeInstanceDeleteSync(db, {
         cloudWorkoutTypeInstanceId,
         remoteLocalWorkoutTypeInstanceId,

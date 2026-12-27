@@ -4479,6 +4479,7 @@ export async function deleteExercise(db, exerciseId) {
     );
 
     if (cloudExerciseInstanceId !== null || remoteLocalExerciseInstanceId !== null) {
+      await programRepository.noteDeletedRow(db, "exercise", exerciseId);
       await weightliftingRepository.queueExerciseInstanceDeleteSync(db, {
         cloudExerciseInstanceId,
         remoteLocalExerciseInstanceId,
@@ -5095,6 +5096,7 @@ export async function deleteSet(db, setId) {
     const cloudSetId = resolveSideBySideCloudId(syncMetadata, "cloud_set_id");
 
     if (cloudSetId !== null || remoteLocalSetId !== null) {
+      await programRepository.noteDeletedRow(db, "set", setId);
       await weightliftingRepository.queueSetDeleteSync(db, {
         cloudSetId,
         remoteLocalSetId,

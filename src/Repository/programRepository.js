@@ -957,6 +957,61 @@ export async function getSyncIdentitiesUnder(db, level, id) {
   return identities;
 }
 
+// By the level's name: the table in the cloud.
+const NOTED_TABLES = { set: "set", exercise: "exercise_instance", workout: "workout_type_instance", day: "Day" };
+const DAY_LEVEL = 3;
+
+/**
+ * Writes down what a row said and where it lay, before it is deleted here. The
+ * delete queues only hold its ids, and those can be another record's in the
+ * cloud (cloudSync/ownDeletes.js). Kept in Sync_Outbox, which every version has.
+ */
+export async function noteDeletedRow(db, level, id) {
+  const index = HIERARCHY_LEVELS.findIndex((entry) => entry.level === level);
+  const row = HIERARCHY_LEVELS[index];
+  const alias = row.id.split(".")[0];
+  const joins = HIERARCHY_LEVELS.slice(index + 1, DAY_LEVEL + 1)
+    .map((entry) => `LEFT JOIN ${entry.table} ON ${entry.join}`)
+    .join(" ");
+  const said = await db.getFirstAsync(
+    `SELECT
+        COALESCE(${alias}.cloud_id, ${row.cloudId}) AS cloud_id,
+        ${alias}.sync_id,
+        ${alias}.sync_version,
+        ${index <= 1 ? "e.exercise_name" : "NULL"} AS exercise_name,
+        ${index < DAY_LEVEL ? "w.date" : "d.date"} AS date,
+        d.program_id,
+        d.microcycle_id
+     FROM ${row.table} ${joins}
+     WHERE ${row.id} = ?;`,
+    [id]
+  );
+
+  if (!said) {
+    return;
+  }
+
+  await db.runAsync(
+    `INSERT INTO Sync_Outbox (entity_table, entity_local_id, entity_cloud_id, operation, payload_json)
+     VALUES (?, ?, ?, 'delete', ?);`,
+    [NOTED_TABLES[level], id, said.cloud_id, JSON.stringify(said)]
+  );
+}
+
+/** What the deleted rows said, the oldest first. */
+export async function getDeletedRowNotes(db) {
+  return db.getAllAsync(
+    `SELECT sync_outbox_id, entity_table, entity_cloud_id, payload_json
+     FROM Sync_Outbox
+     WHERE operation = 'delete'
+     ORDER BY sync_outbox_id ASC;`
+  );
+}
+
+export async function removeDeletedRowNote(db, noteId) {
+  await db.runAsync("DELETE FROM Sync_Outbox WHERE sync_outbox_id = ?;", [noteId]);
+}
+
 export async function getQueuedMesocycleDeletes(db) {
   return db.getAllAsync(
     `SELECT
