@@ -94,6 +94,7 @@ behind by accident.
 | `20261220090000_a-treadmill-workout-type.sql` | yes |
 | `20261220100000_treadmill-plan.sql` | yes |
 | `20261220110000_push-token-language.sql` | yes |
+| `20261228090000_app-setting.sql` | no |
 `20260917120000_gyms-and-lift-verification.sql` and
 `20260917120100_workout-music.sql` carry version 2.0: centres, the workout ->
 centre match, per-centre lift leaderboards with video verification, and what

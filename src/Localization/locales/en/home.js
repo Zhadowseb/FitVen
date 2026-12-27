@@ -208,4 +208,9 @@ export default {
     noWorkoutsYetSub: "Start an empty workout and add exercises as you go.",
     cheerFailed: "Your cheer could not be sent.",
   },
+  // The cards on Home (docs/HOME-WIDGETS.md).
+  widgets: {
+    // In place of a card that failed; the rest of Home is still there.
+    cardFailed: "This card can't be shown right now.",
+  },
 };

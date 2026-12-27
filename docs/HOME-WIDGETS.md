@@ -40,6 +40,12 @@ One JSON object per account.
 | `x` | Only with `free`: 0 is as far left as a card can go, 1 as far right. A share, so it holds on any phone. |
 | `y` | Points from the top of the page. Order alone cannot say that a card stands beside the second one and not the first, or keep the gaps snapping leaves alone when it is off. |
 
+**The start layouts** are the same format, by name, in
+`src/Utils/homeStartLayouts.js`, with the name of the default one. Any number can be
+there. Picking one is keeping it as the person's own:
+`saveHomeLayout(startLayout(width, name), { userId })`. The one there now is
+temporary and not approved.
+
 **On another width** the columns and `x` follow the phone. `y` is adjusted for
 the cards above that became taller or shorter, and the layout is then tidied
 (snapping on) or only freed of overlaps (off). At the width it was saved at, it
@@ -53,7 +59,10 @@ comes back exactly as it stood.
 - A missing `look` is always `"A"`, never the start look. The start look is
   written when the card is made.
 - Unknown fields, on the layout or on a card, are saved again untouched.
-- A layout with a higher `v` is neither shown nor overwritten.
+- A layout with a higher `v` is not used and never written over. The person sees
+  the start layout and can change everything as usual; those changes are kept
+  beside the newer layout, and come back the next time this app opens. The app
+  that wrote the newer one finds it as it left it.
 
 **Where it is kept.** On the phone, under a key with the account's id: another
 account on the same phone has its own, logging out leaves it, and deleting the
@@ -131,8 +140,12 @@ Weights are kilos, as numbers. A list of people is newest first.
   there are older sets, only none in the last 30 days.
 - `streak` and `total` when `empty`: the counts are 0. `goal` is always there.
 - `followers`: `people` holds at most 35 and can be shorter than `count`; draw the
-  rest as grey people. `fresh` is how many of the first ones are new. A missing
-  `avatarUrl` is a grey person too.
+  rest as grey people. A missing `avatarUrl` is a grey person too. Without a
+  connection a kept count is `ready` with no `people`; `offline` is only for when
+  nothing is kept.
+- `fresh` is how many of the first ones are new: followed within the last 7 days,
+  one constant the owner has not confirmed. `null` or missing is "not known":
+  nobody is dimmed and nothing is said. 0 is "none are new".
 
 `streak` and `total` are drawn at both widths by their looks, but can only be
 half width for now.
@@ -148,9 +161,48 @@ half width for now.
 - `now`, and `steps` on a phone without a step count, can be **away**: not shown and
   taking no room, but kept in the layout like an unknown kind.
 
+**Who is training now.** A friend is shown until six hours have been trained, or
+six hours have gone since the workout last changed, whichever comes first
+(`TRAINING_NOW_HOURS` in `src/Utils/homeSections.js`, not confirmed by the owner).
+The second is for a workout that was paused and forgotten: its minutes stand
+still. With neither known, the friend is shown. They stand in order of name.
+
 The split's card leaves room for a workout name on two lines.
 
+**Missing: starting a workout without a split.** `quick` is the split's fan and has
+nothing to show somebody without one, and no other card starts a workout. Not
+drawn, and to be decided by the owner:
+
+- what `quick` is without a split. Home today shows "Recent workouts" with a "Free
+  workout" button there, or one card with that button before the first workout
+  (`Components/RecentWorkouts`). Neither is made for the fan's fixed height;
+- a card of its own that starts a workout, for a Home without the split's card.
+
+The start layout must not count on `quick` for this until the first is settled.
+
+## Old or new
+
+`src/Pages/HomePage/HomeSwitch.js` draws the new Home or the old one
+(`OldHome.js`). `HOME_RELEASE` in `src/Utils/homeChoice.js` is `"off"`: everybody has the
+old one, and the server is not asked. At launch it becomes `"on"`. The old one is
+then shown to somebody who chose it, to everybody when the server says `"old"`, and
+to a phone where the new one failed: at once when it throws while it is drawn, and
+until the next version after two starts in a row that never got through. There is no
+switch to choose with yet; `homeChoiceService.setHomeChoice` is what it calls.
+
+**Seeing the new one before launch.** Set `EXPO_PUBLIC_NEW_HOME=1` where the app is
+bundled: for the development server on the computer, or as `env` on a test profile
+in `eas.json`. It is written into that bundle only. The `production` profile must
+never have it (`scripts/test-home-choice.js` checks), and without it the app follows
+the line in the code. A `preview` build has the shop version's app id and takes its
+place on the phone.
+
 ## The page
+
+With no card drawn (`isEmptyHome` in `src/Utils/homeLayout.js`), Home shows the
+prototype's empty card with "Add widget". Otherwise the add button comes when a
+card is lifted, and an empty Home has none to lift. An empty layout is a choice
+that is kept, never a reason to show the start layout.
 
 The cards sit in one scroll container, in one file. It becomes `PageScrollView`
 when the floating workout bar arrives, so the bar never covers the last card.

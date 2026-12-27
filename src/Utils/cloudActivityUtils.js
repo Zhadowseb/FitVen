@@ -90,17 +90,25 @@ export function getCloudWorkoutTimerStartSeconds(workout) {
   return Number.isNaN(timestampMs) ? null : Math.trunc(timestampMs / 1000);
 }
 
-export function formatCloudWorkoutElapsedDetail(workout) {
-  const storedElapsedSeconds = normalizeElapsedDurationSeconds(
-    workout?.elapsed_time,
-    0
-  );
+/** The seconds trained in a running workout, or null when the row has no time at all. */
+export function getCloudWorkoutElapsedSeconds(workout) {
   const timerStartSeconds = getCloudWorkoutTimerStartSeconds(workout);
-  const runningElapsedSeconds =
-    timerStartSeconds !== null
-      ? Math.max(0, Math.trunc(Date.now() / 1000) - timerStartSeconds)
-      : 0;
-  const totalElapsedSeconds = storedElapsedSeconds + runningElapsedSeconds;
+  const hasStored = Number.isFinite(Number.parseFloat(workout?.elapsed_time));
+
+  if (timerStartSeconds === null && !hasStored) {
+    return null;
+  }
+
+  const running =
+    timerStartSeconds === null
+      ? 0
+      : Math.max(0, Math.trunc(Date.now() / 1000) - timerStartSeconds);
+
+  return normalizeElapsedDurationSeconds(workout?.elapsed_time, 0) + running;
+}
+
+export function formatCloudWorkoutElapsedDetail(workout) {
+  const totalElapsedSeconds = getCloudWorkoutElapsedSeconds(workout) ?? 0;
   const totalElapsedMinutes = Math.max(1, Math.floor(totalElapsedSeconds / 60));
 
   return t("friends.status.minutesIn", { count: totalElapsedMinutes });
@@ -184,6 +192,7 @@ export function buildCloudActivityPreview(workouts) {
       workoutLabel: getCloudWorkoutDisplayLabel(liveWorkout),
       workoutId: liveWorkout.id ?? null,
       activityAt: getCloudWorkoutActivityAt(liveWorkout),
+      trainedSeconds: getCloudWorkoutElapsedSeconds(liveWorkout),
       gym: mapCloudWorkoutGym(liveWorkout),
       music: mapCloudWorkoutMusic(liveWorkout, "live"),
     };

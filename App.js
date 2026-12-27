@@ -16,7 +16,7 @@ import * as ScreenOrientation from "expo-screen-orientation";
 
 import LoginPage from './src/Pages/LoginPage/LoginPage';
 import RegisterPage from './src/Pages/RegisterPage/RegisterPage';
-import HomePage from './src/Pages/HomePage/HomePage';
+import HomeSwitch from './src/Pages/HomePage/HomeSwitch';
 import FeedPage from './src/Pages/FeedPage/FeedPage';
 import ProfilePage from './src/Pages/ProfilePage/ProfilePage';
 import ProgramPage from './src/Pages/ProgramPage/ProgramPage';
@@ -406,7 +406,7 @@ function RootNavigator() {
                 }}>
             {isAuthenticated ? (
               <>
-                <Stack.Screen name="HomePage" component={HomePage} options={{ headerShown: false }} />
+                <Stack.Screen name="HomePage" component={HomeSwitch} options={{ headerShown: false }} />
                 <Stack.Screen name="FeedPage" component={FeedPage} options={{ headerShown: false }} />
                 <Stack.Screen name="ExplorePage" component={ExplorePage} options={{ headerShown: false }} />
                 <Stack.Screen name="ExploreSearchPage" component={ExploreSearchPage} options={{ headerShown: false }} />

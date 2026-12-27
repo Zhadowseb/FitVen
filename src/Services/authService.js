@@ -8,6 +8,8 @@ import {
   supabase,
 } from "../Database/supaBaseClient";
 import { getDatabaseNameForUserId } from "../Database/localDatabase";
+import * as homeChoiceService from "./homeChoiceService";
+import * as homeLayoutService from "./homeLayoutService";
 
 // The login, register and profile screens were the only three places in
 // src/Pages that reached into src/Database directly, against the layer rule in
@@ -120,6 +122,14 @@ export async function deleteAccount({ user } = {}) {
   await logoutFromSupabase();
 
   const localDatabaseRemoved = await deleteLocalDatabaseForUser(userId);
+
+  // Home's layout is in the phone's storage, not in that file.
+  try {
+    await homeLayoutService.deleteHomeLayout({ userId });
+    await homeChoiceService.forgetHomeChoice({ userId });
+  } catch (storageError) {
+    console.warn("Could not remove Home's layout from this phone:", storageError);
+  }
 
   return {
     deletedRows: data?.deletedRows ?? {},

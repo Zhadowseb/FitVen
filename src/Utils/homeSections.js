@@ -20,13 +20,40 @@ function startOfDay(time) {
   return date.getTime();
 }
 
+// After this long a running workout is one somebody forgot to finish. Not
+// confirmed by the owner yet.
+export const TRAINING_NOW_HOURS = 6;
+
 /**
- * The friends training right now, the one who started last first.
+ * Whether a running workout has been forgotten: that long has been trained, or
+ * nothing has happened in it for that long - a workout paused and left has
+ * minutes that stand still. A time in the future is somebody's clock being
+ * wrong, and says nothing. With neither known, it is shown.
  */
-export function pickTrainingNow(people) {
+export function isForgottenWorkout(person, { now = Date.now() } = {}) {
+  const limit = TRAINING_NOW_HOURS * 60 * 60;
+  const changedAt = toTime(person?.activityAt);
+
+  return (
+    (Number.isFinite(person?.trainedSeconds) && person.trainedSeconds >= limit) ||
+    (changedAt !== null && now - changedAt >= limit * 1000)
+  );
+}
+
+function compareNames(left, right) {
+  const nameOf = (person) => String(person.displayName || person.username || "");
+
+  return (
+    nameOf(left).localeCompare(nameOf(right)) ||
+    String(left.id ?? "").localeCompare(String(right.id ?? ""))
+  );
+}
+
+/** The friends training right now, in order of name. */
+export function pickTrainingNow(people, { now = Date.now() } = {}) {
   return (people ?? [])
-    .filter((person) => person?.activityState === "live")
-    .sort((left, right) => (toTime(right.activityAt) ?? 0) - (toTime(left.activityAt) ?? 0));
+    .filter((person) => person?.activityState === "live" && !isForgottenWorkout(person, { now }))
+    .sort(compareNames);
 }
 
 /**

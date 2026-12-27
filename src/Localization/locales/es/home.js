@@ -208,4 +208,9 @@ export default {
     noWorkoutsYetSub: "Empieza un entrenamiento vacío y añade ejercicios sobre la marcha.",
     cheerFailed: "No se pudo enviar tu ánimo.",
   },
+  // The cards on Home (docs/HOME-WIDGETS.md).
+  widgets: {
+    // In place of a card that failed; the rest of Home is still there.
+    cardFailed: "Esta tarjeta no se puede mostrar ahora.",
+  },
 };

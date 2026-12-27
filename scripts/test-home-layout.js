@@ -1,0 +1,547 @@
+// Home's layout as it is kept (src/Utils/homeLayout.js, docs/HOME-WIDGETS.md) and
+// the edits besides dragging (src/Utils/homeEdits.js).
+//
+// What would go wrong quietly: a layout that comes back a little different each
+// time it is opened, a card from a newer app lost on the first edit, a layout that
+// overlaps on another phone, an emptied Home that fills itself again, an old card
+// that changes its look by itself, and an Undo that puts back too much or nothing.
+
+const assert = require("node:assert/strict");
+const loadAppModule = require("./lib/loadAppModule");
+
+const L = loadAppModule("src/Utils/homeBoard.js");
+const W = loadAppModule("src/Utils/homeWidgets.js");
+const K = loadAppModule("src/Utils/homeLayout.js");
+const E = loadAppModule("src/Utils/homeEdits.js");
+const S = loadAppModule("src/Utils/homeStartLayouts.js");
+
+function test(name, run) {
+  try {
+    run();
+  } catch (error) {
+    error.message = `${name}: ${error.message}`;
+    throw error;
+  }
+}
+
+const WIDTHS = [320, 360, 412];
+const get = (list, id) => list.find((one) => one.id === id);
+const close = (a, b) => Math.abs(a - b) < 0.001;
+const samePlaces = (a, b) =>
+  a.length === b.length &&
+  a.every((rect) => {
+    const other = get(b, rect.id);
+
+    return other && close(rect.x, other.x) && close(rect.y, other.y) && close(rect.h, other.h);
+  });
+const noOverlap = (rects) => {
+  for (const a of rects) {
+    for (const b of rects) {
+      if (a.id < b.id) assert.equal(L.overlapArea(a, b), 0, `${a.id} and ${b.id}`);
+    }
+  }
+};
+const boardOf = (layout, width) => ({ layout, rects: K.toRects(layout, width), width });
+const reopen = (layout) => {
+  const { status, layout: read } = K.readLayout(JSON.stringify(layout));
+
+  assert.equal(status, "ok");
+  return read;
+};
+
+// Friends, two records beside each other, a total on the left, the note, the centre.
+const items = () => [
+  { id: "friends-1", kind: "friends", size: "W", col: "full", y: 16 },
+  { id: "pr-1", kind: "pr", size: "S", look: "E", exercise: "Bench Press", col: "left", y: 164 },
+  { id: "pr-2", kind: "pr", size: "S", look: "B", exercise: "Squat", col: "right", y: 164 },
+  { id: "total-1", kind: "total", size: "S", look: "D", col: "right", y: 284 },
+  { id: "note-1", kind: "note", lines: 6, col: "full", y: 404 },
+  { id: "center-1", kind: "center", size: "L", col: "full", y: 614 },
+];
+const layout360 = (change = {}) => ({ v: 1, width: 360, snap: true, items: items(), ...change });
+
+/* --------------------------------------------------------------- the cards -- */
+
+test("sizes fit the page", () => {
+  assert.equal(W.smallCardHeight(159), 104);
+  assert.equal(W.smallCardHeight(328), 104);
+  assert.equal(W.smallCardHeight(139), 91);
+
+  for (const width of WIDTHS) {
+    for (const [kind, widget] of Object.entries(W.HOME_WIDGETS)) {
+      for (const size of widget.sizes) {
+        const box = W.boxOf({ kind, size: size.key }, width);
+
+        assert.ok(box.w > 0 && box.w <= width && box.h > 0, `${kind} ${size.key} ${width}`);
+      }
+    }
+  }
+});
+
+test("a new card has its start look written on it, an old one without is A", () => {
+  const looks = Object.fromEntries(
+    ["pr", "orm", "streak", "total", "followers"].map((kind) => [kind, W.newItem(kind, { id: "x" }).look])
+  );
+
+  assert.deepEqual(looks, { pr: "E", orm: "D", streak: "D", total: "D", followers: "D" });
+  assert.equal(W.lookOf({ kind: "pr" }), "A");
+  assert.equal(W.lookOf({ kind: "pr", look: "Q" }), "A");
+  assert.equal(W.lookOf({ kind: "pr", look: "C" }), "C");
+  assert.equal(W.lookOf({ kind: "friends", look: "C" }), null);
+  assert.equal("look" in W.newItem("friends", { id: "x" }), false);
+});
+
+test("a tap leads somewhere the app has, and nowhere without an exercise", () => {
+  assert.deepEqual(W.tapTarget({ kind: "pr", exercise: "Squat" }), {
+    screen: "RecordsExercisePage",
+    params: { exerciseName: "Squat" },
+  });
+  assert.equal(W.tapTarget({ kind: "pr" }), null);
+  assert.equal(W.tapTarget({ kind: "center" }, {}), null);
+  assert.equal(W.tapTarget({ kind: "from-the-future" }), null);
+  // A name from outside is never looked up on Object itself.
+  assert.equal(W.isKnownKind("constructor"), false);
+
+  const app = require("node:fs").readFileSync(`${__dirname}/../App.js`, "utf8");
+
+  for (const kind of Object.keys(W.HOME_WIDGET_TAPS)) {
+    const { screen } = W.HOME_WIDGET_TAPS[kind]({ kind, exercise: "Squat" }, { gymId: 1 });
+
+    assert.ok(app.includes(`name="${screen}"`), screen);
+  }
+});
+
+/* ------------------------------------------------------------ kept and read -- */
+
+// Holds for every layout in the list, whatever is in it.
+test("every start layout can be read, and is tidy at every width", () => {
+  const { START_LAYOUTS, DEFAULT_START_LAYOUT } = S;
+
+  assert.ok(START_LAYOUTS[DEFAULT_START_LAYOUT], "the default is one of them");
+
+  for (const [name, data] of Object.entries(START_LAYOUTS)) {
+    const before = JSON.stringify(data);
+    const kept = K.readLayout(before);
+
+    assert.equal(kept.status, "ok", name);
+    assert.deepEqual(kept.layout, data, `${name}: two cards with one id, or a note out of bounds`);
+
+    for (const item of data.items) {
+      assert.ok(W.isKnownKind(item.kind), `${name}: ${item.kind}`);
+      assert.ok(item.kind === "note" || W.HOME_WIDGETS[item.kind].sizes.some((size) => size.key === item.size), `${name}: ${item.id}`);
+    }
+
+    for (const width of WIDTHS) {
+      const start = K.startLayout(width, name);
+      const rects = K.toRects(start, width);
+
+      assert.equal(start.width, width);
+      assert.equal(rects.length, data.items.length);
+      noOverlap(rects);
+      for (const item of start.items) assert.ok(close(get(rects, item.id).y, item.y), `${name}: ${item.id}`);
+      assert.ok(samePlaces(K.toRects(reopen(K.withPlaces(start, rects, width)), width), rects));
+    }
+
+    assert.equal(JSON.stringify(data), before, `${name} was changed by being used`);
+  }
+
+  assert.deepEqual(K.startLayout(360, "no such name"), K.startLayout(360));
+  assert.deepEqual(K.startLayout(360, "constructor"), K.startLayout(360));
+});
+
+test("another start layout is only another entry in the list", () => {
+  const layouts = { ...S.START_LAYOUTS, other: layout360({ snap: true }) };
+
+  assert.deepEqual(
+    K.startLayout(360, "other", layouts).items.map((item) => item.id).sort(),
+    layouts.other.items.map((item) => item.id).sort()
+  );
+});
+
+test("nothing kept is not the same as an emptied Home", () => {
+  for (const nothing of [null, undefined, "", "{", "null", "[]", "7", "{}", '{"v":1}', '{"v":"1","items":[]}', '{"v":0,"items":[]}']) {
+    assert.deepEqual(K.readLayout(nothing), { status: "none", layout: null }, String(nothing));
+  }
+
+  const empty = K.readLayout('{"v":1,"items":[]}');
+
+  assert.equal(empty.status, "ok");
+  assert.deepEqual(empty.layout.items, []);
+  assert.deepEqual(K.toRects(empty.layout, 360), []);
+});
+
+test("an empty Home is a choice of its own, and always says how to add a widget", () => {
+  const empty = K.startLayout(360, "own", { ...S.START_LAYOUTS, own: { v: 1, width: 360, snap: true, items: [] } });
+
+  assert.deepEqual(empty.items, [], "an empty start layout is not swapped for the default");
+  assert.equal(K.readLayout(JSON.stringify(empty)).status, "ok");
+  assert.ok(K.isEmptyHome(empty));
+
+  const only = (kind) => ({ v: 1, width: 360, snap: true, items: [{ id: "a", kind, size: "W", col: "full", y: 16 }] });
+
+  assert.ok(!K.isEmptyHome(only("friends")));
+  assert.ok(!K.isEmptyHome(only("now")));
+  assert.ok(K.isEmptyHome(only("now"), ["now"]), "nothing is drawn, so there is nothing to lift");
+  assert.ok(K.isEmptyHome(only("from-a-newer-app")));
+});
+
+test("a newer layout is not used", () => {
+  assert.deepEqual(K.readLayout('{"v":2,"items":[]}'), { status: "newer", layout: null });
+  assert.deepEqual(K.readLayout('{"v":2,"cards":{}}'), { status: "newer", layout: null });
+});
+
+test("without snapping every place comes back exactly, gaps and all", () => {
+  for (const width of WIDTHS) {
+    let seed = 3;
+    const random = (n) => (seed = (seed * 16807) % 2147483647) % n;
+
+    for (let run = 0; run < 200; run++) {
+      let board = boardOf(layout360({ snap: false }), width);
+
+      for (let step = 0; step < 5; step++) {
+        const one = board.rects[random(board.rects.length)];
+        const target = L.keepInside(
+          { ...one, x: random(4000) / 9 - 40, y: random(15000) / 7 - 100 },
+          width,
+          board.rects
+        );
+        const rects = L.settle(
+          L.whileDragging(board.rects, target, one, null, width),
+          target,
+          width,
+          false
+        );
+
+        board = { ...board, layout: K.withPlaces(board.layout, rects, width), rects };
+      }
+
+      assert.ok(samePlaces(K.toRects(reopen(board.layout), width), board.rects), `${width} ${run}`);
+    }
+  }
+});
+
+test("with snapping a tidy layout comes back exactly, a room beside a card included", () => {
+  const board = boardOf(layout360(), 360);
+
+  assert.deepEqual(
+    board.rects.map((rect) => [rect.id, rect.x, rect.y]),
+    [["friends-1", 16, 16], ["pr-1", 16, 164], ["pr-2", 185, 164], ["total-1", 185, 284], ["note-1", 16, 404], ["center-1", 16, 614]]
+  );
+  assert.ok(samePlaces(K.toRects(reopen(K.withPlaces(board.layout, board.rects, 360)), 360), board.rects));
+});
+
+test("no place is kept in points across the page", () => {
+  const board = boardOf(layout360({ snap: false }), 360);
+  const moved = L.settle(board.rects, { ...get(board.rects, "total-1"), x: 90, y: 900 }, 360, false);
+
+  for (const item of K.withPlaces(board.layout, moved, 360).items) {
+    assert.ok(["left", "right", "full", "free"].includes(item.col), item.id);
+    assert.equal("x" in item, item.col === "free", item.id);
+    if (item.col === "free") assert.ok(item.x >= 0 && item.x <= 1);
+  }
+});
+
+test("on another width the columns follow, rows stay level and spaces stay ordinary", () => {
+  for (const snap of [true, false]) {
+    for (const width of WIDTHS) {
+      const rects = K.toRects(layout360({ snap }), width);
+      const half = (width - 42) / 2;
+
+      noOverlap(rects);
+      for (const rect of rects) assert.ok(rect.x >= 0 && rect.x + rect.w <= width + 0.01);
+      assert.equal(get(rects, "pr-2").x, width - 16 - half);
+      assert.equal(get(rects, "pr-1").y, get(rects, "pr-2").y);
+      assert.equal(get(rects, "total-1").x, width - 16 - half, "still on the right");
+      assert.equal(get(rects, "total-1").y, get(rects, "pr-2").y + W.smallCardHeight(half) + 16);
+      assert.equal(get(rects, "note-1").y, get(rects, "total-1").y + W.smallCardHeight(half) + 16);
+    }
+  }
+});
+
+test("random layouts moved between phones never overlap or leave the screen", () => {
+  let seed = 19;
+  const random = (n) => (seed = (seed * 16807) % 2147483647) % n;
+
+  for (let run = 0; run < 600; run++) {
+    const from = WIDTHS[random(3)];
+    let board = boardOf(layout360({ snap: run % 2 === 0 }), from);
+
+    for (let step = 0; step < 4; step++) {
+      const one = board.rects[random(board.rects.length)];
+      const target = L.keepInside({ ...one, x: random(400) - 40, y: random(1200) }, from, board.rects);
+      const rects = L.settle(L.whileDragging(board.rects, target, one, null, from), target, from, board.layout.snap);
+
+      board = { ...board, layout: K.withPlaces(board.layout, rects, from), rects };
+    }
+
+    for (const width of WIDTHS) {
+      const rects = K.toRects(reopen(board.layout), width);
+
+      assert.equal(rects.length, 6);
+      noOverlap(rects);
+      for (const rect of rects) {
+        assert.ok(rect.x >= 0 && rect.x + rect.w <= width + 0.01 && rect.y >= L.TOP - 0.01);
+      }
+    }
+  }
+});
+
+test("a broken place or a doubled id loses no card", () => {
+  const broken = items();
+
+  delete broken[1].y;
+  broken[2].col = "sideways";
+  broken[3].id = "friends-1";
+  broken[4].lines = "many";
+
+  const layout = reopen(layout360({ items: [null, 7, ...broken] }));
+  const rects = K.toRects(layout, 360);
+
+  assert.equal(rects.length, 6);
+  assert.equal(new Set(rects.map((rect) => rect.id)).size, 6);
+  for (const rect of rects) assert.ok(Object.values(rect).every((value) => typeof value === "string" || Number.isFinite(value)));
+  noOverlap(rects);
+});
+
+/* ------------------------------------------------- what the app does not know -- */
+
+const future = { id: "moon-1", kind: "moon", size: "Q", tilt: { by: 4 }, col: "full", y: 300 };
+const withFuture = () => {
+  const layout = layout360({ theme: { from: "later" } });
+
+  layout.items[1].look = "Q";
+  layout.items[1].frame = "gold";
+  layout.items[5].size = "XXL";
+  layout.items.splice(3, 0, future);
+  return layout;
+};
+
+test("unknown kinds, looks, sizes and fields survive every edit", () => {
+  let board = boardOf(reopen(withFuture()), 360);
+
+  assert.equal(get(board.rects, "moon-1"), undefined, "not shown");
+  assert.equal(get(board.rects, "center-1").h, 54, "an unknown size is the first one");
+
+  const removed = E.removeCard(board, "note-1");
+
+  board = E.undoEdit(removed.board, removed.undo);
+  board = E.stepCard(board, "total-1", -1);
+  board = E.resizeCard(board, "pr-1", 1).board;
+  board = E.resizeCard(board, "pr-1", 0).board;
+  board = E.addCard(board, { kind: "streak", id: "streak-9" }).board;
+  board = E.setSnapping(board, false).board;
+  board = E.setSnapping(board, true).board;
+
+  const kept = reopen(board.layout);
+
+  assert.deepEqual(get(kept.items, "moon-1"), future);
+  assert.deepEqual(kept.theme, { from: "later" });
+  assert.equal(get(kept.items, "pr-1").look, "Q");
+  assert.equal(get(kept.items, "pr-1").frame, "gold");
+  assert.equal(get(kept.items, "center-1").size, "XXL");
+  assert.equal(kept.items.length, 8);
+});
+
+test("a card that is away takes no room and is kept", () => {
+  const layout = layout360();
+
+  layout.items.splice(1, 0, { id: "now-1", kind: "now", size: "W", col: "full", y: 164 });
+  for (const item of layout.items.slice(2)) item.y += 148;
+
+  const shown = K.toRects(layout, 360);
+  const away = K.toRects(layout, 360, ["now"]);
+
+  assert.equal(shown.length, 7);
+  assert.equal(away.length, 6);
+  assert.equal(get(away, "pr-1").y, 164, "the others close up");
+
+  const kept = K.withPlaces(layout, away, 360);
+
+  assert.equal(get(kept.items, "now-1").y, 164);
+  noOverlap(K.toRects(kept, 360));
+  assert.equal(K.toRects(kept, 360).length, 7);
+});
+
+test("the cards are kept in the order they are read", () => {
+  const board = boardOf(layout360({ items: items().reverse() }), 360);
+
+  assert.deepEqual(
+    K.withPlaces(board.layout, board.rects, 360).items.map((item) => item.id),
+    ["friends-1", "pr-1", "pr-2", "total-1", "note-1", "center-1"]
+  );
+});
+
+/* -------------------------------------------------------------------- edits -- */
+
+for (const snap of [true, false]) {
+  const open = (width = 360) => boardOf(layout360({ snap }), width);
+  const mode = snap ? "snapping" : "free";
+
+  test(`${mode}: remove and undo at once gives everything back`, () => {
+    for (const { id } of items()) {
+      const board = open();
+      const { board: less, undo } = E.removeCard(board, id);
+
+      assert.equal(get(less.rects, id), undefined);
+      assert.equal(get(less.layout.items, id), undefined);
+      noOverlap(less.rects);
+
+      const back = E.undoEdit(less, undo);
+
+      assert.ok(samePlaces(back.rects, board.rects), id);
+      assert.deepEqual(
+        [...back.layout.items].sort((a, b) => (a.id < b.id ? -1 : 1)),
+        [...K.withPlaces(board.layout, board.rects, 360).items].sort((a, b) => (a.id < b.id ? -1 : 1))
+      );
+    }
+  });
+
+  test(`${mode}: undo after a move gives the card its old place among the others`, () => {
+    const { board: less, undo } = E.removeCard(open(), "note-1");
+    const moved = E.stepCard(less, "center-1", -1);
+    const back = E.undoEdit(moved, undo);
+
+    assert.equal(back.rects.length, 6);
+    noOverlap(back.rects);
+    assert.equal(get(back.layout.items, "note-1").lines, 6);
+  });
+
+  test(`${mode}: undo does nothing when the card has come back another way`, () => {
+    const total = E.removeCard(open(), "total-1");
+    const again = E.addCard(total.board, { kind: "total", id: "total-9" });
+
+    assert.equal(E.undoEdit(again.board, total.undo), null);
+    assert.equal(E.undoEdit(E.undoEdit(total.board, total.undo), total.undo), null);
+
+    const record = E.removeCard(open(), "pr-1");
+    const sameLift = E.addCard(record.board, { kind: "pr", exercise: " bench press", id: "pr-9" });
+    const otherLift = E.addCard(record.board, { kind: "pr", exercise: "Deadlift", id: "pr-9" });
+
+    assert.equal(E.undoEdit(sameLift.board, record.undo), null);
+    assert.equal(E.undoEdit(otherLift.board, record.undo).rects.length, 7);
+  });
+
+  test(`${mode}: the last card can go, and a new one gets a place`, () => {
+    let board = open();
+
+    for (const { id } of items()) board = E.removeCard(board, id).board;
+    assert.deepEqual(board.rects, []);
+    assert.equal(K.readLayout(JSON.stringify(board.layout)).status, "ok");
+    board = E.addCard(board, { kind: "followers", id: "f" }).board;
+    assert.deepEqual([board.rects[0].x, board.rects[0].y], [16, 16]);
+  });
+
+  test(`${mode}: a new card takes the first free place and moves nobody`, () => {
+    const board = open();
+    const { board: more, id } = E.addCard(board, { kind: "streak", id: "s" });
+
+    assert.deepEqual([get(more.rects, id).x, get(more.rects, id).y], [16, 284], "beside the total");
+    for (const rect of board.rects) assert.deepEqual(get(more.rects, rect.id), rect);
+    assert.equal(E.addCard(more, { kind: "streak", id: "s2" }), null, "only one of a kind");
+    assert.equal(E.addCard(more, { kind: "pr", exercise: "Squat", id: "p" }), null);
+  });
+
+  test(`${mode}: wide and narrow again puts everybody back`, () => {
+    for (const width of WIDTHS) {
+      const board = open(width);
+      const lift = { base: board.rects, from: get(board.rects, "pr-2") };
+      const wide = E.resizeCard(board, "pr-2", 1, { lift });
+
+      assert.equal(get(wide.board.rects, "pr-2").w, width - 32);
+      assert.equal(get(wide.board.layout.items, "pr-2").size, "W");
+      noOverlap(wide.board.rects);
+
+      const narrow = E.resizeCard(wide.board, "pr-2", 0, { lift, narrowX: wide.narrowX });
+
+      noOverlap(narrow.board.rects);
+      assert.equal(get(narrow.board.rects, "pr-2").x, get(board.rects, "pr-2").x);
+      assert.equal(get(narrow.board.layout.items, "pr-2").look, "B");
+    }
+  });
+
+  test(`${mode}: the note grows a line at a time and stops at its limits`, () => {
+    let board = open();
+
+    board = E.resizeCard(board, "note-1", 9).board;
+    assert.equal(get(board.rects, "note-1").h, L.noteHeight(9));
+    if (snap) assert.equal(get(board.rects, "center-1").y, 614 + 90);
+    assert.equal(get(board.rects, "note-1").y, 404, "it grows downwards");
+    noOverlap(board.rects);
+    assert.equal(get(E.resizeCard(board, "note-1", 99).board.layout.items, "note-1").lines, L.MAX_LINES);
+    assert.equal(get(E.resizeCard(board, "note-1", 0).board.layout.items, "note-1").lines, L.MIN_LINES);
+    assert.equal(E.resizeCard(board, "total-1", 5), null);
+  });
+
+  test(`${mode}: a step up or down passes one card, and the ends stop`, () => {
+    for (const width of WIDTHS) {
+      for (const { id } of items()) {
+        for (const direction of [-1, 1]) {
+          let board = open(width);
+          let steps = 0;
+
+          for (;;) {
+            const order = (list) => list.layout.items.map((item) => item.id).indexOf(id);
+            const before = order({ layout: K.withPlaces(board.layout, board.rects, width) });
+            const next = E.stepCard(board, id, direction);
+
+            if (!next) {
+              assert.equal(before, direction < 0 ? 0 : 5, `${id} stopped at ${before}`);
+              break;
+            }
+
+            noOverlap(next.rects);
+            assert.equal(next.rects.length, 6);
+            assert.ok((order(next) - before) * direction > 0, `${id} ${direction} at ${before} (${width})`);
+            board = next;
+            assert.ok(++steps < 7, "it gets to the end");
+          }
+        }
+      }
+    }
+  });
+}
+
+test("snapping on tidies, and undo turns it off and puts everything back", () => {
+  const free = boardOf(layout360({ snap: false }), 360);
+  const total = get(free.rects, "total-1");
+  const rects = L.settle(free.rects, { ...total, x: 90, y: 1100 }, 360, false);
+  const messy = { ...free, rects, layout: K.withPlaces(free.layout, rects, 360) };
+  const { board: tidy, undo } = E.setSnapping(messy, true);
+
+  assert.equal(tidy.layout.snap, true);
+  assert.ok(samePlaces(L.tidy(tidy.rects, 360), tidy.rects));
+
+  const back = E.undoEdit(tidy, undo);
+
+  assert.equal(back.layout.snap, false);
+  assert.ok(samePlaces(back.rects, messy.rects));
+
+  // Something was added meanwhile: only the button goes back.
+  const { board: more } = E.addCard(tidy, { kind: "streak", id: "s" });
+  const later = E.undoEdit(more, undo);
+
+  assert.equal(later.layout.snap, false);
+  assert.ok(samePlaces(later.rects, more.rects));
+});
+
+test("snapping off moves nobody and has nothing to undo", () => {
+  const board = boardOf(layout360(), 360);
+  const { board: off, undo } = E.setSnapping(board, false);
+
+  assert.equal(undo, null);
+  assert.equal(off.layout.snap, false);
+  assert.deepEqual(off.rects, board.rects);
+});
+
+test("a look or an exercise changes one card and nothing else on it", () => {
+  const board = boardOf(layout360(), 360);
+  const next = E.changeCard(board, "pr-1", { look: "C" });
+
+  assert.deepEqual(get(next.layout.items, "pr-1"), { ...items()[1], look: "C" });
+  assert.deepEqual(get(next.layout.items, "pr-2"), items()[2]);
+  assert.equal(get(E.changeCard(next, "pr-1", { exercise: "Deadlift" }).layout.items, "pr-1").look, "C");
+  assert.deepEqual(next.rects, board.rects);
+  assert.equal(E.changeCard(board, "nobody", { look: "C" }), null);
+});
+
+console.log("Home layout: kept, read back and edited without losing a card.");

@@ -198,4 +198,9 @@ export default {
     noWorkoutsYetSub: "Start et tomt pas, og tilføj øvelser undervejs.",
     cheerFailed: "Dit hepperåb kunne ikke sendes.",
   },
+  // The cards on Home (docs/HOME-WIDGETS.md).
+  widgets: {
+    // In place of a card that failed; the rest of Home is still there.
+    cardFailed: "Kortet kan ikke vises lige nu.",
+  },
 };

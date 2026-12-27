@@ -208,4 +208,9 @@ export default {
     noWorkoutsYetSub: "Starta ett tomt pass och lägg till övningar under tiden.",
     cheerFailed: "Ditt hejarop kunde inte skickas.",
   },
+  // The cards on Home (docs/HOME-WIDGETS.md).
+  widgets: {
+    // In place of a card that failed; the rest of Home is still there.
+    cardFailed: "Kortet kan inte visas just nu.",
+  },
 };
