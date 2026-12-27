@@ -248,7 +248,7 @@ const tests = {
       await programService[`delete${level}`](phones.A, local(phones.A, `SELECT ${key}_id AS id FROM ${level} ORDER BY 1 LIMIT 1`)[0].id);
       await settle();
       await bothPhones(phones);
-      const C = openPhone();
+      const C = await startPhone();
       await sync("C", C, 3);
       for (const table of ["Program", "Mesocycle", "Microcycle", "Day", "Workout_Type_Instance", "Exercise_Instance", "Set"]) {
         const names = (db) => local(db, `SELECT sync_id FROM "${table}" ORDER BY 1`).map((row) => row.sync_id);
