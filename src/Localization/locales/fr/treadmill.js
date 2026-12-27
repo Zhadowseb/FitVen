@@ -2,14 +2,12 @@
 export default {
   kinds: {
     title: "Tapis de course",
-    intro: "Choisis le type de course que tu veux faire.",
     back: "Types d'entraînement",
     intervals: "Fractionné",
     intervalsDetail: "Des portions rapides avec des pauses entre elles",
   },
   presets: {
     title: "Fractionné",
-    intro: "Choisis un programme tout prêt ou crée le tien.",
     back: "Tapis de course",
     custom: "Crée le tien",
     customDetail: "Choisis toi-même les séries, la vitesse et les pauses",
@@ -26,7 +24,7 @@ export default {
     intervals: "Fractions",
     columns: {
       set: "Série",
-      distance: "Dist",
+      distance: "Distance",
       speed: "Vitesse",
       time: "Temps",
     },

@@ -2,14 +2,12 @@
 export default {
   kinds: {
     title: "Cinta de correr",
-    intro: "Elige qué tipo de carrera quieres hacer.",
     back: "Tipos de entrenamiento",
     intervals: "Intervalos",
     intervalsDetail: "Tramos rápidos con descansos entre ellos",
   },
   presets: {
     title: "Intervalos",
-    intro: "Elige un programa ya hecho o crea el tuyo.",
     back: "Cinta de correr",
     custom: "Crea el tuyo",
     customDetail: "Elige tú las series, la velocidad y los descansos",
@@ -26,7 +24,7 @@ export default {
     intervals: "Intervalos",
     columns: {
       set: "Serie",
-      distance: "Dist",
+      distance: "Distancia",
       speed: "Vel.",
       time: "Tiempo",
     },
