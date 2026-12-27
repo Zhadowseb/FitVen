@@ -475,7 +475,9 @@ checks are at the bottom of the file.
 `profile_private` a `split_entries` column: the chosen split as one entry per
 session, each a name and, for a workout picked in the calendar, that
 workout's `sync_id` - so two sessions can both be "Push" and each repeats its
-own workout. It answers what `20260926090000_your-split-follows-you.sql` gave
+own workout. The app also keeps the copies each session was last started as
+(`last`, and `earlier` for the ones before it), which needed no SQL. It
+answers what `20260926090000_your-split-follows-you.sql` gave
 as its reason for names only: a local workout id is one phone's, a `sync_id`
 is every phone's. `split_names` stays and is still written. It can run before
 or after the app ships: until it has, the app finds the column missing, sends

@@ -178,6 +178,9 @@ export function pinnedWorkouts(rows = []) {
         workoutType: row.workout_type ?? null,
         at,
         done: Number(row.done) === 1,
+        // Finished, or begun with at least one set ticked off. A copy that
+        // is neither was opened and left.
+        isTrained: Number(row.done) === 1 || Number(row.completed_count) > 0,
         exerciseCount: Number(row.exercise_count) || 0,
         setCount: Number(row.set_count) || 0,
       });
@@ -191,21 +194,25 @@ export function pinnedWorkouts(rows = []) {
  * The sessions of a chosen split, in the order chosen - entries
  * (Utils/splitEntries.js) or, as saved before pins, names.
  *
- * What "Repeat" copies (`lastWorkoutId`): for a pinned session the copy made
- * the last time it was started from the split (`entry.last`) - its weights and
- * reps as they were left, so the session goes on from where it was - and,
- * before there is one, or when it has been deleted, the pinned workout itself,
- * exactly. Otherwise - no pin, or the pinned workout deleted or not downloaded
- * yet - the latest finished strength
- * workout of its name, then `templates` (splitTemplates): the latest finished
+ * What "Repeat" copies (`lastWorkoutId`): the copy made the last time the
+ * session was started from the split (`entry.last`) - its weights, reps and
+ * exercises as they were left, so the session goes on from where it was. A
+ * copy that was deleted, or left without one completed set, is passed over for
+ * the one the session pointed to before it (`entry.earlier`). Before there is
+ * any, a pinned session copies the pinned workout itself, exactly. Otherwise -
+ * no pin, or the pinned workout deleted or not downloaded yet - the latest
+ * finished strength workout of its name, which a session without a pin also
+ * takes when it is newer than its copy (the same workout done from somewhere
+ * else), then `templates` (splitTemplates): the latest finished
  * workout of that name of any type, else the latest planned one, which gives
- * "Repeat" something to copy without claiming it was trained.
+ * "Repeat" something to copy without claiming it was trained. A copy nobody
+ * trained is used only when there is nothing else at all.
  *
  * When it was last trained: the latest finished workout of its name - unless
  * another pinned session in the split has the same name. Those share every
  * workout of the name, so a pinned one counts only its own: the pinned
- * workout if it was done, and the copy last started from it (`entry.last`)
- * once that is finished.
+ * workout if it was done, and the copies started from it (`entry.last` and
+ * `entry.earlier`) that are finished.
  */
 export function resolveChosenSplit(entries = [], history = [], { now, templates = [], pinned = new Map() }) {
   const weekStart = startOfThisWeek(now);
@@ -221,11 +228,12 @@ export function resolveChosenSplit(entries = [], history = [], { now, templates 
   const sessions = normalized.map((entry) => {
     const key = normalizeSplitName(entry.name);
     const own = entry.workout ? pinned.get(entry.workout) ?? null : null;
-    // The copy made the last time this pinned session was started: a copy of a
-    // copy of the pin, with the numbers changed along the way. Repeating the
-    // pin itself started every time from the numbers it had the day it was
-    // pinned.
-    const lastCopy = entry.workout && entry.last ? pinned.get(entry.last) ?? null : null;
+    // The copies made when this session was started, newest first: each a
+    // copy of the one before, with the numbers changed along the way.
+    // Repeating the pin itself started every time from the numbers it had the
+    // day it was pinned.
+    const copies = [entry.last, ...(entry.earlier ?? [])].map((syncId) => pinned.get(syncId)).filter(Boolean);
+    const lastCopy = copies.find((copy) => copy.isTrained) ?? null;
     const trained = history.find((candidate) => candidate.key === key) ?? null;
     const fallback = trained
       ? null
@@ -233,12 +241,12 @@ export function resolveChosenSplit(entries = [], history = [], { now, templates 
         templates.find((candidate) => candidate.key === key) ??
         null;
     const byName = trained ?? fallback;
-    const template = lastCopy ?? own ?? byName;
+    const isCopyNewest = lastCopy && (entry.workout || !trained || lastCopy.at >= trained.at);
+    const template = (isCopyNewest ? lastCopy : null) ?? own ?? byName ?? copies[0] ?? null;
     let trainedAt;
 
     if (entry.workout && nameCounts.get(key) > 1) {
-      const lastCopy = entry.last ? pinned.get(entry.last) ?? null : null;
-      const dates = [own, lastCopy].filter((row) => row?.done).map((row) => row.at);
+      const dates = [own, ...copies].filter((row) => row?.done).map((row) => row.at);
 
       trainedAt = dates.length > 0 ? Math.max(...dates) : null;
     } else {

@@ -1,0 +1,11 @@
+### Fixed
+- **Quick start on a split card always goes on from last time**, on Home and on Train. The card points to the copy it was last started as, with its weights, reps and exercises as they were left. That was already the rule for a session picked in the calendar, but the card could still go back to old numbers:
+  - Deleting the last copy sent the card all the way back to the workout first chosen. It now goes back one workout, to the one it pointed to before.
+  - A copy left without one completed set was still what the next start copied. It is passed over for the one before it.
+  - An answer from the cloud that was asked for before the start could be written over it, and two cards started close together could lose one of the two. Changes on the phone are now made one at a time, and an older answer never replaces a newer change.
+  - A session chosen by name only followed workouts marked as finished. It now follows the copy started from its card too, unless a workout of that name has been finished on a later day.
+- A quick start made without a connection is sent the next time Home loads, not only the Train tab.
+- Repeating a workout onto a program day no longer carries last time's record marks over.
+- Two quick taps on a card start one workout, not two.
+- **Cloud:** no SQL. The workouts a card pointed to before are kept as `earlier` in `profile_private.split_entries`, at most five. A build from before this drops them when it saves the split.
+- Tests: `scripts/test-quick-start-continues.js` runs the real copy, weight, exercise and delete services. `scripts/lib/loadAppModule.js` can follow a service's `await import(...)` when a test asks for it.

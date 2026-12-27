@@ -2381,6 +2381,8 @@ export async function repeatWorkoutToday(
       dayId: target.day_id,
       date: target.date,
       startedFrom,
+      // Last time's records are not this workout's, on a program day or not.
+      resetPersonalRecords: true,
     });
 
     return copiedWorkoutId
@@ -2415,7 +2417,7 @@ export async function repeatWorkoutToday(
 
 export async function copyWorkoutToProgramDay(
   db,
-  { workoutId, dayId, date, startedFrom = STARTED_FROM.OTHER }
+  { workoutId, dayId, date, startedFrom = STARTED_FROM.OTHER, resetPersonalRecords = false }
 ) {
   const normalizedDate =
     date instanceof Date ? formatDate(date) : normalizeLocalDateString(date);
@@ -2439,6 +2441,7 @@ export async function copyWorkoutToProgramDay(
     await cloneWorkoutContents(db, {
       sourceWorkoutId: workoutId,
       targetWorkoutId: workoutResult.lastInsertRowId,
+      resetPersonalRecords,
     });
 
     const hierarchy = await workoutRepository.getDayHierarchyIds(db, dayId);

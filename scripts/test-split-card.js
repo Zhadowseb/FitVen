@@ -193,6 +193,7 @@ assert.deepStrictEqual(
     workout_type: "Resistance",
     date_iso: date,
     done: extra.done ?? 1,
+    completed_count: extra.completed ?? 0,
     exercise_count: extra.exercises ?? 5,
     set_count: extra.sets ?? 15,
   });
@@ -200,7 +201,8 @@ assert.deepStrictEqual(
     pinnedRow("heavy", 101, iso(9, 7), { sets: 20 }),
     pinnedRow("light", 102, iso(9, 9), { sets: 12 }),
     pinnedRow("heavy-copy", 103, iso(9, 21)),
-    pinnedRow("light-copy", 104, iso(9, 23), { done: 0 }),
+    // Begun - three sets ticked off - and not finished.
+    pinnedRow("light-copy", 104, iso(9, 23), { done: 0, completed: 3 }),
   ]);
   const chosen = [
     { name: "Push", workout: "heavy", last: "heavy-copy" },

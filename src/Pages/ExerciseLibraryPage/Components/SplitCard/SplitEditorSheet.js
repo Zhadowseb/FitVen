@@ -25,10 +25,12 @@ function nameOnlyKey(name) {
  * The names from the last workouts are tapped on and off; each is a session
  * by name, which repeats the latest workout of that name - so it carries the
  * weights last used forward. "Choose from calendar" adds one particular
- * workout (SplitWorkoutPicker): that session repeats exactly that workout,
- * and two of them can share a name. A picked one is listed with its date, and
- * tapping it takes it out again. Nothing is kept until Save. "Use the
- * suggestion" clears the choice, and the cards go back to the guess.
+ * workout (SplitWorkoutPicker): that session starts from exactly that workout
+ * and then goes on from the copy made each time (splitService,
+ * noteSplitSessionStarted), and two of them can share a name. A picked one is
+ * listed with its date, and tapping it takes it out again. Nothing is kept
+ * until Save. "Use the suggestion" clears the choice, and the cards go back
+ * to the guess.
  */
 export default function SplitEditorSheet({
   visible,
