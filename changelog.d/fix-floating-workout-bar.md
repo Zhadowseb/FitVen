@@ -1,2 +1,3 @@
 ### Fixed
 - The bar for the workout in progress really floats. It sat on a dark strip across the whole screen; now the page scrolls on behind it and shows round its corners and in the gap above the tabs. A page's last item still scrolls clear of the bar, and buttons, pinned rows and messages at the bottom sit above it. Without a workout nothing takes up extra room.
+- **The number of the set is always there in the bar.** A long exercise name used to push it off the end, above all while paused or resting. Now the name is what is shortened: "Paused · Bench press wi… · set 3". On a small screen or with large text, "Paused" gets a line of its own.

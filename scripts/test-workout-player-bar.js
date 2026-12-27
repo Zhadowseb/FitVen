@@ -58,6 +58,111 @@ assert.deepStrictEqual(
 );
 assert.strictEqual(bar.strengthPosition([]), null, "no sets, no line");
 
+/* ---------------------------- a long exercise name, and little room -- */
+
+// The bar drawn with everything around it stubbed: which texts it has, and
+// which of them may give way. The number of the set never does.
+{
+  const i18n = loadAppModule("src/Localization/i18n.js");
+  let language = "en";
+  let screen = { width: 390, fontScale: 1 };
+
+  // Rendered by hand: an element is what createElement was given.
+  global.React = {
+    createElement: (type, props, ...children) => ({ type, props: { ...props, children } }),
+  };
+  loadAppModule.stubModule("react", {
+    createContext: () => null,
+    useContext: () => ({ language, t: (key, params) => i18n.translate(key, params, language) }),
+  });
+  loadAppModule.stubModule("react-native", {
+    Pressable: "Pressable",
+    Text: "Text",
+    View: "View",
+    StyleSheet: { create: (sheet) => sheet },
+    useColorScheme: () => "dark",
+    useWindowDimensions: () => screen,
+  });
+  loadAppModule.stubModule("react-native-svg", {});
+  loadAppModule.stubModule("@react-native-async-storage/async-storage", {});
+
+  const { default: WorkoutPlayerBar } = loadAppModule(
+    "src/Resources/Components/WorkoutPlayerBar/WorkoutPlayerBar.js"
+  );
+  const textsOf = (node) => {
+    if (Array.isArray(node)) {
+      return node.flatMap(textsOf);
+    }
+
+    if (!node || typeof node !== "object") {
+      return [];
+    }
+
+    if (node.type === "Text") {
+      const style = Object.assign({}, ...[node.props.style].flat(Infinity));
+
+      return [{ text: [node.props.children].flat().join(""), gives: style.flexShrink === 1, max: node.props.maxFontSizeMultiplier }];
+    }
+
+    return textsOf(node.props?.children);
+  };
+  const name = "Incline bench press with two very heavy dumbbells";
+  const position = { kind: "set", exercise: name, number: 3, count: 4 };
+  const draw = (props) => textsOf(WorkoutPlayerBar({ title: "Bench day", timeText: "1:02:45", position, ...props }));
+
+  for (language of ["da", "de", "en", "es", "fr", "nb", "sv"]) {
+    const word = (key) => i18n.translate(`nav.player.${key}`, { number: 3, count: 4 }, language);
+
+    assert.ok(word("setPlace").includes("3") && word("setPlace").includes("4"), `${language}: set 3 of 4`);
+    assert.ok(word("setPlaceShort").includes("3") && !word("setPlaceShort").includes("4"), `${language}: set 3`);
+
+    for (screen of [
+      { width: 390, fontScale: 1 },
+      { width: 320, fontScale: 1 },
+      { width: 320, fontScale: 1.3 },
+      { width: 320, fontScale: 2 },
+    ]) {
+      const at = `${language}, ${screen.width} wide, text x${screen.fontScale}`;
+      const narrow = screen.width / screen.fontScale < 360;
+
+      for (const [props, state] of [
+        [{ mode: "paused" }, word("paused")],
+        [{ mode: "running", isRest: true }, word("rest")],
+        [{ mode: "running" }, null],
+      ]) {
+        const texts = draw(props);
+        const exercise = texts.find((text) => text.text.includes(name));
+        const place = texts.find((text) => text.text.includes("3") && text !== exercise && !text.text.includes(":"));
+
+        assert.ok(exercise.gives, `${at}: the exercise's name gives way`);
+        assert.ok(place && !place.gives, `${at}: the set's number does not`);
+        assert.ok(place.max <= 1.5, `${at}: and stops growing where it still fits`);
+        assert.strictEqual(
+          place.text,
+          ` · ${word(state || narrow ? "setPlaceShort" : "setPlace")}`,
+          `${at}: how many sets there are only where there is room`
+        );
+
+        if (state) {
+          assert.strictEqual(
+            texts.some((text) => text.text === state),
+            narrow,
+            `${at}: "${state}" has its own line on a narrow screen only`
+          );
+        }
+      }
+    }
+  }
+
+  language = "en";
+  screen = { width: 390, fontScale: 1 };
+  assert.deepStrictEqual(
+    draw({ mode: "ready", timeText: null }).map((text) => text.text),
+    ["Bench day", "Planned today"],
+    "planned and not started: no set yet"
+  );
+}
+
 /* ----------------------------------------------------------- treadmill -- */
 
 const timeline = plan.buildTimeline([

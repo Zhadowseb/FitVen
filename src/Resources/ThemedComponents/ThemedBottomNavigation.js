@@ -13,7 +13,7 @@ import { useTranslation } from "@localization";
 
 import { Colors } from "../GlobalStyling/colors";
 import StartWorkoutSheet from "../Components/StartWorkoutSheet";
-import WorkoutPlayerBar, { positionText } from "../Components/WorkoutPlayerBar/WorkoutPlayerBar";
+import WorkoutPlayerBar from "../Components/WorkoutPlayerBar/WorkoutPlayerBar";
 import useWorkoutPosition from "../Components/WorkoutPlayerBar/useWorkoutPosition";
 import {
   isWorkoutComingSoon,
@@ -169,7 +169,7 @@ function ThemedBottomNavigation({
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
   const insets = useSafeAreaInsets();
-  const { t, language } = useTranslation();
+  const { t } = useTranslation();
   const [quickWorkoutModalVisible, setQuickWorkoutModalVisible] =
     useState(false);
   const [isCreatingQuickWorkout, setIsCreatingQuickWorkout] = useState(false);
@@ -974,13 +974,6 @@ function ThemedBottomNavigation({
         playerWorkout.workout_type
       )
     : "";
-  const playerLine = positionText(playerPosition, t, language);
-  const playerSubtitle =
-    playerMode === "ready"
-      ? t("nav.player.ready")
-      : isRestTimerActive
-        ? [t("nav.player.rest"), playerLine].filter(Boolean).join(" · ")
-        : playerLine;
   const playerTime = isRestTimerActive
     ? formatCountdownTime(restTimerRemaining)
     : activeWorkoutTimer
@@ -1010,7 +1003,7 @@ function ThemedBottomNavigation({
           bottom={tabsHeight ?? TABS_HEIGHT + insets.bottom}
           onHeightChange={setPlayerHeight}
           title={playerTitle}
-          subtitle={playerSubtitle}
+          position={playerPosition}
           timeText={playerTime}
           mode={playerMode}
           isRest={isRestTimerActive}

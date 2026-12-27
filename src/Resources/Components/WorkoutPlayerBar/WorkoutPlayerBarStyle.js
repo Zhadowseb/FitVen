@@ -64,6 +64,16 @@ export default StyleSheet.create({
     fontSize: 12.5,
     marginTop: 2,
   },
+  line: {
+    flexDirection: "row",
+  },
+  // Only the exercise gives way; the set's number keeps its room.
+  exercise: {
+    flexShrink: 1,
+  },
+  place: {
+    flexShrink: 0,
+  },
   time: {
     fontSize: 19,
     fontWeight: "800",

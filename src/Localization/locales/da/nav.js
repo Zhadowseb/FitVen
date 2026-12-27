@@ -14,7 +14,8 @@ export default {
   },
   // Bjælken over menuen, mens en træning er i gang.
   player: {
-    set: "{exercise} · sæt {number} af {count}",
+    setPlace: "sæt {number} af {count}",
+    setPlaceShort: "sæt {number}",
     allDone: "Alle sæt er taget",
     rest: "Pause",
     paused: "På pause",
