@@ -173,21 +173,14 @@ export default function WidgetHome() {
   // Another tab, or another screen on top: it is over, as with Done.
   useFocusEffect(useCallback(() => end, [end]));
 
-  const askedRef = useRef(false);
+  // What takes the settings' request off again, for as long as there is one. A ref: only
+  // leaving Home may run it, not a new `navigation`.
+  const forgetRef = useRef(null);
 
-  askedRef.current = isAskedToEdit;
+  forgetRef.current = isAskedToEdit ? () => navigation.setParams({ edit: undefined }) : null;
 
   // Left again before the cards were there: the next visit is an ordinary one.
-  useFocusEffect(
-    useCallback(
-      () => () => {
-        if (askedRef.current) {
-          navigation.setParams({ edit: undefined });
-        }
-      },
-      [navigation]
-    )
-  );
+  useFocusEffect(useCallback(() => () => forgetRef.current?.(), []));
 
   useEffect(() => {
     if (!isAskedToEdit || !isPlaced || !hasLayout || !boardRef.current) {
@@ -195,7 +188,7 @@ export default function WidgetHome() {
     }
 
     // Once, or it would begin again the next time Home is drawn from the start.
-    navigation.setParams({ edit: undefined });
+    forgetRef.current?.();
     drag.v.scrollY.value = 0;
     scrollRef.current?.scrollTo({ y: 0, animated: false });
 
@@ -203,7 +196,7 @@ export default function WidgetHome() {
     if (boardRef.current.rects.length > 0) {
       startEditing(null, { stay: true });
     }
-  }, [drag, hasLayout, isAskedToEdit, isPlaced, navigation, scrollRef, startEditing]);
+  }, [drag, hasLayout, isAskedToEdit, isPlaced, scrollRef, startEditing]);
 
   useEffect(() => {
     drag.v.lift.value = workoutBar;

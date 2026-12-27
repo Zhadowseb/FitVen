@@ -29,10 +29,20 @@ loadAppModule.stubModule("@react-native-async-storage/async-storage", {
 });
 loadAppModule.stubModule("@react-navigation/native", inert({
   NavigationContext: React.createContext(),
-  useNavigation: () => navigation,
+  // Another object each time, which must not be taken for leaving the page.
+  useNavigation: () => ({ ...navigation }),
   useRoute: () => nav.route,
   // Focused once, when it is first drawn; nav.focus holds what leaving it runs.
-  useFocusEffect: (run) => React.useEffect(() => void nav.focus.push(run()), [run]),
+  // A new `run` ends the old one first, as in the app.
+  useFocusEffect: (run) => {
+    const ended = React.useRef(null);
+
+    React.useEffect(() => {
+      ended.current?.();
+      ended.current = run();
+      nav.focus.push(() => (ended.current?.(), (ended.current = null)));
+    }, [run]);
+  },
 }));
 loadAppModule.stubModule("expo-sqlite", inert({ useSQLiteContext: () => ({ getAllAsync: async () => [], getFirstAsync: async () => null }) }));
 
