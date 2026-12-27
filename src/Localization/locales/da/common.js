@@ -27,6 +27,9 @@ export default {
   off: "Fra",
   unknownError: "Noget gik galt.",
   signInRequired: "Du skal være logget ind.",
+  errorScreen: {
+    body: "Appen kunne ikke vise skærmen. Det, du allerede har logget, ligger stadig på din telefon.",
+  },
   // The splash while the saved session is restored; the lines under the title cycle.
   restoringSession: {
     title: "Genopretter session",

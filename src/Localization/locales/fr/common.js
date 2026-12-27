@@ -28,6 +28,9 @@ export default {
   off: "Désactivé",
   unknownError: "Une erreur est survenue.",
   signInRequired: "Tu dois être connecté.",
+  errorScreen: {
+    body: "L'application n'a pas pu afficher cet écran. Ce que tu as déjà enregistré est toujours sur ton téléphone.",
+  },
   // L'écran de démarrage pendant la restauration de la session enregistrée ; les lignes sous le titre défilent.
   restoringSession: {
     title: "Restauration de la session",

@@ -18,6 +18,7 @@ import PrivacyPolicyBody from "../PrivacyPolicyBody/PrivacyPolicyBody";
 import { Colors } from "../../GlobalStyling/colors";
 import { useAuth } from "../../../Contexts/AuthContext";
 import { socialService } from "../../../Services";
+import { setAcceptedPolicy } from "../../../Services/errorReportService";
 import { useTranslation } from "@localization";
 import { PRIVACY_POLICY_VERSION } from "../../Legal/privacyPolicy";
 import { TERMS_SECTIONS, TERMS_VERSION } from "../../Legal/termsOfUse";
@@ -39,6 +40,7 @@ export default function PrivacyConsentGate({ children }) {
 
   const checkConsent = useCallback(async () => {
     if (!user?.id) {
+      setAcceptedPolicy(null);
       setConsentState("granted");
       return;
     }
@@ -49,12 +51,12 @@ export default function PrivacyConsentGate({ children }) {
       // Both, or neither. Somebody who has accepted one and not the other is
       // a state nothing downstream knows how to read, so the gate asks again
       // until it holds a current answer to both.
-      setConsentState(
+      const isAccepted =
         consent.version === PRIVACY_POLICY_VERSION &&
-          consent.termsVersion === TERMS_VERSION
-          ? "granted"
-          : "needed"
-      );
+        consent.termsVersion === TERMS_VERSION;
+
+      setAcceptedPolicy(isAccepted ? PRIVACY_POLICY_VERSION : null);
+      setConsentState(isAccepted ? "granted" : "needed");
     } catch (error) {
       console.warn("Could not read privacy consent:", error);
       setConsentState("granted");
@@ -76,6 +78,7 @@ export default function PrivacyConsentGate({ children }) {
         version: PRIVACY_POLICY_VERSION,
         termsVersion: TERMS_VERSION,
       });
+      setAcceptedPolicy(PRIVACY_POLICY_VERSION);
       setConsentState("granted");
     } catch (error) {
       setErrorMessage(

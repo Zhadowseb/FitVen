@@ -28,6 +28,9 @@ export default {
   off: "Av",
   unknownError: "Något gick fel.",
   signInRequired: "Du måste vara inloggad.",
+  errorScreen: {
+    body: "Appen kunde inte visa skärmen. Det du redan har loggat finns kvar på din telefon.",
+  },
   // The splash while the saved session is restored; the lines under the title cycle.
   restoringSession: {
     title: "Återställer sessionen",

@@ -28,6 +28,9 @@ export default {
   off: "Desactivado",
   unknownError: "Algo salió mal.",
   signInRequired: "Tienes que iniciar sesión.",
+  errorScreen: {
+    body: "La app no pudo mostrar esta pantalla. Lo que ya has registrado sigue en tu teléfono.",
+  },
   // La pantalla de carga mientras se restaura la sesión guardada; las líneas bajo el título rotan.
   restoringSession: {
     title: "Restaurando sesión",

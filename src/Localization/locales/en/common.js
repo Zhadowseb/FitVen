@@ -28,6 +28,9 @@ export default {
   off: "Off",
   unknownError: "Something went wrong.",
   signInRequired: "You need to be signed in.",
+  errorScreen: {
+    body: "The app could not show this screen. What you have already logged is still on your phone.",
+  },
   // The splash while the saved session is restored; the lines under the title cycle.
   restoringSession: {
     title: "Restoring session",

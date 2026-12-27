@@ -28,6 +28,9 @@ export default {
   off: "Av",
   unknownError: "Noe gikk galt.",
   signInRequired: "Du må være logget inn.",
+  errorScreen: {
+    body: "Appen kunne ikke vise skjermen. Det du allerede har logget, ligger fortsatt på telefonen din.",
+  },
   // Åpningsbildet mens den lagrede økten gjenopprettes; linjene under tittelen veksler.
   restoringSession: {
     title: "Gjenoppretter innlogging",
