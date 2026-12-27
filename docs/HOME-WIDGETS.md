@@ -177,7 +177,7 @@ app does not know the kind, so nobody can add it. What it is to get:
 | `data.workout` | |
 |---|---|
 | `null` | No workout in progress. |
-| `{ id, name, status, elapsedTime, timerStart }` | `status` is `running` or `paused`. `elapsedTime` is the seconds banked, `timerStart` when the clock was last started, `null` when paused; `getWorkoutClockSeconds` (`src/Utils/workoutClock.js`) makes them the time to show. |
+| `{ id, name, status, elapsed_time, timer_start }` | `status` is `running` or `paused`. `elapsed_time` is the seconds banked, `timer_start` when the clock was last started, `null` when paused; `getWorkoutClockSeconds` (`src/Utils/workoutClock.js`) makes them the time to show. |
 
 The bar over the menu already asks for this workout
 (`workoutService.getWorkoutInProgress` in `ThemedBottomNavigation.js`) and keeps the
@@ -203,8 +203,11 @@ switch to choose with yet; `homeChoiceService.setHomeChoice` is what it calls.
 bundled: for the development server on the computer, or as `env` on a test profile
 in `eas.json`. It is written into that bundle only. The `production` profile must
 never have it (`scripts/test-home-choice.js` checks), and without it the app follows
-the line in the code. A `preview` build has the shop version's app id and takes its
-place on the phone.
+the line in the code. The check reads `eas.json` only: never set it in the shell or on
+EAS when a shop version is built.
+
+**Warning:** a `preview` build has the shop version's app id. Installed on a phone, it
+replaces the shop app there.
 
 ## The page
 
