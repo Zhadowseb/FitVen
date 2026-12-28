@@ -228,6 +228,7 @@ export async function getGymById(gymId) {
  */
 export async function getCurrentPosition({
   requestPermission = true,
+  onlyFirstTime = false,
   lastKnownMaxAgeMs = 0,
 } = {}) {
   try {
@@ -235,6 +236,12 @@ export async function getCurrentPosition({
 
     if (!permission.granted) {
       if (!requestPermission || permission.canAskAgain === false) {
+        return null;
+      }
+
+      // Asked before: that answer stands. On Android a second no is for good,
+      // and would take the question from a walk, where the person asks for it.
+      if (onlyFirstTime && permission.status !== "undetermined") {
         return null;
       }
 
@@ -290,7 +297,7 @@ export async function getCurrentPosition({
 export async function matchWorkoutToGym(
   db,
   workoutId,
-  { requestPermission = true, force = false, position: knownPosition = null } = {}
+  { requestPermission = true, onlyFirstTime = false, force = false, position: knownPosition = null } = {}
 ) {
   const workout = await workoutRepository.getWorkoutGymMatch(db, workoutId);
 
@@ -320,6 +327,7 @@ export async function matchWorkoutToGym(
     knownPosition ??
     (await getCurrentPosition({
       requestPermission,
+      onlyFirstTime,
       lastKnownMaxAgeMs: MATCH_LAST_KNOWN_MAX_AGE_MS,
     }));
 
@@ -541,11 +549,12 @@ export async function retryMissingGymMatches(db) {
 
 /**
  * What a finished workout does for centres: a match if it has none yet, then
- * the lifts. Never throws - the workout is finished either way.
+ * the lifts. Never throws - the workout is finished either way. It reads the
+ * position when that is already allowed, and never asks for it.
  */
 export async function finishWorkoutGymSyncBestEffort(db, workoutId) {
   try {
-    await matchWorkoutToGym(db, workoutId, { requestPermission: true });
+    await matchWorkoutToGym(db, workoutId, { requestPermission: false });
   } catch (error) {
     console.warn("Centre match after finishing failed:", error);
   }
