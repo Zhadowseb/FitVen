@@ -115,9 +115,9 @@ const daysAgo = (days) => new Date(2026, 11, 20 - days, 9, 0).toISOString();
 /* --------------------------------------------------------- split card -- */
 
 {
-  assert.deepStrictEqual(splitWorkoutName("Upper body - Chest"), {
-    title: "Upper body",
-    subtitle: "Chest",
+  assert.deepStrictEqual(splitWorkoutName("Workout A - Part one"), {
+    title: "Workout A",
+    subtitle: "Part one",
   });
   assert.deepStrictEqual(splitWorkoutName("Legs – arms"), { title: "Legs", subtitle: "arms" });
   assert.deepStrictEqual(splitWorkoutName("Push-day"), { title: "Push-day", subtitle: "" }, "a dash in a word is not a break");

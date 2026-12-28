@@ -81,7 +81,7 @@ export function pickFriendsRow(people, { now = Date.now(), limit = Infinity } = 
 }
 
 /**
- * "Upper body - Chest" is two lines on a split card: the title and what it is
+ * "Workout A - Part one" is two lines on a split card: the title and what it is
  * about. A name without a dash is all title.
  */
 export function splitWorkoutName(name) {
