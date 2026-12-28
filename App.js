@@ -47,6 +47,7 @@ import RecordsExercisePage from "./src/Pages/RecordsExercisePage/RecordsExercise
 import StatisticsPage from "./src/Pages/StatisticsPage/StatisticsPage";
 import StepsPage from "./src/Pages/StepsPage/StepsPage";
 import AskPage from "./src/Pages/AskPage/AskPage";
+import ImportPage from "./src/Pages/ImportPage/ImportPage";
 import KnowledgePage from "./src/Pages/KnowledgePage/KnowledgePage";
 import KnowledgeArticlePage from "./src/Pages/KnowledgeArticlePage/KnowledgeArticlePage";
 import StatisticsDetailPage from "./src/Pages/StatisticsDetailPage/StatisticsDetailPage";
@@ -431,6 +432,7 @@ function RootNavigator() {
                 <Stack.Screen name="StatisticsPage" component={StatisticsPage} options={{ headerShown: false }} />
                 <Stack.Screen name="StepsPage" component={StepsPage} options={{ headerShown: false }} />
                 <Stack.Screen name="AskPage" component={AskPage} options={{ headerShown: false }} />
+                <Stack.Screen name="ImportPage" component={ImportPage} options={{ headerShown: false }} />
                 <Stack.Screen name="KnowledgePage" component={KnowledgePage} options={{ headerShown: false }} />
                 <Stack.Screen name="KnowledgeArticlePage" component={KnowledgeArticlePage} options={{ headerShown: false }} />
                 <Stack.Screen name="StatisticsDetailPage" component={StatisticsDetailPage} options={{ headerShown: false }} />
@@ -482,10 +484,12 @@ function RootNavigator() {
         </View>
 
         {/* The chat has its own input bar at the bottom, as in its design, and the
-            keyboard goes over where the tabs would be. */}
+            keyboard goes over where the tabs would be. Import has its own
+            buttons there too. */}
         {isAuthenticated &&
         currentRouteName !== RUN_HEART_RATE_CHART_ROUTE &&
-        currentRouteName !== "AskPage" ? (
+        currentRouteName !== "AskPage" &&
+        currentRouteName !== "ImportPage" ? (
           <ThemedBottomNavigation
             currentRouteName={currentRouteName}
             navigationRef={navigationRef}

@@ -1,4 +1,5 @@
 // Norsk (bokmål). Én fil per område av appen; en nøkkel er "<område>.<navn>".
+import aiImport from "./aiImport";
 import ask from "./ask";
 import auth from "./auth";
 import calendar from "./calendar";
@@ -42,6 +43,7 @@ import workoutStart from "./workoutStart";
 import workoutTypes from "./workoutTypes";
 
 export default {
+  aiImport,
   ask,
   auth,
   calendar,
