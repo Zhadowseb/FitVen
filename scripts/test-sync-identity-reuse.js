@@ -1,6 +1,6 @@
 // Covers a phone whose database started over, and the cloud rows it took over.
 //
-// "Quick start adds a lot of extra sets." A phone that lost its database (a
+// A phone that lost its database (a
 // reinstall, the account on a new phone) numbers its rows 1, 2, 3 again. The
 // cloud already holds the old phone's rows, and each one remembers the local
 // id it had there (local_set_id, local_exercise_instance_id, ...). An upload
@@ -276,32 +276,32 @@ assert.strictEqual(acceptLocalIdMatch(undefined, "a"), null);
 /* ------------------------------------------------------------ uploads -- */
 
 const OLD_SET = {
-  id: 2469,
+  id: 900001,
   local_set_id: 7,
   sync_id: "old-phone-set",
-  sync_version: 1782950000,
-  cloud_exercise_instance_id: 10949,
+  sync_version: 1600000000,
+  cloud_exercise_instance_id: 910001,
   set_number: 1,
-  weight: 92.5,
-  reps: 5,
+  weight: 501.5,
+  reps: 41,
   done: 0,
 };
 
-function uploadNewSet({ syncId = "new-phone-set", localSetId = 7, weight = 100 } = {}) {
+function uploadNewSet({ syncId = "new-phone-set", localSetId = 7, weight = 510 } = {}) {
   return syncDirtyLocalRowToCloud({
     tableName: "set",
     selectColumns: SET_CLOUD_SYNC_SELECT,
     userId: USER_ID,
-    localEntity: { sync_version: 1797000000 },
+    localEntity: { sync_version: 1700000000 },
     payload: {
       user_id: USER_ID,
       local_set_id: localSetId,
       sync_id: syncId,
-      sync_version: 1797000000,
-      cloud_exercise_instance_id: 11500,
+      sync_version: 1700000000,
+      cloud_exercise_instance_id: 910002,
       set_number: 1,
       weight,
-      reps: 3,
+      reps: 43,
       done: 1,
     },
     cloudId: null,
@@ -324,16 +324,16 @@ async function run() {
     assert.notStrictEqual(result.cloudRecord.id, OLD_SET.id, "the new set took over the old phone's set");
     assert.strictEqual(rows.length, 2, "the new set was not added next to the old one");
     assert.strictEqual(old.sync_id, "old-phone-set", "the old set's sync id was overwritten");
-    assert.strictEqual(old.weight, 92.5, "the old set's weight was overwritten");
-    assert.strictEqual(old.cloud_exercise_instance_id, 10949, "the old set was moved to the new exercise");
+    assert.strictEqual(old.weight, 501.5, "the old set's weight was overwritten");
+    assert.strictEqual(old.cloud_exercise_instance_id, 910001, "the old set was moved to the new exercise");
   }
 
   // The same set uploaded again finds its own row by sync id, not a new one.
   {
-    const result = await uploadNewSet({ weight: 102.5 });
+    const result = await uploadNewSet({ weight: 512.5 });
 
     assert.strictEqual(cloud.rows("set").length, 2, "an upload of a set that is already up added another row");
-    assert.strictEqual(result.cloudRecord.weight, 102.5);
+    assert.strictEqual(result.cloudRecord.weight, 512.5);
   }
 
   // A row from before sync ids still matches by its local id, as it always did.
@@ -350,14 +350,14 @@ async function run() {
   // it, both with local id 7: the upload finds its own.
   cloud.reset();
   cloud.seed("set", OLD_SET);
-  cloud.seed("set", { ...OLD_SET, id: 4076, sync_id: "new-phone-set", weight: 100 });
+  cloud.seed("set", { ...OLD_SET, id: 900002, sync_id: "new-phone-set", weight: 510 });
   {
-    const result = await uploadNewSet({ weight: 105 });
+    const result = await uploadNewSet({ weight: 515 });
     const old = cloud.rows("set").find((entry) => entry.id === OLD_SET.id);
 
     assert.strictEqual(cloud.rows("set").length, 2);
-    assert.strictEqual(result.cloudRecord.id, 4076);
-    assert.strictEqual(old.weight, 92.5, "the old phone's row was written over");
+    assert.strictEqual(result.cloudRecord.id, 900002);
+    assert.strictEqual(old.weight, 501.5, "the old phone's row was written over");
   }
 
   /* ------------------------------------- the cloud's unique local numbers -- */
@@ -367,23 +367,23 @@ async function run() {
   // that rule; now a new row whose number is taken gets a spare one instead of
   // an upload that fails.
   const OLD_WORKOUT = {
-    id: 5120,
+    id: 900011,
     local_workout_type_instance_id: 7,
     sync_id: "old-phone-workout",
-    sync_version: 1782950000,
-    label: "Legs (July)",
+    sync_version: 1600000000,
+    label: "Old workout",
   };
   const uploadWorkout = ({ label = "Push", cloudId = null, legacyLocalId = 7, number = 7 } = {}) =>
     syncDirtyLocalRowToCloud({
       tableName: "workout_type_instance",
       selectColumns: WORKOUT_SELECT,
       userId: USER_ID,
-      localEntity: { sync_version: 1797000000 },
+      localEntity: { sync_version: 1700000000 },
       payload: {
         user_id: USER_ID,
         local_workout_type_instance_id: number,
         sync_id: "new-phone-workout",
-        sync_version: 1797000000,
+        sync_version: 1700000000,
         label,
       },
       cloudId,
@@ -404,7 +404,7 @@ async function run() {
     assert.strictEqual(rows.length, 2);
     assert.ok(mine.local_workout_type_instance_id < 0, "the new workout was not given a spare number");
     assert.strictEqual(old.local_workout_type_instance_id, 7);
-    assert.strictEqual(old.label, "Legs (July)", "the old workout was written over");
+    assert.strictEqual(old.label, "Old workout", "the old workout was written over");
     assert.strictEqual(
       cloud.writes().filter((write) => write.op === "insert").length,
       1,
@@ -445,7 +445,7 @@ async function run() {
   cloud.reset();
   cloud.seed("workout_type_instance", OLD_WORKOUT);
   cloud.seed("workout_type_instance", {
-    id: 6000,
+    id: 900012,
     local_workout_type_instance_id: null,
     sync_id: "new-phone-workout",
     sync_version: 1,
@@ -453,7 +453,7 @@ async function run() {
   });
   {
     const result = await uploadWorkout({ label: "Push (edited)" });
-    const mine = cloud.rows("workout_type_instance").find((entry) => entry.id === 6000);
+    const mine = cloud.rows("workout_type_instance").find((entry) => entry.id === 900012);
 
     assert.strictEqual(result.uploaded, true, "an edit failed on the number it may not have");
     assert.strictEqual(mine.label, "Push (edited)");
@@ -513,7 +513,7 @@ async function run() {
     // (the block with a spare number, as the upload above gives it).
     sqlite.exec(`
       INSERT INTO Program (program_id, cloud_program_id, remote_local_program_id, sync_id, sync_version, program_name, start_date, status, needs_sync)
-        VALUES (1, 50, 1, 'program', 5, 'Strength', '05.01.2026', 'ACTIVE', 0);
+        VALUES (1, 50, 1, 'program', 5, 'Strength', '05.01.2032', 'ACTIVE', 0);
       INSERT INTO Mesocycle (mesocycle_id, cloud_mesocycle_id, remote_local_mesocycle_id, sync_id, sync_version, program_id, mesocycle_number, weeks, needs_sync)
         VALUES (3, 900, -5, 'new-block', 5, 1, 1, 1, 0);
       INSERT INTO Microcycle (microcycle_id, cloud_microcycle_id, sync_id, sync_version, mesocycle_id, microcycle_number, needs_sync)
@@ -521,7 +521,7 @@ async function run() {
     `);
 
     cloud.reset();
-    cloud.seed("Program", { id: 50, local_program_id: 1, sync_id: "program", sync_version: 5, program_name: "Strength", start_date: "05.01.2026", status: "ACTIVE" });
+    cloud.seed("Program", { id: 50, local_program_id: 1, sync_id: "program", sync_version: 5, program_name: "Strength", start_date: "05.01.2032", status: "ACTIVE" });
     const block = (id, number, syncId, mesocycleNumber) => ({
       id, local_mesocycle_id: number, sync_id: syncId, sync_version: 5, cloud_program_id: 50, mesocycle_number: mesocycleNumber, weeks: 1, focus: "Base", done: false,
     });
@@ -583,7 +583,7 @@ async function run() {
       legacyLocalId: 7,
       legacyLocalIdColumn: "local_set_id",
       deletedAt: "2026-12-21T10:00:00.000Z",
-      syncVersion: 1797000000,
+      syncVersion: 1700000000,
     });
     const old = cloud.rows("set")[0];
 
