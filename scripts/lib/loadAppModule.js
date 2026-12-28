@@ -58,6 +58,22 @@ function compile(file) {
       // CommonJS plugin alone refuses. Without it nothing that imports a
       // barrel - any service - could be loaded here.
       projectRequire.resolve("@babel/plugin-transform-export-namespace-from"),
+      // `await import("./x")`, which the services use against import cycles, is
+      // left as it is by the CommonJS plugin, and a compiled module cannot run
+      // it. The same require as a static import, a tick later.
+      ({ template }) => ({
+        visitor: {
+          CallExpression(callPath) {
+            if (callPath.node.callee.type !== "Import") return;
+
+            callPath.replaceWith(
+              template.expression("Promise.resolve().then(() => require(SOURCE))")({
+                SOURCE: callPath.node.arguments[0],
+              })
+            );
+          },
+        },
+      }),
       projectRequire.resolve("@babel/plugin-transform-modules-commonjs"),
       // A pure module may sit behind a barrel that also exports a component -
       // Utils/dateUtils.js imports from @localization, whose index re-exports

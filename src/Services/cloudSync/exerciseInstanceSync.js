@@ -283,6 +283,7 @@ async function reconcileExerciseInstancesFromCloud(db, userId) {
     weightliftingRepository.getExercisesForCloudSync(db),
     programRepository.getWorkoutsForCloudSync(db),
   ]);
+  const localWorkoutsById = new Map();
   const localWorkoutsByCloudId = new Map();
   const localExercisesByCloudId = new Map();
   const localExercisesBySyncId = new Map();
@@ -299,6 +300,7 @@ async function reconcileExerciseInstancesFromCloud(db, userId) {
 
     if (cloudWorkoutTypeInstanceId !== null) {
       localWorkoutsByCloudId.set(cloudWorkoutTypeInstanceId, localWorkout);
+      localWorkoutsById.set(Number(localWorkout.workout_id), localWorkout);
     }
   }
 
@@ -358,22 +360,39 @@ async function reconcileExerciseInstancesFromCloud(db, userId) {
         cloudRow.cloud_workout_type_instance_id,
         null
       );
-      const parentWorkout = localWorkoutsByCloudId.get(cloudWorkoutTypeInstanceId);
+      const workoutForCloudId = localWorkoutsByCloudId.get(
+        cloudWorkoutTypeInstanceId
+      );
 
       if (
         cloudExerciseInstanceId === null ||
         cloudWorkoutTypeInstanceId === null ||
-        !parentWorkout
+        !workoutForCloudId
       ) {
         continue;
       }
 
+      // The sync id first: two exercises here can point at one cloud row, and
+      // the sync id says which of them it is.
       const localExercise =
-        localExercisesByCloudId.get(cloudExerciseInstanceId) ??
         localExercisesBySyncId.get(cloudSyncId) ??
+        localExercisesByCloudId.get(cloudExerciseInstanceId) ??
         acceptLocalIdMatch(localExercisesByRemoteLocalId.get(localExerciseInstanceId), cloudSyncId) ??
         acceptLocalIdMatch(localExercisesByLocalId.get(localExerciseInstanceId), cloudSyncId) ??
         null;
+      // Two workouts here can point at the same cloud row: an older build let a
+      // new workout take over an old one's. An exercise that already sits in
+      // one of them stays there - it is not moved to the newer.
+      const ownWorkout = localExercise
+        ? localWorkoutsById.get(Number(localExercise.workout_type_instance_id))
+        : null;
+      const parentWorkout =
+        ownWorkout &&
+        parseCloudWorkoutTypeInstanceId(
+          resolveSideBySideCloudId(ownWorkout, "cloud_workout_type_instance_id")
+        ) === cloudWorkoutTypeInstanceId
+          ? ownWorkout
+          : workoutForCloudId;
       // Built once per row, and used for the name check below as well:
       // withKnownWeightMode changes only weight_mode, never the name.
       const cloudExercise = withKnownWeightMode(cloudRow, localExercise);
