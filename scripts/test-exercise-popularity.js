@@ -97,8 +97,8 @@ assert.ok(
 assert.ok(/auth\.uid\(\) is null/.test(migration), "nobody signed in gets nothing");
 assert.ok(/from public\."Exercise" exercise/.test(migration), "only catalogue exercises are listed: a custom name is its owner's text");
 assert.ok(
-  /\| `20261016090000_popular-exercises\.sql` \| no \|/.test(read("supabase/migrations/README.md")),
-  "the migration is in the ledger, not run"
+  /\| `20261016090000_popular-exercises\.sql` \| yes \|/.test(read("supabase/migrations/README.md")),
+  "the migration is in the ledger, and run"
 );
 
 /* ------------------------------------------------- the service and screen -- */

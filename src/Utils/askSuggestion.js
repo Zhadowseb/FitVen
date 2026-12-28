@@ -5,6 +5,8 @@
 // again, because it is what reaches the database - the contract's ranges
 // (docs/ASK-FITVEN.md) are the app's own rules too.
 
+import { workoutDisplayName } from "./workoutTypeLabel";
+
 export const MAX_SUGGESTION_ENTRIES = 6;
 export const MAX_SUGGESTION_TOTAL_SETS = 30;
 const LIMIT = 100;
@@ -146,4 +148,14 @@ export function normalizeWorkoutLabel(value) {
 
 export function sameExerciseName(left, right) {
   return normalizeWorkoutLabel(left) === normalizeWorkoutLabel(right);
+}
+
+/**
+ * What the card calls the workout a suggestion is for, and the one it was added to. Both
+ * come as they are stored, where a name the app wrote is English ("Upperbody").
+ */
+export function suggestionWorkoutNames(block, state, t) {
+  const label = workoutDisplayName(block?.target?.label, t);
+
+  return { label, addedTo: workoutDisplayName(state?.workoutLabel, t) ?? label };
 }

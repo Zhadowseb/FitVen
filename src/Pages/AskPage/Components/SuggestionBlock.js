@@ -3,6 +3,7 @@ import { formatNumber, useTranslation } from "@localization";
 
 import { Colors, withAlpha } from "@resources/GlobalStyling/colors";
 import { ThemedText } from "@resources/ThemedComponents";
+import { suggestionWorkoutNames } from "@utils/askSuggestion";
 import styles from "../AskPageStyle";
 
 /**
@@ -17,7 +18,7 @@ export default function SuggestionBlock({ block, state, onApply, onDismiss, onUn
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
   const status = state?.status ?? "idle";
-  const label = block.target.label;
+  const { label, addedTo } = suggestionWorkoutNames(block, state, t);
   const text =
     block.text ||
     t("ask.suggestion.line", {
@@ -36,7 +37,7 @@ export default function SuggestionBlock({ block, state, onApply, onDismiss, onUn
   const showButtons = status === "idle" || status === "applying" || status === "failed";
   const statusText =
     status === "applied" || status === "undoFailed" || status === "undoing"
-      ? t("ask.suggestion.added", { workout: state?.workoutLabel ?? label })
+      ? t("ask.suggestion.added", { workout: addedTo })
       : status === "undone"
         ? t("ask.suggestion.undone")
         : status === "dismissed"

@@ -463,6 +463,21 @@ const usageOf = (haiku, sonnet, opus) => ({
   assert.strictEqual(suggestionRules.normalizeSuggestion({ ...good, type: "chart" }), null);
   assert.strictEqual(suggestionRules.normalizeSuggestion(null), null);
   assert.strictEqual(suggestionRules.normalizeWorkoutLabel("  PUSH   a "), "push a");
+
+  // The card names the workout in the app's language: it is stored as "Upperbody".
+  const { translate: say } = loadAppModule("src/Localization/i18n.js");
+  const names = (label, state, language) =>
+    suggestionRules.suggestionWorkoutNames({ target: { label } }, state, (key, params) => say(key, params, language));
+
+  for (const language of ["en", "da", "sv", "nb", "de", "fr", "es"]) {
+    const upper = say("workoutTypes.upperbody", undefined, language);
+
+    assert.deepStrictEqual(names("Upperbody", { workoutLabel: "Upperbody" }, language), { label: upper, addedTo: upper }, language);
+  }
+  assert.strictEqual(say("ask.suggestion.added", { workout: names("Upperbody", {}, "da").addedTo }, "da"), "Tilf\u00f8jet til Overkrop");
+  // A name somebody typed is theirs.
+  assert.deepStrictEqual(names("push a", { workoutLabel: "Push A" }, "da"), { label: "push a", addedTo: "Push A" });
+  assert.ok(!/target\.label|workoutLabel \?\?/.test(read("src/Pages/AskPage/Components/SuggestionBlock.js")), "the card takes the names from there");
   assert.ok(suggestionRules.sameExerciseName("bench press", "Bench  Press"));
   assert.ok(!suggestionRules.sameExerciseName("Bench Press", "Incline Bench Press"));
 }
