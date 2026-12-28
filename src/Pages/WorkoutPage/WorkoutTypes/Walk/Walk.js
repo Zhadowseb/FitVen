@@ -46,6 +46,7 @@ import {
 import { formatRunClock } from "../Run/runFormatUtils";
 import { useScreenAwake } from "./useScreenAwake";
 import WalkFigure from "./WalkFigure";
+import WalkHeader from "./WalkHeader";
 import WalkMap from "./WalkMap";
 import styles from "./WalkStyle";
 
@@ -534,71 +535,68 @@ export default function Walk({ workout_id, title, onOpenOptions = noop, restartR
         bounces={false}
       >
         {/* header */}
-        <View style={styles.header}>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel={t("common.goBack")}
-            onPress={() => navigation.goBack()}
-            style={[styles.roundButton, sideButtonStyle]}
-          >
-            <ChevronLeft width={18} height={18} color={theme.title} thickness={2} />
-          </TouchableOpacity>
-
-          <View style={styles.headerTitleGroup}>
-            <ThemedText style={styles.eyebrow} setColor={theme.quietText} numberOfLines={1}>
-              {t("walk.eyebrow")}
-            </ThemedText>
-            <ThemedText style={styles.title} setColor={theme.title} numberOfLines={1}>
-              {title ?? t("walk.title")}
-            </ThemedText>
-          </View>
-
-          {!isDone ? (
+        <WalkHeader
+          eyebrow={t("walk.eyebrow")}
+          title={title ?? t("walk.title")}
+          back={
             <TouchableOpacity
-              accessibilityRole="switch"
-              accessibilityState={{ checked: autoPauseOn }}
-              accessibilityLabel={t("walk.autoPause")}
-              onPress={press(() => walkTrackerService.setAutoPause(!autoPauseOn))}
-              style={[
-                styles.autoPause,
-                {
-                  backgroundColor: autoPauseOn ? withAlpha(green, 0.14) : theme.cardBackground,
-                  borderColor: autoPauseOn ? withAlpha(green, 0.45) : theme.cardBorder,
-                },
-              ]}
+              accessibilityRole="button"
+              accessibilityLabel={t("common.goBack")}
+              onPress={() => navigation.goBack()}
+              style={[styles.roundButton, sideButtonStyle]}
             >
-              <ThemedText
-                style={styles.autoPauseText}
-                setColor={autoPauseOn ? green : theme.quietText}
-                numberOfLines={1}
-              >
-                {t("walk.autoPause")}
-              </ThemedText>
-              <View
+              <ChevronLeft width={18} height={18} color={theme.title} thickness={2} />
+            </TouchableOpacity>
+          }
+          autoPause={
+            isDone ? null : (
+              <TouchableOpacity
+                accessibilityRole="switch"
+                accessibilityState={{ checked: autoPauseOn }}
+                accessibilityLabel={t("walk.autoPause")}
+                onPress={press(() => walkTrackerService.setAutoPause(!autoPauseOn))}
                 style={[
-                  styles.switchTrack,
-                  { backgroundColor: autoPauseOn ? green : withAlpha(theme.quietText, 0.35) },
+                  styles.autoPause,
+                  {
+                    backgroundColor: autoPauseOn ? withAlpha(green, 0.14) : theme.cardBackground,
+                    borderColor: autoPauseOn ? withAlpha(green, 0.45) : theme.cardBorder,
+                  },
                 ]}
               >
+                <ThemedText
+                  style={styles.autoPauseText}
+                  setColor={autoPauseOn ? green : theme.quietText}
+                  numberOfLines={1}
+                >
+                  {t("walk.autoPause")}
+                </ThemedText>
                 <View
                   style={[
-                    styles.switchThumb,
-                    { left: autoPauseOn ? 14 : 2, backgroundColor: theme.background },
+                    styles.switchTrack,
+                    { backgroundColor: autoPauseOn ? green : withAlpha(theme.quietText, 0.35) },
                   ]}
-                />
-              </View>
+                >
+                  <View
+                    style={[
+                      styles.switchThumb,
+                      { left: autoPauseOn ? 14 : 2, backgroundColor: theme.background },
+                    ]}
+                  />
+                </View>
+              </TouchableOpacity>
+            )
+          }
+          options={
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={t("walk.options")}
+              onPress={onOpenOptions}
+              style={[styles.roundButton, sideButtonStyle]}
+            >
+              <ThreeDots width={18} height={18} color={theme.title} />
             </TouchableOpacity>
-          ) : null}
-
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel={t("walk.options")}
-            onPress={onOpenOptions}
-            style={[styles.roundButton, sideButtonStyle]}
-          >
-            <ThreeDots width={18} height={18} color={theme.title} />
-          </TouchableOpacity>
-        </View>
+          }
+        />
 
         {/* map */}
         <WalkMap

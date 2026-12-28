@@ -82,11 +82,18 @@ export default StyleSheet.create({
     paddingHorizontal: 12,
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     gap: 8,
     borderRadius: 14,
     borderWidth: 1,
   },
+  // Under the title on a narrow phone. A column, so the button has the whole width.
+  autoPauseRow: {
+    paddingHorizontal: 20,
+    paddingBottom: 4,
+  },
   autoPauseText: {
+    flexShrink: 1,
     fontSize: 13,
     fontWeight: "800",
   },
