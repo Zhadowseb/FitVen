@@ -284,6 +284,9 @@ export default StyleSheet.create({
     gap: 7,
   },
   dayWorkoutActionText: {
+    // Two lines before the icon is pushed out of the button.
+    flexShrink: 1,
+    textAlign: "center",
     fontSize: 13,
     lineHeight: 17,
     fontWeight: "800",
