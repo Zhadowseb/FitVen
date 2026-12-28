@@ -40,9 +40,10 @@ const rule = loadAppModule(`${ROW}/exerciseNameRule.js`);
 /* ----------------------------------------------- the name, folded and open -- */
 {
   const flat = (style) => Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
-  const render = (props, fontScale = 1) => {
+  const render = (props, fontScale = 1, os = "android") => {
     loadAppModule.stubModule("react-native", {
-      StyleSheet: { create: (styles) => styles },
+      Platform: { OS: os },
+      StyleSheet: { create: (styles) => styles, flatten: flat },
       TouchableOpacity: "Touch",
       useWindowDimensions: () => ({ fontScale }),
     });
@@ -77,6 +78,38 @@ const rule = loadAppModule(`${ROW}/exerciseNameRule.js`);
       }
       for (const key of ["flex", "minWidth", "paddingLeft", "paddingHorizontal", "marginLeft", "paddingRight"]) {
         assert.strictEqual(open.box[key], shut.box[key], `the name's ${key} changes as the card opens`);
+      }
+    }
+  }
+
+  // As React Native 0.81 draws it: Android holds the limit against the letters
+  // only (TextAttributeProps.java), an iPhone against the line height too.
+  const drawn = ({ title, text }, scale, os) => {
+    const { allowFontScaling = true, maxFontSizeMultiplier: limit = Infinity } = title.props;
+    const letters = allowFontScaling ? Math.min(scale, limit) : 1;
+    const lines = allowFontScaling && os === "android" ? scale : letters;
+
+    return { letters: text.fontSize * letters, line: text.lineHeight * lines };
+  };
+  const near = (a, b) => Math.abs(a - b) < 0.001;
+
+  for (const os of ["android", "ios"]) {
+    for (const scale of [0.85, 1, 1.3, 1.5, 2]) {
+      const limit = Math.min(scale, rule.NAME_MAX_SCALE);
+
+      for (const [isOpen, line] of [[false, rule.NAME_LINE_HEIGHT], [true, rule.OPEN_NAME_LINE_HEIGHT]]) {
+        const name = render({ name: longest, isOpen, color: "red", isStruck: true }, scale, os);
+        const size = drawn(name, scale, os);
+        const where = `${os}, text ${scale}, ${isOpen ? "open" : "folded"}`;
+
+        assert.ok(near(size.line, line * limit), `${where}: a line is ${size.line} high, not the ${line * limit} its row is made for`);
+        assert.ok(near(size.letters, 19 * limit), `${where}: the letters are ${size.letters}`);
+        assert.ok(name.text.color === "red" && name.text.textDecorationLine === "line-through", `${where}: the name's look is lost`);
+
+        // Up to the limit the text is handed over as it is written.
+        if (scale <= rule.NAME_MAX_SCALE) {
+          assert.ok(name.text.fontSize === 19 && name.text.lineHeight === line && name.title.props.allowFontScaling === undefined, `${where}: the approved look has changed`);
+        }
       }
     }
   }

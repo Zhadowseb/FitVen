@@ -1,6 +1,7 @@
-import { TouchableOpacity, useWindowDimensions } from "react-native";
+import { Platform, StyleSheet, TouchableOpacity, useWindowDimensions } from "react-native";
 
 import { ThemedTitle } from "@resources/ThemedComponents";
+import { limitedText } from "@utils/limitedText";
 
 import { NAME_MAX_SCALE, nameRow, openNameRow } from "./exerciseNameRule";
 import styles from "./ExerciseNameStyle";
@@ -23,6 +24,13 @@ export default function ExerciseName({
   onFold,
 }) {
   const { fontScale } = useWindowDimensions();
+  const textStyle = StyleSheet.flatten([
+    styles.name,
+    isOpen ? styles.nameOpen : null,
+    { color, textDecorationLine: isStruck ? "line-through" : "none" },
+  ]);
+  // Its lines stop growing with its letters, as nameRow and openNameRow count on.
+  const limited = limitedText({ style: textStyle, limit: NAME_MAX_SCALE, fontScale, os: Platform.OS });
 
   return (
     <TouchableOpacity
@@ -43,12 +51,9 @@ export default function ExerciseName({
     >
       <ThemedTitle
         type="h3"
-        style={[
-          styles.name,
-          isOpen ? styles.nameOpen : null,
-          { color, textDecorationLine: isStruck ? "line-through" : "none" },
-        ]}
+        style={textStyle}
         maxFontSizeMultiplier={NAME_MAX_SCALE}
+        {...limited}
         numberOfLines={isOpen ? undefined : 1}
         ellipsizeMode="tail"
       >
