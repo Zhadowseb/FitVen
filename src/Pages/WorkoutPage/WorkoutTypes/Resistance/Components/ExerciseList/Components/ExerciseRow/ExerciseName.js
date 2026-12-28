@@ -2,7 +2,7 @@ import { TouchableOpacity, useWindowDimensions } from "react-native";
 
 import { ThemedTitle } from "@resources/ThemedComponents";
 
-import { nameRow, openNameRow } from "./exerciseNameRule";
+import { NAME_MAX_SCALE, nameRow, openNameRow } from "./exerciseNameRule";
 import styles from "./ExerciseNameStyle";
 
 /**
@@ -48,6 +48,7 @@ export default function ExerciseName({
           isOpen ? styles.nameOpen : null,
           { color, textDecorationLine: isStruck ? "line-through" : "none" },
         ]}
+        maxFontSizeMultiplier={NAME_MAX_SCALE}
         numberOfLines={isOpen ? undefined : 1}
         ellipsizeMode="tail"
       >

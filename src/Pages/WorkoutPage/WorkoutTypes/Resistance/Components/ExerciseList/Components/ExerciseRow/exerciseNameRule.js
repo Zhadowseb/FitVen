@@ -7,6 +7,8 @@ export const OPEN_NAME_LINE_HEIGHT = 22;
 export const NAME_GAP = 10;
 /** Above and below the row, in the card. */
 export const HEADER_PADDING = 12;
+/** The name stops growing here, as text on a Home card does: beside the buttons there is no room for more. */
+export const NAME_MAX_SCALE = 1.3;
 const ROW_HEIGHT = 32;
 const OPEN_NAME_PADDING = 6;
 
@@ -16,7 +18,8 @@ const OPEN_NAME_PADDING = 6;
  * its middle.
  */
 export function nameRow(fontScale = 1) {
-  const line = NAME_LINE_HEIGHT * (Number(fontScale) > 0 ? Number(fontScale) : 1);
+  const scale = Math.min(Number(fontScale) > 0 ? Number(fontScale) : 1, NAME_MAX_SCALE);
+  const line = NAME_LINE_HEIGHT * scale;
   const height = Math.max(ROW_HEIGHT, Math.ceil(line));
 
   return { minHeight: height, paddingTop: (height - line) / 2 };

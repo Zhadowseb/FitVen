@@ -14,7 +14,9 @@ const rule = loadAppModule(`${ROW}/exerciseNameRule.js`);
 /* ------------------------------------------------- the row it stands in -- */
 {
   for (const scale of [0.85, 1, 1.3, 2]) {
-    const line = rule.NAME_LINE_HEIGHT * scale;
+    // The text stops growing at 1.3, and so does the room made for it.
+    const drawn = Math.min(scale, 1.3);
+    const line = rule.NAME_LINE_HEIGHT * drawn;
     const row = rule.nameRow(scale);
     const open = rule.openNameRow(scale);
 
@@ -22,10 +24,12 @@ const rule = loadAppModule(`${ROW}/exerciseNameRule.js`);
     assert.ok(Math.abs(row.paddingTop * 2 + line - row.minHeight) < 0.001, "the name is off its row's middle");
     // One line in the middle of the open header is where the folded one is.
     assert.strictEqual(open.minHeight, row.minHeight + 2 * rule.HEADER_PADDING, "the card's header changes height as it opens");
-    assert.ok(rule.OPEN_NAME_LINE_HEIGHT * scale + 2 * open.paddingVertical <= open.minHeight, "one line makes the open header taller");
+    assert.ok(rule.OPEN_NAME_LINE_HEIGHT * drawn + 2 * open.paddingVertical <= open.minHeight, "one line makes the open header taller");
   }
 
   assert.deepStrictEqual(rule.nameRow(1), { minHeight: 32, paddingTop: 3.5 });
+  assert.deepStrictEqual(rule.nameRow(2), rule.nameRow(1.3), "the row grows past the text");
+  assert.deepStrictEqual(rule.openNameRow(2), rule.openNameRow(1.3), "the open header grows past the text");
 
   // Two lines at the normal text size, in a header as tall as the folded one.
   const open = rule.openNameRow(1);
@@ -59,6 +63,9 @@ const rule = loadAppModule(`${ROW}/exerciseNameRule.js`);
       const shut = render({ name, isOpen: false }, scale);
       const open = render({ name, isOpen: true }, scale);
 
+      for (const { title } of [shut, open]) {
+        assert.strictEqual(title.props.maxFontSizeMultiplier, 1.3, "the name grows past 1.3, or not the same folded and open");
+      }
       assert.strictEqual(shut.title.props.numberOfLines, 1, "a folded name takes more than one line");
       assert.strictEqual(open.title.props.numberOfLines, undefined, "an open name is cut");
       assert.strictEqual([open.title.props.children].flat().join(""), name, "the open card does not write the whole name");
