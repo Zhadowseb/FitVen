@@ -281,8 +281,12 @@ export async function setWorkoutOriginalStartTime(
   // The first start is when the phone is most likely to be inside the centre.
   // One position fix, matched against the centre list; the row is synced
   // again once it has an answer, because the sync above has already gone.
+  // The phone's question comes here the first time only.
   void enqueueSync(() =>
-    gymService.matchWorkoutToGym(db, workoutId, { requestPermission: true })
+    gymService.matchWorkoutToGym(db, workoutId, {
+      requestPermission: true,
+      onlyFirstTime: true,
+    })
   )
     .then((result) => {
       if (result?.position) {
