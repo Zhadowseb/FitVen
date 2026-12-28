@@ -72,6 +72,8 @@ files by slice, not from the top.
 - Prefer small, focused changes over large refactors.
 - Follow nearby patterns before introducing new abstractions.
 - Avoid changing unrelated files in the same task.
+- Tests, comments, commits, changelog fragments and pull requests only use
+  made-up numbers, ids, dates and texts.
 - Never edit code directly on `master` or `main`.
 - If the user asks for code changes while on `master` or `main`, stop first and propose a branch name before making changes.
 - Review local changes before switching branches or rewriting Git history.
