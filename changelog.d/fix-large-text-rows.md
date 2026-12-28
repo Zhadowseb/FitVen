@@ -1,0 +1,2 @@
+### Fixed
+- **Three rows can be used with large text on the phone.** Under "Repeat also" on Train, the two lines on a chip are no longer cut. In a strength workout, the fourth button above the exercises stays on the screen: when there is no room beside the label, the buttons move to a line of their own. In the calendar's day, the icon on "Copy to date" stays inside its button, and the text takes two lines. Normal text looks as before, except on phones 320 points wide, where the row above the exercises was already too wide in most languages.

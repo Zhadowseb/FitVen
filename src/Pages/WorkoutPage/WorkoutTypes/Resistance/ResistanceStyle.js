@@ -204,6 +204,10 @@ export default StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    // With no room beside the label the buttons take a line of their own,
+    // or the last one would leave the screen.
+    flexWrap: "wrap",
+    rowGap: 8,
   },
 
   toolbarLabel: {
@@ -229,6 +233,8 @@ export default StyleSheet.create({
   toolbarActions: {
     flexDirection: "row",
     alignItems: "center",
+    // To the right on a line of their own as well.
+    marginLeft: "auto",
   },
 
   toolbarButton: {

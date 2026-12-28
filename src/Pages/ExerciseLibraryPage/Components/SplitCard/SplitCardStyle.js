@@ -61,8 +61,10 @@ export default StyleSheet.create({
   alsoHead: { marginTop: 18, fontSize: 10, fontWeight: "800", letterSpacing: 1.8, textTransform: "uppercase" },
   alsoRail: { gap: 8, paddingRight: 4 },
   alsoScroll: { marginTop: 9 },
+  // 44 at normal text; taller with large text, or the list cuts the two lines.
   chip: {
-    height: 44,
+    minHeight: 44,
+    paddingVertical: 4,
     borderRadius: 14,
     borderWidth: 1,
     paddingHorizontal: 12,
