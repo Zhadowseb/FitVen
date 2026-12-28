@@ -50,6 +50,58 @@ export function acceptLocalIdMatch(row, otherSyncId) {
   return syncIdsAllowSameRecord(row.sync_id, otherSyncId) ? row : null;
 }
 
+// How far sync_version may lie before deleted_at and still be one delete: the
+// two are stamped one after the other, and sync_version is in whole seconds.
+const CONFIRMED_DELETE_SLACK_SECONDS = 2;
+
+function deletedAtSeconds(row) {
+  // Postgres sends microseconds, which not every engine's Date.parse takes.
+  const text = String(row?.deleted_at ?? row?.delete_requested_at ?? "").replace(
+    /(\.\d{3})\d+/,
+    "$1"
+  );
+  const milliseconds = Date.parse(text);
+
+  return Number.isFinite(milliseconds) ? Math.floor(milliseconds / 1000) : null;
+}
+
+/**
+ * Whether a cloud row's delete mark says that this very row was deleted.
+ *
+ * Deleting a row raises its sync_version to the time of the delete. A row can
+ * also be marked because of the row it lies under, and that sets deleted_at
+ * alone. Such an inherited mark can sit on another record's row: a newer
+ * workout may live in an older one's cloud row, with the older one's
+ * exercises still under it. So an inherited mark never deletes anything; the
+ * parent's own mark does, for the rows a phone knows to be under it.
+ */
+export function isConfirmedCloudDelete(row) {
+  const deletedAt = deletedAtSeconds(row);
+
+  return (
+    deletedAt !== null &&
+    normalizeSyncVersion(row?.sync_version, 0) >=
+      deletedAt - CONFIRMED_DELETE_SLACK_SECONDS
+  );
+}
+
+/** Marked as deleted, but only because of the row it lies under. */
+export function isInheritedCloudDelete(row) {
+  const isMarked =
+    [true, 1, "1", "true"].includes(row?.is_deleting) ||
+    normalizeDeletedAt(row?.deleted_at) !== null;
+
+  return isMarked && !isConfirmedCloudDelete(row);
+}
+
+/** The sync_version that makes a delete made at `deletedAt` a confirmed one. */
+export function confirmedDeleteVersion(deletedAt, ...syncVersions) {
+  return Math.max(
+    deletedAtSeconds({ deleted_at: deletedAt }) ?? 0,
+    ...syncVersions.map((version) => normalizeSyncVersion(version, 0))
+  );
+}
+
 export function normalizeSyncVersion(value, fallbackValue = 0) {
   if (value === null || value === undefined || value === "") {
     return fallbackValue;

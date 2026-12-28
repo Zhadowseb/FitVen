@@ -10,6 +10,7 @@ import { withTransaction } from "@services/shared";
 import { startBackgroundSync } from "@services/syncScheduler";
 import {
   acceptLocalIdMatch,
+  isConfirmedCloudDelete,
   normalizeDeletedAt,
   normalizeSyncId,
   normalizeSyncVersion,
@@ -27,15 +28,16 @@ import {
   getComparableProgramSnapshot,
   isCloudSnapshotDeleted,
   parseCloudProgramId,
-  resolveCloudDeleteRequestedAt,
   resolveProgramCloudLocalId,
   resolveSideBySideCloudId,
   shouldKeepLocalEntityForCloudTombstone,
   syncDirtyLocalRowToCloud,
 } from "./cloudSyncShared";
+import { loadQueuedDeletes, loadRowsUnder } from "./ownDeletes";
 
 export async function processQueuedProgramDeletes(db, userId) {
   const queuedDeletes = await programRepository.getQueuedProgramDeletes(db);
+  const ownDeletes = queuedDeletes.length ? await loadQueuedDeletes(db) : null;
   let deletedCount = 0;
 
   for (const queuedDelete of queuedDeletes) {
@@ -45,6 +47,7 @@ export async function processQueuedProgramDeletes(db, userId) {
       userId,
       cloudId: parseCloudProgramId(queuedDelete.cloud_program_id),
       syncId: normalizeSyncId(queuedDelete.sync_id),
+      ownDeletes,
       deletedAt: normalizeDeletedAt(queuedDelete.deleted_at),
       syncVersion: normalizeSyncVersion(queuedDelete.sync_version, 0),
     });
@@ -185,12 +188,15 @@ async function reconcileProgramsFromCloud(db, userId) {
         null;
 
       if (isCloudSnapshotDeleted(cloudProgram)) {
-        pendingDeletionAcks.push({
+        const deletionAck = {
           userId,
           tableName: PROGRAM_CLOUD_TABLE,
           cloudId: cloudProgramId,
-          deleteRequestedAt: resolveCloudDeleteRequestedAt(cloudProgram),
-        });
+        };
+
+        if (isConfirmedCloudDelete(cloudProgram)) {
+          pendingDeletionAcks.push(deletionAck);
+        }
 
         if (localProgram) {
           if (
@@ -199,6 +205,11 @@ async function reconcileProgramsFromCloud(db, userId) {
             continue;
           }
 
+          deletionAck.removedRows = await loadRowsUnder(
+            db,
+            "program",
+            localProgram.program_id
+          );
           await programRepository.deleteSetsByProgram(db, localProgram.program_id);
           await programRepository.deleteExercisesByProgram(db, localProgram.program_id);
           await programRepository.deleteRunsByProgram(db, localProgram.program_id);

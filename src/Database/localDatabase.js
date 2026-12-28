@@ -24,6 +24,7 @@ const LEGACY_COPY_TABLE_ORDER = [
   "Microcycle",
   "Microcycle_Sync_Delete",
   "Day",
+  "Day_Sync_Delete",
   "Sickness",
   "Workout_Type",
   "Workout_Type_Instance",
