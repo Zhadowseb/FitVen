@@ -8,7 +8,7 @@ import styles from "./ExerciseCardActionsStyle";
 import NoteBadge from "./NoteBadge";
 import { actionButtonColors } from "./actionButtonColors";
 
-function CardAction({ Icon, label, isOpen, disabled, onPress, theme, children }) {
+function CardAction({ Icon, label, isOpen, onPress, theme, style, children }) {
   const { surface, ink } = actionButtonColors(theme, isOpen);
 
   return (
@@ -16,10 +16,9 @@ function CardAction({ Icon, label, isOpen, disabled, onPress, theme, children })
       activeOpacity={0.75}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ expanded: isOpen, disabled }}
-      disabled={disabled}
+      accessibilityState={{ expanded: isOpen }}
       onPress={onPress}
-      style={styles.touch}
+      style={[styles.touch, style]}
     >
       <View
         style={[styles.button, surface]}
@@ -32,7 +31,7 @@ function CardAction({ Icon, label, isOpen, disabled, onPress, theme, children })
 }
 
 /**
- * The row under the name in the open card: the note and the history. The two
+ * Beside the name in the open card: the note and the history. The two
  * always look the same, so neither looks switched off beside the other. That
  * there is a note is the badge's to say, and a fuller button is an open one.
  */
@@ -40,7 +39,6 @@ export default function ExerciseCardActions({
   hasNote,
   isNoteOpen,
   isHistoryOpen,
-  disabled = false,
   onNotePress,
   onHistoryPress,
   // What the badge is cut free with: the card as it looks, without see-through.
@@ -55,7 +53,6 @@ export default function ExerciseCardActions({
         Icon={Note}
         label={hasNote ? t("workout.note.titleWritten") : t("workout.note.title")}
         isOpen={isNoteOpen}
-        disabled={disabled}
         onPress={onNotePress}
         theme={theme}
       >
@@ -65,9 +62,9 @@ export default function ExerciseCardActions({
         Icon={ReplayHistory}
         label={t("workout.history.title")}
         isOpen={isHistoryOpen}
-        disabled={disabled}
         onPress={onHistoryPress}
         theme={theme}
+        style={styles.nextTouch}
       />
     </View>
   );

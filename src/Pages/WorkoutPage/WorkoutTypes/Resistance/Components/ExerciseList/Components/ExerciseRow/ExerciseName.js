@@ -1,135 +1,64 @@
-import { useEffect, useState } from "react";
-import { TouchableOpacity, View, useWindowDimensions } from "react-native";
+import { Platform, StyleSheet, TouchableOpacity, useWindowDimensions } from "react-native";
 
-import { ThemedText, ThemedTitle } from "@resources/ThemedComponents";
-import { useTranslation } from "@localization";
+import { ThemedTitle } from "@resources/ThemedComponents";
+import { limitedText } from "@utils/limitedText";
 
-import { cutName, cutTouchArea, nameLetters, nameRow } from "./exerciseNameRule";
+import { NAME_MAX_SCALE, nameRow, openNameRow } from "./exerciseNameRule";
 import styles from "./ExerciseNameStyle";
 
 /**
- * The exercise's name on its card. One line, "…" when it is longer, and a tap
- * on it folds the card out and in.
+ * The exercise's name on its card, and a tap on it folds the card out and in.
  *
- * In the open card the "…" is a button of its own, in the accent colour, that
- * writes the name out on the lines it takes; a tap on the name then puts it
- * back on one. Folding the card does too.
- *
- * A Text that cuts itself off neither says where nor lets its "…" have a
- * colour, the same way on both platforms, so the name is measured out of sight:
- * once in the width it has, and, when that takes a second line, letter by
- * letter. Until that is known, and if it never is, Text cuts the line itself
- * and the "…" is at its end.
+ * Folded it is one line, "…" when it is longer. Open it is never cut: it takes
+ * the lines it needs, and the header grows when they are more than it has room
+ * for. The left edge and the text size are the same in both.
  */
 export default function ExerciseName({
   name,
+  // How far the sets are, for a screen reader: the open card shows no dots.
+  status = "",
   color,
-  cutColor,
   isStruck = false,
   isOpen,
   disabled = false,
   onFold,
-  // Every press goes through the card, which drops the one that ends a drag.
-  onPress,
 }) {
-  const { t } = useTranslation();
   const { fontScale } = useWindowDimensions();
-  const [width, setWidth] = useState(0);
-  const [isCut, setIsCut] = useState(false);
-  const [isFull, setIsFull] = useState(false);
-  const [letters, setLetters] = useState(null);
-  const row = nameRow(fontScale);
-  const showsFull = isOpen && isCut && isFull;
-  const showsCut = isOpen && isCut && !isFull;
-  const cut =
-    showsCut && letters?.name === name && letters.fontScale === fontScale
-      ? cutName(name, letters.widths, width, fontScale)
-      : null;
-
-  useEffect(() => {
-    setIsFull(false);
-  }, [isOpen, name]);
+  const textStyle = StyleSheet.flatten([
+    styles.name,
+    isOpen ? styles.nameOpen : null,
+    { color, textDecorationLine: isStruck ? "line-through" : "none" },
+  ]);
+  // Its lines stop growing with its letters, as nameRow and openNameRow count on.
+  const limited = limitedText({ style: textStyle, limit: NAME_MAX_SCALE, fontScale, os: Platform.OS });
 
   return (
-    <>
-      <TouchableOpacity
-        activeOpacity={0.88}
-        accessibilityRole="button"
-        // All of it, also when the line is cut.
-        accessibilityLabel={name}
-        accessibilityState={{ expanded: isOpen, disabled }}
-        accessibilityHint={showsFull ? t("workout.exercise.shortenName") : undefined}
-        disabled={disabled}
-        onPress={showsFull ? () => onPress(() => setIsFull(false)) : onFold}
-        // Up to the card's edge.
-        hitSlop={{ top: 12 }}
-        style={[styles.touch, { minHeight: row.height, paddingTop: row.paddingTop }]}
+    <TouchableOpacity
+      activeOpacity={0.88}
+      accessibilityRole="button"
+      // All of the name, also when the line is cut.
+      accessibilityLabel={status ? `${name}, ${status}` : name}
+      accessibilityState={{ expanded: isOpen, disabled }}
+      disabled={disabled}
+      onPress={onFold}
+      // Up to the card's edge. The open one reaches it by itself.
+      hitSlop={isOpen ? undefined : { top: 12 }}
+      style={[
+        styles.touch,
+        isOpen ? styles.touchOpen : null,
+        isOpen ? openNameRow(fontScale) : nameRow(fontScale),
+      ]}
+    >
+      <ThemedTitle
+        type="h3"
+        style={textStyle}
+        maxFontSizeMultiplier={NAME_MAX_SCALE}
+        {...limited}
+        numberOfLines={isOpen ? undefined : 1}
+        ellipsizeMode="tail"
       >
-        <View>
-          <ThemedTitle
-            type="h3"
-            style={[
-              styles.name,
-              { color, textDecorationLine: isStruck ? "line-through" : "none" },
-            ]}
-            numberOfLines={showsFull ? undefined : 1}
-            ellipsizeMode="tail"
-          >
-            {cut ? cut.start : name}
-            {cut ? (
-              <ThemedText style={styles.name} setColor={cutColor}>
-                …
-              </ThemedText>
-            ) : null}
-          </ThemedTitle>
-
-          {isOpen && (
-            <View
-              pointerEvents="none"
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-              style={styles.measure}
-            >
-              <ThemedTitle
-                type="h3"
-                style={styles.name}
-                // Counted, not worked out from its height: large text does not
-                // grow by the same factor on every phone.
-                onTextLayout={(event) => setIsCut(event.nativeEvent.lines.length > 1)}
-              >
-                {name}
-              </ThemedTitle>
-              {isCut && (
-                <ThemedTitle
-                  type="h3"
-                  style={[styles.name, styles.letters]}
-                  onTextLayout={(event) =>
-                    setLetters({
-                      name,
-                      fontScale,
-                      widths: event.nativeEvent.lines.map((line) => line.width),
-                    })
-                  }
-                >
-                  {/* A line each, the "…" last; a space alone on a line is
-                      nothing wide, so it is one that does not break. */}
-                  {[...nameLetters(name), "…"].join("\n").replace(/ /g, "\u00a0")}
-                </ThemedTitle>
-              )}
-            </View>
-          )}
-        </View>
-      </TouchableOpacity>
-
-      {showsCut && width > 0 && (
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel={t("workout.exercise.showFullName")}
-          onPress={() => onPress(() => setIsFull(true))}
-          style={[styles.cutTouch, cutTouchArea(cut, width), { height: row.height + 12 }]}
-        />
-      )}
-    </>
+        {name}
+      </ThemedTitle>
+    </TouchableOpacity>
   );
 }

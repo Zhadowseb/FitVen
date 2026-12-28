@@ -33,6 +33,7 @@ import WeightModeTabs from "./WeightModeTabs";
 import UndoToast from "./SetList/UndoToast";
 import { nameRow } from "./exerciseNameRule";
 import { hasNoteText } from "./exerciseNoteRule";
+import { setStatusLabel } from "./exerciseSetStatus";
 import { shouldStoreExpandedHeight } from "./expandedHeightRule";
 import useExerciseHistorySheet from "./useExerciseHistorySheet";
 import { weightliftingService } from "@services";
@@ -97,7 +98,7 @@ const ExerciseRow = ({
   const [visibleColumns, setVisibleColumns] = useState(exercise.visibleColumns);
   const [exerciseNote, setExerciseNote] = useState(exercise.note ?? "");
   const [panelModalVisible, setPanelModalVisible] = useState(false);
-  // The note's area under the two buttons. The history opens as a sheet over the
+  // The note's area under the header. The history opens as a sheet over the
   // workout instead.
   const [notePanelOpen, setNotePanelOpen] = useState(false);
   // What is being written, for the note's badge: it follows the words and does
@@ -785,33 +786,37 @@ const ExerciseRow = ({
             },
           ]}
         >
-        {/* The same row folded and open: only the arrow turns. */}
+        {/* One row, folded and open. Open, the note and the history take the
+            place of the set dots, and the name is written out in full. */}
         <View
           collapsable={false}
           style={[
             styles.headerRow,
             isExpanded && styles.headerRowExpanded,
+            isExpanded && !isSectionMounted && styles.headerRowBeforeSets,
           ]}
         >
           <ExerciseName
             name={exercise.exercise_name}
             color={exerciseTitleColor}
-            cutColor={primaryTextColor}
+            status={setStatusLabel(exercise.sets, t)}
             isStruck={exerciseIsFailed}
             isOpen={isExpanded}
             // With no sets there is nothing to expand into: the plus is the
             // only way in, and it adds the first set as it opens the card.
             disabled={!isExpanded && exercise.sets.length === 0}
             onFold={() => handleCardPress(onToggleExpanded, { folds: true })}
-            onPress={handleCardPress}
           />
 
           <View
             onTouchStart={stopCardDragPropagation}
-            style={[styles.actionsRow, { height: nameRow(fontScale).height }]}
+            style={[
+              styles.actionsRow,
+              !isExpanded && { height: nameRow(fontScale).minHeight },
+            ]}
           >
             {/* Folded, the note's icon shows only when there is one to read.
-                Open, it is in the row under the name. */}
+                Open, it is one of the two buttons. */}
             {!isExpanded && hasNote && (
               <TouchableOpacity
                 activeOpacity={0.88}
@@ -825,7 +830,19 @@ const ExerciseRow = ({
               </TouchableOpacity>
             )}
 
-            <SetProgressDots sets={exercise.sets} theme={theme} />
+            {isExpanded ? (
+              <ExerciseCardActions
+                hasNote={hasNote}
+                isNoteOpen={notePanelOpen}
+                isHistoryOpen={historySheet.visible}
+                onNotePress={() => handleCardPress(toggleNotePanel)}
+                onHistoryPress={() => handleCardPress(historySheet.open)}
+                cardColor={exerciseCardColor}
+                theme={theme}
+              />
+            ) : (
+              <SetProgressDots sets={exercise.sets} theme={theme} />
+            )}
             {!isExpanded && exercise.sets.length === 0 ? (
               <TouchableOpacity
                 activeOpacity={0.88}
@@ -855,8 +872,14 @@ const ExerciseRow = ({
                   isExpanded ? t("workout.exercise.collapse") : t("workout.exercise.expand")
                 }
                 onPress={() => handleCardPress(onToggleExpanded, { folds: true })}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                style={styles.collapsedExpandButton}
+                // Open, the history button is right beside it: it reaches out
+                // to the other side, so neither takes the other's taps.
+                hitSlop={
+                  isExpanded
+                    ? { top: 10, bottom: 10, left: 0, right: 20 }
+                    : { top: 10, bottom: 10, left: 10, right: 10 }
+                }
+                style={[styles.collapsedExpandButton, isExpanded && styles.openExpandButton]}
               >
                 <ReanimatedAnimated.View style={arrowStyle}>
                   <Expand width={18} height={18} color={primaryTextColor} />
@@ -1004,7 +1027,11 @@ const ExerciseRow = ({
           <ReanimatedAnimated.View
             collapsable={false}
             onTouchStart={stopCardDragPropagation}
-            style={[styles.expandedAnimator, expandedSectionStyle]}
+            style={[
+              styles.expandedAnimator,
+              !isExpanded && styles.expandedAnimatorFolding,
+              expandedSectionStyle,
+            ]}
           >
             <View
               style={styles.expandedSection}
@@ -1022,18 +1049,6 @@ const ExerciseRow = ({
                 }
               }}
             >
-            <ExerciseCardActions
-              hasNote={hasNote}
-              isNoteOpen={notePanelOpen}
-              isHistoryOpen={historySheet.visible}
-              // On its way shut the card takes no new presses.
-              disabled={!isExpanded}
-              onNotePress={() => handleCardPress(toggleNotePanel)}
-              onHistoryPress={() => handleCardPress(historySheet.open)}
-              cardColor={exerciseCardColor}
-              theme={theme}
-            />
-
             {isExpanded && notePanelOpen && (
               <View style={styles.notePanel}>
                 <ExerciseNotePanel
