@@ -260,7 +260,7 @@ export default {
     // Editing Home, and the page that adds widgets.
     edit: {
       title: "Startseite anpassen",
-      hint: "Zieh eine Karte an ihren Platz",
+      hint: "Karte gedrückt halten und ziehen",
       done: "Fertig",
       remove: "{name} entfernen",
       removed: "{name} entfernt",

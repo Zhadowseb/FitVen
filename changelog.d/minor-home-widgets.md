@@ -6,7 +6,7 @@
 - **A picture of either Home** for the first start to show, drawn with the real cards.
 - **Training now on the new Home:** the friends who are training, with gym and minutes on the card, each with a cheer. It is only there when somebody is, and a cheer that could not be sent can be tried again on the button.
 - **The start card on the new Home knows the workout in progress,** running or paused, and goes back to it instead of offering another.
-- **Editing the new Home:** hold a card and all of them can be removed, get another size, or another look. What was removed can be undone, and "Add widget" shows every card as it will look. A card is moved by dragging it. A tap on a small card opens what it is about, and back is Home again.
+- **Editing the new Home:** hold a card and all of them can be removed, get another size, or another look. What was removed can be undone, and "Add widget" shows every card as it will look. A card is moved by holding it for a moment and dragging; a swipe that begins on a card scrolls the page. A tap on a small card opens what it is about, and back is Home again.
 - **"Edit Home" in the settings,** for whoever has the new Home: all the cards are marked at once, without having to know that they can be held.
 - **The steps card on the new Home says what is wrong when it has no steps to show,** and one tap on it does something about it: gives access, opens Health Connect, the settings or the store. Health Connect that is too old is told from one that is missing.
 - **Estimated 1RM can be on the new Home several times,** each with its own exercise, like My record.
@@ -20,5 +20,7 @@
 - **Friends training now are in order of name.**
 
 ### Fixed
+- **The days card on the new Home names the last workout in the app's language,** also to a screen reader: "Overkrop", not "Upperbody".
+- **The exercise list for a small card says that it is fetching the exercises** instead of standing blank until they are there.
 - **The arrow on the steps card stays on the card** when the numbers are large: the word "steps" and the zone's name give way first.
 - **A forgotten workout no longer says "Training now" all day.** A friend leaves the list after six hours of training, or six hours after the workout last changed.

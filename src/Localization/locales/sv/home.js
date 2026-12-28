@@ -273,7 +273,7 @@ export default {
     // Editing Home, and the page that adds widgets.
     edit: {
       title: "Redigera startsidan",
-      hint: "Dra i ett kort för att flytta det",
+      hint: "Håll på ett kort för att flytta det",
       done: "Klar",
       remove: "Ta bort {name}",
       removed: "{name} har tagits bort",

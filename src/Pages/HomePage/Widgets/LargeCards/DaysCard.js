@@ -8,7 +8,7 @@ import { daysTexts } from "@utils/homeCardTexts";
 
 /**
  * How many days since the last workout, and which it was. `data` is
- * { days, name }; `state` "empty" is nobody who has trained yet.
+ * { days, name, workoutType }; `state` "empty" is nobody who has trained yet.
  */
 export default function DaysCard({ width, height, state, data }) {
   const { t } = useTranslation();

@@ -16,6 +16,8 @@ const { HOME_CARDS } = loadAppModule("src/Pages/HomePage/Widgets/homeCards.js");
 const CardHolder = loadAppModule("src/Pages/HomePage/Widgets/CardHolder/CardHolder.js").default;
 const { trainingLayout } = loadAppModule("src/Utils/homeTraining.js");
 const { translate } = loadAppModule("src/Localization/i18n.js");
+const { HOME_WIDGETS, LOOKS } = loadAppModule("src/Utils/homeWidgets.js");
+const { SMALL_CARDS } = loadAppModule("src/Pages/HomePage/Widgets/SmallCards/index.js");
 
 const HEIGHT = 88;
 const home = { training: { people: [], cheers: {} }, cheering: {}, navigation: {} };
@@ -34,7 +36,7 @@ function draw(kind, size, state, reduceMotion, more = {}) {
         onPress() {},
         reduceMotion,
       },
-      React.createElement(HOME_CARDS[kind], { kind, size, width, height: HEIGHT, home, look: state.look ?? 1, ...state, ...more })
+      React.createElement(HOME_CARDS[kind], { kind, size, width, height: HEIGHT, home, look: state.look ?? LOOKS[0], ...state, ...more })
     )
   );
 
@@ -141,14 +143,30 @@ const now = (count) => ({
 
 everyChange("now", ["L"], { nobody: { state: "hidden", data: null }, one: now(1), two: now(2), three: now(3) });
 
-for (const [kind, data] of [["streak", { weeks: 3, thisWeek: 2, goal: 3 }], ["total", { count: 12 }]]) {
-  for (const look of [1, 2, 3, 4, 5]) {
-    everyChange(kind, ["S"], {
+const set = { weight: 90, reps: 5 };
+const SMALL = {
+  pr: { exercise: "Squat", weight: 100 },
+  orm: { exercise: "Squat", value: 104.5, set },
+  streak: { weeks: 3, thisWeek: 1, goal: 3 },
+  total: { count: 40 },
+  followers: { count: 14, fresh: 2, people: [] },
+};
+
+assert.deepEqual(Object.keys(SMALL), Object.keys(SMALL_CARDS), "every small card the app has");
+
+// Every small card in every look it has, and from one look to the next.
+for (const [kind, data] of Object.entries(SMALL)) {
+  for (const [index, look] of LOOKS.entries()) {
+    everyChange(kind, HOME_WIDGETS[kind].sizes.map(({ key }) => key), {
       loading: { state: "loading", data: null, look },
-      other: { state: "loading", data: null, look: (look % 5) + 1 },
-      ...(kind === "total" ? { ready: { state: "ready", data, look } } : null),
+      empty: { state: "empty", data: null, look },
+      ready: { state: "ready", data, look },
+      other: { state: "ready", data, look: LOOKS[(index + 1) % LOOKS.length] },
     });
   }
 }
+
+// A card that cannot be drawn is an error here, although Home shows a quiet one instead.
+assert.throws(() => draw("streak", "S", { state: "ready", data: SMALL.streak, look: "none" }, false));
 
 console.log("Home card changes: no card loses what is on it when it goes from one state to another, both ways.");

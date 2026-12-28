@@ -117,10 +117,14 @@ function gestureOf(kind) {
   return gesture;
 }
 
+// How far a finger may move before Android gives up a hold on it.
+const HOLD_SLOP = 8;
+
 /**
  * A finger on a node that has a gesture, as the phones have it: only what the code itself
- * asks for wins the touch. `rest()` is half a second without moving. `lift(false)` is a
- * touch the phone took away.
+ * asks for wins the touch. `rest(ms)` is that long without moving, half a second if nothing
+ * is said. `lift(false)` is a touch the phone took away. A finger that has moved further than
+ * Android allows a hold, with nobody having it, is the page's to scroll with (`scrolls`).
  */
 function touch(node, { x = 100, y = 100, inside = 20 } = {}) {
   const { gesture } = node.props;
@@ -129,6 +133,8 @@ function touch(node, { x = 100, y = 100, inside = 20 } = {}) {
   const failed = new Set();
   let active = null;
   let at = { x, y };
+  let rested = 0;
+  let strayed = false;
   const event = () => ({ absoluteX: at.x, absoluteY: at.y, x: 20, y: inside, numberOfTouches: 1 });
   const start = (one) => {
     if (!active && !failed.has(one)) {
@@ -146,17 +152,28 @@ function touch(node, { x = 100, y = 100, inside = 20 } = {}) {
   down(1);
   return {
     isActive: () => active !== null,
-    rest() {
-      all.filter((one) => told(one, "activateAfterLongPress")).forEach(start);
+    scrolls: () => active === null && strayed,
+    rest(ms = 500) {
+      const after = (one) => told(one, "activateAfterLongPress");
+
+      rested += ms;
+      all
+        .filter((one) => after(one) && after(one) <= rested)
+        .sort((a, b) => after(a) - after(b))
+        .forEach(start);
     },
     move(dx, dy) {
       at = { x: at.x + dx, y: at.y + dy };
       if (active) told(active, "onUpdate")?.(event());
-      else if (Math.abs(dx) + Math.abs(dy) > 9) all.forEach((one) => failed.add(one));
+      else if (Math.hypot(at.x - x, at.y - y) > HOLD_SLOP) {
+        strayed = true;
+        all.forEach((one) => failed.add(one));
+      }
     },
     second: () => down(2),
     lift(success = true) {
-      const one = active ?? (all[0].kind === "tap" ? all[0] : null);
+      const taps = (one) => one.kind === "tap" && !failed.has(one) && rested <= (told(one, "maxDuration") ?? 500);
+      const one = active ?? all.find(taps);
 
       if (one) told(one, "onEnd")?.(event(), success);
     },
@@ -168,8 +185,11 @@ const same = (a, b) => a && b && a.length === b.length && a.every((one, at) => O
 /**
  * -> { nodes(), text(), layout({ width, height }) }. A node's `where` is its place in the
  * tree: the same place in two drawings is the same view on the phone.
+ *
+ * Something that cannot be drawn is an error here, also when the app catches it and shows
+ * something else instead. A test about just that says `mayFail`.
  */
-function drawTree(element) {
+function drawTree(element, { mayFail = false } = {}) {
   const kept = new Map();
   let effects = [];
   let hooks = null;
@@ -258,7 +278,7 @@ function drawTree(element) {
         draw(one.render(), here, parent);
       } catch (error) {
         // What a class that catches does in React: what it had drawn goes, and it draws again.
-        if (!type.getDerivedStateFromError) throw error;
+        if (!type.getDerivedStateFromError || !mayFail) throw error;
         nodes.length = drawn;
         effects.length = parts;
         one.state = { ...one.state, ...type.getDerivedStateFromError(error) };

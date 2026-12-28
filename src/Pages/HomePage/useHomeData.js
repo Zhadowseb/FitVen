@@ -117,7 +117,7 @@ export default function useHomeData() {
         programService.getRecentWorkouts(db, { limit: 1 }),
       ]);
 
-      setLastTrained({ days, name: last?.label ?? "" });
+      setLastTrained({ days, name: last?.label ?? "", workoutType: last?.workout_type ?? null });
     } catch (trainedError) {
       // As it was: a wrong number of days is worse than none.
       console.warn("Could not read the last workout for Home:", trainedError);

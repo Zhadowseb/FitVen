@@ -96,6 +96,15 @@ export default StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
   },
+  fetching: {
+    marginTop: 24,
+    alignItems: "center",
+    gap: 8,
+  },
+  fetchingText: {
+    fontSize: 14,
+    textAlign: "center",
+  },
   none: {
     marginTop: 24,
     fontSize: 14,
