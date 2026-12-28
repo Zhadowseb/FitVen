@@ -165,7 +165,10 @@ function touch(node, { x = 100, y = 100, inside = 20 } = {}) {
 
 const same = (a, b) => a && b && a.length === b.length && a.every((one, at) => Object.is(one, b[at]));
 
-/** -> { nodes(), text(), layout({ width, height }) } */
+/**
+ * -> { nodes(), text(), layout({ width, height }) }. A node's `where` is its place in the
+ * tree: the same place in two drawings is the same view on the phone.
+ */
 function drawTree(element) {
   const kept = new Map();
   let effects = [];
@@ -240,7 +243,7 @@ function drawTree(element) {
     const { type, props } = what;
 
     if (typeof type === "string") {
-      const node = { type, props, style: flatten(typeof props.style === "function" ? props.style({ pressed: false }) : props.style), parent };
+      const node = { type, props, style: flatten(typeof props.style === "function" ? props.style({ pressed: false }) : props.style), parent, where: `${where}/${type}` };
 
       nodes.push(node);
       draw(props.children, `${where}/${type}`, node);

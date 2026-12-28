@@ -7,6 +7,9 @@ export default StyleSheet.create({
     gap: 12,
     paddingHorizontal: 20,
     borderRadius: 18,
+    // Said, and not left out: the edge a workout in progress has goes away while the card
+    // stands there, and Android hides all that is on it if the width is gone and not 0.
+    borderWidth: 0,
     overflow: "hidden",
   },
   copy: { flex: 1, minWidth: 0 },
@@ -21,6 +24,7 @@ export default StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 23,
+    borderWidth: 0,
     alignItems: "center",
     justifyContent: "center",
   },
