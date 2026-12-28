@@ -1,5 +1,7 @@
 import { StyleSheet } from "react-native";
 
+import { HEADER_PADDING } from "./exerciseNameRule";
+
 export default StyleSheet.create({
   exerciseCardFrame: {
     marginBottom: 8,
@@ -21,24 +23,37 @@ export default StyleSheet.create({
     overflow: "visible",
   },
 
-  // From the top: a name on more lines grows down, and the dots and the arrow
-  // stay beside its first.
   headerRow: {
     flexDirection: "row",
     alignItems: "flex-start",
     // Over the card's own padding, so what is tapped above the name is inside.
-    marginTop: -12,
-    paddingTop: 12,
+    marginTop: -HEADER_PADDING,
+    paddingTop: HEADER_PADDING,
   },
 
+  // The name fills the header and has its own space around it. The buttons stand
+  // in the middle beside it, however many lines it takes.
   headerRowExpanded: {
+    alignItems: "center",
+    paddingTop: 0,
     position: "relative",
     zIndex: 2,
+  },
+
+  // Open, and the sets are not there yet: the card has its own space below the
+  // name too, and would be too tall for a moment.
+  headerRowBeforeSets: {
+    marginBottom: -HEADER_PADDING,
   },
 
   actionsRow: {
     flexDirection: "row",
     alignItems: "center",
+  },
+
+  // Right after the history button, whose touch area ends here.
+  openExpandButton: {
+    marginLeft: 0,
   },
 
   collapsedExpandButton: {
@@ -168,14 +183,20 @@ export default StyleSheet.create({
   // bleed past the card edge is outside the clip.
   expandedAnimator: {
     marginHorizontal: -12,
-    marginBottom: -12,
+    marginBottom: -HEADER_PADDING,
     overflow: "hidden",
+  },
+
+  // While it folds away the header is the folded one, with no space of its own
+  // below the name. Without this the sets would jump up, and the card be too
+  // short until they are gone.
+  expandedAnimatorFolding: {
+    marginTop: HEADER_PADDING,
   },
 
   // Back inside the card's padding, so the note starts where the name does. Its
   // heading has room of its own above it, and its text below.
   notePanel: {
-    marginTop: -4,
     marginHorizontal: 12,
   },
 

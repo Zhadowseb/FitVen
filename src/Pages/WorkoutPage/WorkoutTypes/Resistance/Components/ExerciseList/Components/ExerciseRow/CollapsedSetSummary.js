@@ -5,6 +5,7 @@ import Star from "@resources/Icons/UI-icons/Star";
 import { useTranslation } from "@localization";
 import { isPerSide } from "@utils/weightMode";
 import styles from "./CollapsedSetSummaryStyle";
+import { isPersonalRecordSet } from "./setProgressRule";
 
 // A grey "pr. side" after the last chip when the weights are per side (4d).
 // Nothing for both sides: that is how every card has always read.
@@ -24,10 +25,6 @@ function PerSideNote({ weightMode, theme }) {
 
 function value(value) {
   return value === null || value === undefined || value === "" ? "-" : String(value);
-}
-
-export function isPersonalRecordSet(set) {
-  return Number(set?.personal_record) === 1 && Number(set?.done) === 1 && Number(set?.failed) !== 1;
 }
 
 export function SetProgressDots({ sets = [], theme, style }) {

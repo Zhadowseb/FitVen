@@ -2,8 +2,7 @@ import { StyleSheet } from "react-native";
 
 export default StyleSheet.create({
   // 12 of yellow in a ring of 2, on the button's corner. Over it and not beside
-  // it, so nothing moves; 4 out, which is all the room there is above the
-  // button before the card's animation clips it.
+  // it, so nothing moves; 4 out, short of the next button.
   badge: {
     position: "absolute",
     top: -4,
