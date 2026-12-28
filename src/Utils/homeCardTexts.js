@@ -3,6 +3,7 @@
 import { formatRelativeDay } from "./dateUtils";
 import { smallCardLabel } from "./smallCardLabel";
 import { isWorkoutTypeComingSoon } from "./workoutTypeAvailability";
+import { workoutDisplayName } from "./workoutTypeLabel";
 
 const SMALL = ["pr", "orm", "streak", "total", "followers"];
 
@@ -47,12 +48,14 @@ export function daysTexts({ state, data }, t, now = Date.now()) {
   at.setDate(at.getDate() - data.days);
 
   const when = formatRelativeDay(at.getTime(), now);
+  // Stored in English when the app named the workout: "Upperbody" is "Overkrop" here.
+  const name = workoutDisplayName(data.name, t, data.workoutType);
 
   return {
     title: t("home.widgets.days.since", { count: data.days }),
     // "Chest and back yesterday": the day is inside the sentence here.
-    sub: data.name
-      ? `${data.name} ${when.charAt(0).toLocaleLowerCase()}${when.slice(1)}`
+    sub: name
+      ? `${name} ${when.charAt(0).toLocaleLowerCase()}${when.slice(1)}`
       : when,
   };
 }

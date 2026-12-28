@@ -39,7 +39,7 @@ export function startCard({ lastTrained, workout = null }) {
   };
 }
 
-/** Days since the last workout. `lastTrained` is { days, name }; no days is never. */
+/** Days since the last workout. `lastTrained` is { days, name, workoutType }; no days is never. */
 export function daysCard({ lastTrained }) {
   if (lastTrained === null) {
     return { state: "loading", data: null };

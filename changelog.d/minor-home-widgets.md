@@ -20,5 +20,7 @@
 - **Friends training now are in order of name.**
 
 ### Fixed
+- **The days card on the new Home names the last workout in the app's language,** also to a screen reader: "Overkrop", not "Upperbody".
+- **The exercise list for a small card says that it is fetching the exercises** instead of standing blank until they are there.
 - **The arrow on the steps card stays on the card** when the numbers are large: the word "steps" and the zone's name give way first.
 - **A forgotten workout no longer says "Training now" all day.** A friend leaves the list after six hours of training, or six hours after the workout last changed.

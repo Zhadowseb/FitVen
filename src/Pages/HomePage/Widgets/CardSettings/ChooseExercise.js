@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Modal,
   Platform,
   Pressable,
@@ -115,6 +116,7 @@ export default function ChooseExercise({
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme] ?? Colors.light;
   const [catalog, setCatalog] = useState([]);
+  const [isFetching, setIsFetching] = useState(true);
   const [query, setQuery] = useState("");
   const exercises = numbers?.exercises ?? null;
   const wasVisibleRef = useRef(visible);
@@ -137,13 +139,17 @@ export default function ChooseExercise({
     let cancelled = false;
 
     setQuery("");
+    setIsFetching(true);
     weightliftingService
       .getExerciseLibraryEntries(db)
       .then((entries) => {
         if (!cancelled) setCatalog(entries);
       })
       // The exercises somebody has trained are in the numbers already.
-      .catch((error) => console.warn("Could not read the exercises to choose from:", error));
+      .catch((error) => console.warn("Could not read the exercises to choose from:", error))
+      .finally(() => {
+        if (!cancelled) setIsFetching(false);
+      });
 
     return () => {
       cancelled = true;
@@ -227,7 +233,14 @@ export default function ChooseExercise({
             </ThemedText>
           )}
           ListEmptyComponent={
-            query.trim() ? (
+            isFetching ? (
+              <View style={styles.fetching}>
+                <ActivityIndicator color={theme.primaryText ?? theme.primary} />
+                <ThemedText style={styles.fetchingText} setColor={theme.quietText}>
+                  {t("exercises.loading")}
+                </ThemedText>
+              </View>
+            ) : query.trim() ? (
               <ThemedText style={styles.none} setColor={theme.quietText}>
                 {t("smallCards.exercises.none")}
               </ThemedText>
