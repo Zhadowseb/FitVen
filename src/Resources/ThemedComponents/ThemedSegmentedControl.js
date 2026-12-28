@@ -243,7 +243,7 @@ function MoreThisWay({ side, theme }) {
         </Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
       </Svg>
-      <View>
+      <View style={styles.moreArrow}>
         <Arrow width={14} height={14} color={theme.quietText} />
       </View>
     </View>
@@ -315,6 +315,8 @@ const styles = StyleSheet.create({
     opacity: 0,
   },
 
+  // No padding here: a phone takes it off the width of the fade, which then stops short
+  // of the edge.
   more: {
     position: "absolute",
     top: 0,
@@ -326,12 +328,14 @@ const styles = StyleSheet.create({
   moreLeft: {
     left: 0,
     alignItems: "flex-start",
-    paddingLeft: 4,
   },
 
   moreRight: {
     right: 0,
     alignItems: "flex-end",
-    paddingRight: 4,
+  },
+
+  moreArrow: {
+    paddingHorizontal: 4,
   },
 });

@@ -116,6 +116,125 @@ assert.equal(S.rowOverflows({ width: 0, end: 154 }), false, "not measured yet");
 assert.equal(S.shareOverflows({ width: 0, texts: [40, 40] }), false, "not measured yet");
 assert.deepEqual(S.hiddenSides({ offset: 0, view: 200, content: 200 }), { left: false, right: false });
 
+// The control itself, drawn with stand-ins for what is on the phone: too wide, it fades out
+// to the very edge on both sides. A phone takes a parent's padding off the width of an Svg
+// that is placed absolutely and is "100%" wide, and a browser does not.
+{
+  const React = require("react");
+  const asIs = (names) => Object.fromEntries(names.map((name) => [name, name]));
+  const flat = (style) => Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
+  // What each component remembers, by its place in the tree.
+  const kept = new Map();
+  let slots = [];
+  let at = 0;
+  const slot = (first) => (slots[at] ??= { value: first() }) && slots[at++];
+  const useState = (first) => {
+    const one = slot(() => (typeof first === "function" ? first() : first));
+
+    return [one.value, (next) => (one.value = typeof next === "function" ? next(one.value) : next)];
+  };
+
+  loadAppModule.stubModule("react", {
+    ...React,
+    useState,
+    useRef: (first) => slot(() => ({ current: first })).value,
+    useId: () => slot(() => "id").value,
+    useContext: (context) => context._currentValue,
+    useEffect: () => {},
+  });
+  // The compiled JSX asks for it by name.
+  globalThis.React = React;
+  loadAppModule.stubModule("react-native", {
+    ...asIs(["ScrollView", "TouchableOpacity", "View", "Text"]),
+    AccessibilityInfo: { isReduceMotionEnabled: async () => false, addEventListener: () => ({ remove() {} }) },
+    Animated: { View: "View", Text: "Text", Value: class {} },
+    Easing: {},
+    Platform: { OS: "android", select: (one) => one.android ?? one.default },
+    StyleSheet: { create: (styles) => styles, absoluteFill: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }, flatten: flat },
+    useColorScheme: () => "dark",
+    useWindowDimensions: () => ({ width: 360, height: 800, fontScale: 1 }),
+  });
+  loadAppModule.stubModule("react-native-svg", { __esModule: true, default: "Svg", ...asIs(["Circle", "Defs", "G", "LinearGradient", "Path", "Rect", "Stop"]) });
+  loadAppModule.stubModule("@react-native-async-storage/async-storage", { __esModule: true, default: { getItem: async () => null } });
+
+  const Control = loadAppModule("src/Resources/ThemedComponents/ThemedSegmentedControl.js").default;
+  const labels = ["1 mnd.", "3 mnd.", "6 mnd.", "1 år", "Alt"];
+  const props = { options: labels.map((label) => ({ label, value: label })), value: "3 mnd.", onChange() {} };
+
+  /** Everything that is drawn, outermost first, each with its `parent`. */
+  const drawn = () => {
+    const nodes = [];
+    const draw = (what, parent, where) => {
+      if (Array.isArray(what)) return what.forEach((one, index) => draw(one, parent, `${where}/${index}`));
+      if (!what?.type) return;
+      if (what.type === React.Fragment) return draw(what.props.children, parent, `${where}/f`);
+
+      const here = `${where}/${what.type.name ?? what.type}`;
+
+      if (typeof what.type === "function") {
+        const before = [slots, at];
+
+        if (!kept.has(here)) kept.set(here, []);
+        [slots, at] = [kept.get(here), 0];
+
+        const made = what.type(what.props);
+
+        [slots, at] = before;
+        return draw(made, parent, here);
+      }
+
+      const node = { type: what.type, props: what.props, style: flat(what.props.style), parent };
+
+      nodes.push(node);
+      draw(what.props.children, node, here);
+    };
+
+    draw(React.createElement(Control, props), null, "");
+    return nodes;
+  };
+  const layout = (node, size) => node.props.onLayout({ nativeEvent: { layout: size } });
+  const buttons = (nodes) => nodes.filter(({ type }) => type === "TouchableOpacity");
+  const fades = (nodes) => nodes.filter(({ type, style }) => type === "Svg" && style.position === "absolute");
+
+  // As wide as its place, and the last choice ends outside.
+  let nodes = drawn();
+
+  layout(nodes[0], { width: 286 });
+  layout(buttons(nodes).at(-1), { x: 262, width: 43 });
+  nodes = drawn();
+
+  const scroller = nodes.find(({ type }) => type === "ScrollView");
+
+  assert.ok(scroller, "it scrolls");
+  assert.equal(fades(nodes).length, 0, "nothing is known to be outside yet");
+  layout(scroller, { width: 284 });
+  scroller.props.onContentSizeChange(310);
+  assert.equal(fades(drawn()).length, 1, "more to the right");
+  scroller.props.onScroll({ nativeEvent: { contentOffset: { x: 13 } } });
+  nodes = drawn();
+  assert.equal(fades(nodes).length, 2, "more to both sides");
+
+  const edges = fades(nodes).map((fade) => {
+    const { parent, style, props: size } = fade;
+
+    for (const key of Object.keys(parent.style)) assert.doesNotMatch(key, /^padding|^border/, `the fade's parent has ${key}`);
+    assert.equal(size.width, "100%");
+    assert.equal(size.height, "100%");
+    for (const side of ["left", "right", "top", "bottom"]) assert.equal(style[side], 0);
+    assert.equal(parent.style.width, 36);
+    assert.equal(parent.style.top, 0);
+    assert.equal(parent.style.bottom, 0);
+
+    // The arrow is where it was: four points from the edge.
+    const arrow = nodes.find((node) => node.type === "Svg" && node !== fade && node.parent.parent === parent);
+
+    assert.equal(arrow.parent.style.paddingHorizontal, 4);
+    return ["left", "right"].filter((side) => parent.style[side] === 0).join();
+  });
+
+  assert.deepEqual(edges, ["left", "right"]);
+}
+
 // Every row in the app is among the places above.
 const root = path.join(__dirname, "..", "src");
 const files = fs
