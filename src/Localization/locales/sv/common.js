@@ -45,4 +45,6 @@ export default {
   workouts: { one: "{count} pass", other: "{count} pass" },
   minutes: { one: "{count} minut", other: "{count} minuter" },
   seconds: { one: "{count} sekund", other: "{count} sekunder" },
+  // Said by a screen reader after a choice in a row: "Week, 2 of 4".
+  choicePosition: "{number} av {total}",
 };
