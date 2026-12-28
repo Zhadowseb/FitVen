@@ -166,7 +166,7 @@ export default {
     addFirstSet: "Ajouter la première série",
     expand: "Déplier l'exercice",
     collapse: "Replier l'exercice",
-    setsDone: "Séries terminées : {done} sur {count}",
+    setsDone: { one: "{done} série sur {count} terminée", other: "Séries terminées : {done} sur {count}" },
     setsFailed: { one: "{count} échouée", other: "{count} échouées" },
     setRecords: { one: "{count} record", other: "{count} records" },
     deleteTitle: "Supprimer l'exercice ?",
