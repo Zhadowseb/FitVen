@@ -8,6 +8,7 @@ import { startBackgroundSync } from "@services/syncScheduler";
 import { notifyWorkoutDataChanged } from "@utils/workoutDataEvents";
 import { createStartedFromCloudColumn } from "@utils/startedFrom";
 import {
+  acceptLocalIdMatch,
   normalizeDeletedAt,
   normalizeSyncId,
   normalizeSyncVersion,
@@ -344,8 +345,8 @@ async function reconcileWorkoutTypeInstancesFromCloud(db, userId) {
       const localWorkout =
         localWorkoutsByCloudId.get(cloudWorkoutTypeInstanceId) ??
         localWorkoutsBySyncId.get(cloudSyncId) ??
-        localWorkoutsByRemoteLocalId.get(localWorkoutTypeInstanceId) ??
-        localWorkoutsByLocalId.get(localWorkoutTypeInstanceId) ??
+        acceptLocalIdMatch(localWorkoutsByRemoteLocalId.get(localWorkoutTypeInstanceId), cloudSyncId) ??
+        acceptLocalIdMatch(localWorkoutsByLocalId.get(localWorkoutTypeInstanceId), cloudSyncId) ??
         null;
 
       if (isCloudSnapshotDeleted(cloudWorkout)) {
