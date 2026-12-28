@@ -391,15 +391,17 @@ when a card is held, begins to move and is dropped, never in between.
 
 - **The first hold can go straight into a drag.** The cards that hide themselves are then not
   out yet; `dropCard` gives them their place under the same card as before.
-- **While Home is edited** a finger on a card has it at once, so the page scrolls only from
-  beside the cards, or by itself when a card is held near the top or bottom.
+- **While Home is edited** a card comes loose when a finger has rested on it for `MOVE_HOLD_MS`,
+  with a tick and the chosen card's look. A finger that moves first scrolls the page, and never
+  gets the card, however long it then rests. One that is let go at once chooses the card. The
+  page also scrolls by itself when a card is held near the top or bottom.
 - **Interrupted** (a call, another app, a second finger, Android's back) everybody goes back
   and nothing is written.
 - **Do not make a card's gesture again while it is on the page, and do not move its holder in
   the tree.** A finger that is down is then lost.
 - **Buttons over a card** are `MarkButton`, not `Pressable`: on Android the card under a
   Pressable without a colour takes the touch.
-- **"Drag a card to move it"** stands in the row at the top, because no place on a card is
+- **"Hold a card to move it"** stands in the row at the top, because no place on a card is
   free on all of them.
 
 It uses `react-native-gesture-handler`, in the version Expo SDK 54 names. The
@@ -421,6 +423,8 @@ real finger, a real sheet or an old phone behaves:
 
 - Holding a card, on Android and iPhone: that a scroll does not start it, and that a button
   under the finger does nothing when it is let go.
+- Moving a card while Home is edited: that a swipe that begins on one scrolls, and that the
+  short rest feels as if it was at once.
 - Dragging, on both: that the card stays under the finger, that the page does not scroll with
   it, that it does near the edges, and that a call or a second finger puts everybody back.
 - The ×, the gear and the handle on Android, also where they reach outside the card.

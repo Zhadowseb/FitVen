@@ -273,7 +273,7 @@ export default {
     // Editing Home, and the page that adds widgets.
     edit: {
       title: "Modifier l’accueil",
-      hint: "Fais glisser les cartes",
+      hint: "Appuie longuement pour déplacer",
       done: "Terminé",
       remove: "Retirer {name}",
       removed: "Widget retiré : {name}",

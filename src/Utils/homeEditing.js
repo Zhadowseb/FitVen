@@ -4,6 +4,11 @@ import { HOME_WIDGETS } from "./homeWidgets";
 
 /** How long a finger rests on a card before Home is edited. */
 export const HOLD_MS = 500;
+/**
+ * How long it rests before that one card comes loose, while Home is edited: long enough
+ * for a swipe to have begun, and short enough to feel as if it was at once.
+ */
+export const MOVE_HOLD_MS = 200;
 
 // The cards rock while Home is edited: degrees to each side, and how long there and back
 // takes, different from card to card. The edge moves about 1.5 points on both widths.

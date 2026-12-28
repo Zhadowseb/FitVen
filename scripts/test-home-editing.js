@@ -172,6 +172,14 @@ function hold() {
   assert.equal(page.went.length, 1);
 }
 
+/** A finger that has rested on a card while Home is edited, until it came loose. */
+const take = (node, where) => {
+  const finger = touch(node, where);
+
+  finger.rest(G.MOVE_HOLD_MS);
+  return finger;
+};
+
 const overlaps = (cards) =>
   cards.some((a, i) => cards.some((b, k) => k > i && a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5));
 
@@ -184,9 +192,10 @@ function dragging() {
   page.draw();
 
   const from = page.board().rects.find((rect) => rect.id === "days-start");
-  let finger = touch(page.holder("days-start"));
+  let finger = take(page.holder("days-start"));
 
-  assert.equal(finger.isActive(), true, "the page does not scroll under a finger on a card");
+  assert.equal(finger.isActive(), true, "the page does not scroll under a card that is loose");
+  assert.equal(page.draw().editing.chosen, "days-start", "and it is seen that it is");
   finger.move(0, -10);
   assert.equal(page.draw().editing.chosen, "days-start");
   for (let y = 0; y < from.y; y += 20) {
@@ -215,7 +224,7 @@ function dragging() {
     const layout = JSON.stringify(page.layout);
     const places = page.seen();
 
-    finger = touch(page.holder("friends-start"));
+    finger = take(page.holder("friends-start"));
     finger.move(0, 10);
     finger.move(0, 260);
     page.draw();
@@ -231,20 +240,120 @@ function dragging() {
   // A second finger on another card does the same.
   const layoutNow = JSON.stringify(page.draw().layout);
 
-  finger = touch(page.holder("friends-start"));
+  finger = take(page.holder("friends-start"));
   finger.move(0, 10);
   finger.move(0, 200);
-  touch(page.holder("days-start"));
+  take(page.holder("days-start"));
   finger.lift();
   assert.equal(JSON.stringify(page.draw().layout), layoutNow);
   assert.equal(page.saved.length, 1);
 
   // A tap chooses, and a few points is still a tap.
-  finger = touch(page.holder("center-start"));
+  finger = take(page.holder("center-start"));
   finger.move(2, 2);
   finger.lift();
   assert.equal(page.draw().editing.chosen, "center-start");
   assert.equal(page.saved.length, 1);
+}
+
+function swiping() {
+  // Home is edited, and a finger that moves on a card has the page: large and small cards,
+  // to every side, and however long it then lies still.
+  const half = (id, kind, col) => ({ id, kind, size: "S", look: "D", col, y: 16 });
+  const halves = { v: 1, width: 360, snap: true, items: [half("a", "streak", "left"), half("b", "total", "right")] };
+
+  assert.ok(G.MOVE_HOLD_MS >= 150 && G.MOVE_HOLD_MS <= 250, "as if it was at once");
+  for (const [layout, ids] of [[standard(), ["friends-start", "start-start", "center-start", "days-start"]], [halves, ["a", "b"]]]) {
+    for (const id of ids) {
+      const page = open(layout);
+
+      page.editing.start();
+      page.draw();
+
+      const places = page.seen();
+      const nothing = (what) => {
+        assert.deepEqual(page.seen(), places, `${id}: ${what}`);
+        assert.equal(page.shown, 0, `${id}: ${what}`);
+        assert.equal(page.drag.v.id.value, null, `${id}: ${what}`);
+      };
+
+      for (const [dx, dy] of [[0, -14], [0, 14], [12, 0], [-9, 9]]) {
+        const finger = touch(page.holder(id));
+
+        finger.move(dx, dy);
+        assert.equal(finger.scrolls(), true, `${id}: a swipe scrolls`);
+        finger.move(dx * 9, dy * 9);
+        finger.rest(3000);
+        finger.move(dx, dy * 4);
+        assert.equal(finger.isActive(), false, "a scroll never becomes a drag");
+        nothing("swiped");
+        finger.lift();
+        assert.equal(page.draw().editing.chosen, null, "and is not a tap");
+      }
+
+      // Almost long enough, and then it moves: still the page's.
+      let finger = touch(page.holder(id));
+
+      finger.rest(G.MOVE_HOLD_MS - 20);
+      finger.move(0, 12);
+      finger.rest();
+      assert.equal(finger.scrolls(), true);
+      finger.lift();
+      nothing("too soon");
+
+      // A finger that shakes has not moved.
+      finger = touch(page.holder(id));
+      finger.rest(G.MOVE_HOLD_MS / 2);
+      finger.move(3, -4);
+      finger.move(-2, 3);
+      finger.rest(G.MOVE_HOLD_MS / 2);
+      assert.equal(finger.isActive(), true);
+      finger.move(0, 2);
+      assert.deepEqual(page.seen(), places);
+      // Taken away before it moved: nothing is lifted.
+      finger.lift(false);
+      nothing("taken away");
+
+      // Two fingers never move a card: on the same one, before and after it came loose, ...
+      for (const rest of [0, G.MOVE_HOLD_MS]) {
+        finger = touch(page.holder(id));
+        finger.rest(rest);
+        finger.second();
+        finger.rest();
+        finger.move(0, 200);
+        nothing("two fingers");
+        finger.lift();
+        nothing("two fingers");
+      }
+
+      // ... and on one each, at the same time.
+      const other = ids.find((one) => one !== id);
+      const fingers = [touch(page.holder(id)), touch(page.holder(other))];
+
+      fingers.forEach((one) => one.rest(G.MOVE_HOLD_MS));
+      fingers.forEach((one) => one.move(0, 200));
+      nothing("a finger on each");
+      fingers.forEach((one) => one.lift());
+      nothing("a finger on each");
+      assert.equal(page.saved.length, 0);
+
+      // And then one finger that rests has it, as ever.
+      finger = take(page.holder(id));
+      finger.move(0, 10);
+      finger.move(0, 150);
+      assert.equal(page.drag.v.id.value, id);
+      assert.equal(page.drag.v.moved.value, true);
+      finger.lift();
+      assert.equal(page.draw().saved.length, 1);
+    }
+  }
+
+  // The buttons on a card do not wait.
+  const page = open(standard());
+
+  page.editing.start();
+  touch(page.nodes().find((node) => node.props?.accessibilityLabel === t(`${E}remove`, { name: cardName("days", t) }) && node.props.gesture)).lift();
+  assert.equal(page.draw().kinds().includes("days"), false);
 }
 
 function draggingInOneGo() {
@@ -298,7 +407,7 @@ function halves() {
     page.editing.start();
     page.draw();
 
-    const finger = touch(page.holder("a"));
+    const finger = take(page.holder("a"));
 
     finger.move(10, 0);
     finger.move(150, snap ? 0 : 7);
@@ -331,7 +440,7 @@ function edges() {
   frames.scrolled.length = 0;
 
   const { y } = page.board().rects.find((rect) => rect.id === "start-start");
-  const finger = touch(page.holder("start-start"), { y: 300 });
+  const finger = take(page.holder("start-start"), { y: 300 });
 
   finger.move(0, 10);
   finger.move(0, 500 - 60 - y - 60);
@@ -347,7 +456,7 @@ function edges() {
     v.lift.value = lift;
     v.scrollY.value = 0;
 
-    const held = touch(page.holder("start-start"), { y: 300 });
+    const held = take(page.holder("start-start"), { y: 300 });
 
     held.move(0, 10);
     held.move(0, inView - 60 - y - 30);
@@ -363,7 +472,7 @@ function edges() {
   v.lift.value = 72;
   v.scrollY.value = 0;
 
-  const low = touch(page.holder("friends-start"));
+  const low = take(page.holder("friends-start"));
 
   low.move(0, 10);
   low.move(0, 700);
@@ -693,7 +802,7 @@ function numbers() {
 }
 
 Promise.resolve()
-  .then(() => [hold, dragging, draggingInOneGo, halves, edges, handle, theFan, removing, comingAndGoing, choosing, adding, thePage, numbers].forEach((run) => run()))
+  .then(() => [hold, swiping, dragging, draggingInOneGo, halves, edges, handle, theFan, removing, comingAndGoing, choosing, adding, thePage, numbers].forEach((run) => run()))
   .then(theWholePage)
   .then(() => console.log("Home editing: hold, drag, remove, undo, size, add and settings, and hiding never changes what is kept."))
   .then(() => process.exit(0))

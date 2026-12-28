@@ -273,7 +273,7 @@ export default {
     // Editing Home, and the page that adds widgets.
     edit: {
       title: "Edit Home",
-      hint: "Drag a card to move it",
+      hint: "Hold a card to move it",
       done: "Done",
       remove: "Remove {name}",
       removed: "{name} removed",

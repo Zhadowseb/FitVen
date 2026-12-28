@@ -11,7 +11,18 @@ import {
 } from "react-native-reanimated";
 
 import { edgePush, keepInside, settle, stepFor, whileDragging } from "@utils/homeBoard";
-import { EDGE_SPEED, HEADER_HEIGHT, HOLD_MS, MOVE_SLOP, placesOf } from "@utils/homeEditing";
+import {
+  EDGE_SPEED,
+  HEADER_HEIGHT,
+  HOLD_MS,
+  MOVE_HOLD_MS,
+  MOVE_SLOP,
+  placesOf,
+} from "@utils/homeEditing";
+import { tick } from "@utils/tick";
+
+// The tick when a card comes loose.
+const LOOSE_MS = 12;
 
 const REST = 0;
 const DRAGS = 1;
@@ -75,6 +86,10 @@ export default function useCardDrag() {
 
   if (made.current === null) {
     const tell = (name, ...what) => handlers.current[name]?.(...what);
+    const comeLoose = (id) => {
+      tick(LOOSE_MS);
+      tell("lift", id);
+    };
 
     const follow = () => {
       "worklet";
@@ -219,9 +234,10 @@ export default function useCardDrag() {
 
       /**
        * A finger on a card: resting on it starts the editing and holds the card in one
-       * go. While Home is edited it has the card at once, so the page never scrolls under
-       * it, and when it is let go without having moved it was a tap. The two must stay the
-       * same objects for as long as the card is there, or a finger that is down is lost.
+       * go. While Home is edited a shorter rest makes that card come loose. A finger that
+       * moves first has the page instead, for as long as it is down, and one that is let go
+       * at once is a tap. The three must stay the same objects for as long as the card is
+       * there, or a finger that is down is lost.
        */
       gestureOf(id) {
         const hold = Gesture.Pan()
@@ -244,6 +260,9 @@ export default function useCardDrag() {
               values.isOn.value = true;
               grab(id, event);
               runOnJS(tell)("hold", id);
+            } else {
+              // Two fingers have rested on a card each.
+              giveUp();
             }
           })
           .onUpdate(update)
@@ -251,29 +270,49 @@ export default function useCardDrag() {
         const move = Gesture.Pan()
           .maxPointers(1)
           .shouldCancelWhenOutside(false)
-          .manualActivation(true)
+          .activateAfterLongPress(MOVE_HOLD_MS)
           .onTouchesDown((event, state) => {
             "worklet";
 
-            if (event.numberOfTouches > 1) {
-              giveUp();
-              state.fail();
-            } else if (values.isOn.value && values.active.value === REST) {
-              state.activate();
-            } else {
-              // A second finger, on another card than the one that is dragged.
+            // A second finger, on this card or on another than the one that is dragged.
+            if (event.numberOfTouches > 1 || !values.isOn.value || values.active.value !== REST) {
               giveUp();
               state.fail();
             }
           })
           .onStart((event) => {
             "worklet";
-            grab(id, event);
+
+            if (values.active.value === REST) {
+              grab(id, event);
+              runOnJS(comeLoose)(id);
+            } else {
+              // Two fingers have rested on a card each.
+              giveUp();
+            }
           })
           .onUpdate(update)
           .onEnd(finish);
+        const tap = Gesture.Tap()
+          // Longer than the rest, so there is no moment between them that is neither.
+          .maxDuration(2 * MOVE_HOLD_MS)
+          .maxDistance(MOVE_SLOP + 2)
+          .onTouchesDown((event, state) => {
+            "worklet";
 
-        return Gesture.Race(hold, move);
+            if (event.numberOfTouches > 1 || !values.isOn.value || values.active.value !== REST) {
+              state.fail();
+            }
+          })
+          .onEnd((_event, success) => {
+            "worklet";
+
+            if (success) {
+              runOnJS(tell)("release", id);
+            }
+          });
+
+        return Gesture.Race(hold, move, tap);
       },
 
       /** The handle under the chosen card: a drag goes through its sizes, a tap to the next. */
