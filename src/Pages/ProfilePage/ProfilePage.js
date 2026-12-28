@@ -44,6 +44,7 @@ import {
 import AccentThemePicker from "./Components/AccentThemePicker";
 import AskFitvenSwitch from "./Components/AskFitvenSwitch";
 import InsetDivider from "./Components/InsetDivider";
+import LanguagePicker from "./Components/LanguagePicker";
 import ProfileAvatarButton from "./Components/ProfileAvatarButton";
 import SectionEyebrow from "./Components/SectionEyebrow";
 import SettingsIconTile from "./Components/SettingsIconTile";
@@ -107,18 +108,6 @@ export default function ProfilePage() {
   const { themeMode, setThemeMode, accentTheme, setAccentTheme } =
     useThemeMode();
   const { t, languageMode, setLanguageMode } = useTranslation();
-  // Built per render, not at module load: the labels themselves change with
-  // the language they pick.
-  const languageOptions = [
-    { value: "system", label: t("profile.language.system") },
-    { value: "da", label: t("profile.language.da") },
-    { value: "en", label: t("profile.language.en") },
-    { value: "sv", label: t("profile.language.sv") },
-    { value: "nb", label: t("profile.language.nb") },
-    { value: "de", label: t("profile.language.de") },
-    { value: "fr", label: t("profile.language.fr") },
-    { value: "es", label: t("profile.language.es") },
-  ];
   const appearanceOptions = [
     { value: "dark", label: t("profile.appearance.dark") },
     { value: "light", label: t("profile.appearance.light") },
@@ -748,11 +737,7 @@ export default function ProfilePage() {
                   {t("profile.language.label")}
                 </ThemedText>
               </View>
-              <ThemedSegmentedControl
-                options={languageOptions}
-                value={languageMode}
-                onChange={setLanguageMode}
-              />
+              <LanguagePicker value={languageMode} onChange={setLanguageMode} />
             </View>
           </View>
         </View>

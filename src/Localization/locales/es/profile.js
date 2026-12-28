@@ -3,7 +3,7 @@ export default {
   title: "Perfil",
   language: {
     label: "Idioma",
-    system: "Sistema",
+    system: "Idioma del teléfono",
     en: "English",
     da: "Dansk",
     sv: "Svenska",
