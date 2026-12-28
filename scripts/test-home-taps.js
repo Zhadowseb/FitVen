@@ -54,7 +54,7 @@ const LEADS = {
 };
 
 /** Home with one card on it. `tap()` is a tap on it, `card()` its holder. */
-function homeWith(item, small, others = [], more = {}) {
+function homeWith(item, small, others = [], more = {}, mayFail = false) {
   const went = [];
   const chose = [];
   const boardRef = { current: null };
@@ -77,7 +77,7 @@ function homeWith(item, small, others = [], more = {}) {
     return React.createElement(HomeBoard, { layout, home, editing, drag, boardRef, onAdd() {} });
   }
 
-  const drawn = drawTree(React.createElement(Page));
+  const drawn = drawTree(React.createElement(Page), { mayFail });
   const draw = () => drawn.layout({ width: 360, height: 700 });
   const isOff = (node) => Boolean(node) && (node.props?.pointerEvents === "none" || isOff(node.parent));
 
@@ -188,7 +188,7 @@ function oneThatFails() {
     { id: "b", kind: "streak", size: "S", look: "D", col: "right", y: 16 },
     { id: "c", kind: "pr", size: "S", look: "E", col: "left", y: 136, exercise: "Squat" },
   ];
-  const draw = () => homeWith({ kind: "total", size: "S", look: "D" }, { numbers: NUMBERS, followers: FOLLOWERS }, others);
+  const draw = () => homeWith({ kind: "total", size: "S", look: "D" }, { numbers: NUMBERS, followers: FOLLOWERS }, others, {}, true);
   const places = (page) => page.nodes().filter((node) => Array.isArray(node.props?.gesture?.gestures)).map(({ style: { left, top, width, height } }) => [left, top, width, height]);
   const whole = places(draw());
 
