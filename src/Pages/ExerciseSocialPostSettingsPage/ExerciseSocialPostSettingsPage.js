@@ -25,6 +25,7 @@ import {
   ThemedView,
 } from "../../Resources/ThemedComponents";
 import { socialPostService, weightliftingService } from "../../Services";
+import { rankExerciseSearch } from "../../Utils/exerciseSearch";
 
 function getExerciseCloudId(exercise) {
   const numericValue = Number(exercise?.cloud_exercise_id);
@@ -53,24 +54,12 @@ export default function ExerciseSocialPostSettingsPage() {
   const panelSurface = theme.uiBackground ?? theme.background;
   const primaryTextColor = theme.primaryText ?? theme.primary;
   const dangerColor = theme.danger;
-  const normalizedSearchQuery = searchQuery.trim().toLocaleLowerCase();
   const hiddenCount = hiddenExerciseIds.size;
 
-  const filteredExercises = useMemo(() => {
-    if (!normalizedSearchQuery) {
-      return exercises;
-    }
-
-    return exercises.filter((exercise) => {
-      const exerciseName = String(exercise?.exercise_name ?? "");
-      const nickname = String(exercise?.nickname ?? "");
-
-      return (
-        exerciseName.toLocaleLowerCase().includes(normalizedSearchQuery) ||
-        nickname.toLocaleLowerCase().includes(normalizedSearchQuery)
-      );
-    });
-  }, [exercises, normalizedSearchQuery]);
+  const filteredExercises = useMemo(
+    () => rankExerciseSearch(exercises, searchQuery),
+    [exercises, searchQuery]
+  );
 
   useFocusEffect(
     useCallback(() => {

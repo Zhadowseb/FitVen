@@ -37,6 +37,7 @@ import {
   muscleGroupLabel,
   toggleExerciseMuscleFilterKey,
 } from "../../../../Utils/exerciseMuscleGroups";
+import { rankExerciseSearch } from "../../../../Utils/exerciseSearch";
 import { pickerNameKey } from "../../../../Utils/exercisePickerSession";
 import { popularLibraryEntries } from "../../../../Utils/exercisePopularity";
 import {
@@ -482,13 +483,8 @@ const ExerciseLibraryList = ({
           ),
     [isAllMusclesSelected, selectedMuscleKeys]
   );
-  const filteredExercises = exercises.filter((exercise) => {
+  const matchingFilters = exercises.filter((exercise) => {
     const exerciseName = exercise.exercise_name ?? "";
-    const nickname = exercise.nickname ?? "";
-    const matchesSearch =
-      normalizedSearchQuery === "" ||
-      exerciseName.toLocaleLowerCase().includes(normalizedSearchQuery) ||
-      nickname.toLocaleLowerCase().includes(normalizedSearchQuery);
     const groupKeys = Array.isArray(exercise.group_keys)
       ? exercise.group_keys
       : [];
@@ -516,7 +512,6 @@ const ExerciseLibraryList = ({
     const matchesRecent = !showRecentOnly || recentNames.has(lowerCasedName);
 
     return (
-      matchesSearch &&
       matchesGroup &&
       matchesMuscle &&
       matchesType &&
@@ -596,10 +591,12 @@ const ExerciseLibraryList = ({
   );
 
   // Starred first, and otherwise in the order the catalog came back in.
-  filteredExercises.sort(
+  matchingFilters.sort(
     (left, right) =>
       (isFavouriteExercise(left) ? 0 : 1) - (isFavouriteExercise(right) ? 0 : 1)
   );
+  // After the favourites, so a search puts the exact name above them.
+  const filteredExercises = rankExerciseSearch(matchingFilters, searchQuery);
   const isWorkoutPicker = mode === "workout-picker";
   const isSelectionBusy = Boolean(selectingExerciseName);
   const addedNameSet = useMemo(
