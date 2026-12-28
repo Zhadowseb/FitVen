@@ -44,7 +44,7 @@ export default {
   quickStart: {
     continueNamed: "Fortsæt {name}",
     todaysWorkout: "Dagens træning",
-    eyebrow: "Hurtig start",
+    eyebrow: "Hurtigstart",
     emptyWorkout: "Tom træning",
     startNamed: "Start {name}",
     startEmpty: "Start en tom træning",
@@ -162,5 +162,40 @@ export default {
     saveFailedTitle: "Kunne ikke gemme opslag",
     saveFailedMessage: "Noten på opslaget kunne ikke opdateres.",
     saving: "Gemmer...",
+  },
+  // The Home sections (design/screens/flow-home.html, H1): who is training
+  // now, the friends row, your centre and the split as a fan of cards.
+  sections: {
+    // The friends training right now; {count} is how many.
+    trainingNow: "Træner nu · {count}",
+    friends: "Venner",
+    // Under a face in the friends row: when they last trained.
+    days: { one: "{count} dag", other: "{count} dage" },
+    followFriends: "Følg dine venner",
+    followFriendsSub: "Se når de træner.",
+    followMore: "Følg flere",
+    followMoreFriends: "Følg flere venner",
+    findFriends: "Find venner",
+    find: "Find",
+    openFriend: "Åbn {name}s profil, {when}",
+    // Under the numbers on your centre's card. The first counts only the
+    // people you follow - the app cannot see anybody else's workouts.
+    friendsTrainingNow: { one: "ven træner nu", other: "venner træner nu" },
+    fitvenUsers: { one: "bruger FitVen", other: "bruger FitVen" },
+    centreA11y: "Dit center, {name}, {stats}",
+    // The split cards at the bottom.
+    splitCardA11y: "Start {name}, {exercises}, cirka {minutes} min",
+    showCard: "Vis {name}",
+    // Without a split: the last few workouts, each with Repeat.
+    recentWorkouts: "Dine seneste træninger",
+    freeWorkout: "Fri træning",
+    repeat: "Gentag",
+    repeatA11y: "Gentag {name}",
+    recentMeta: "{exercises} · {when}",
+    // Nothing trained yet.
+    firstWorkout: "Din første træning",
+    noWorkoutsYet: "Ingen træninger endnu",
+    noWorkoutsYetSub: "Start en tom træning, og tilføj øvelser undervejs.",
+    cheerFailed: "Dit hepperåb kunne ikke sendes.",
   },
 };

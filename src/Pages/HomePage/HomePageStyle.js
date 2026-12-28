@@ -36,13 +36,9 @@ export default StyleSheet.create({
     // scroll under the last block. 28 is what the feed uses.
     paddingBottom: 28,
   },
-  // The counter and the quick start share a row and the same height, so the
-  // number lines up with the buttons beside it rather than floating above them.
-  quickRow: {
-    flexDirection: "row",
-    alignItems: "stretch",
-    gap: 10,
-    marginTop: 16,
-    marginHorizontal: 20,
+  // Ask FitVen's bar in the top row, where the header places it.
+  askBar: {
+    marginTop: 0,
+    marginHorizontal: 0,
   },
 });

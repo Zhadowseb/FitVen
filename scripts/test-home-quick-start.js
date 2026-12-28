@@ -492,10 +492,9 @@ assert.ok(
   "the quick start block has its box back"
 );
 
-assert.ok(
-  /getOpenWorkoutsToday/.test(homeSource),
-  "Home no longer asks what is already open today"
-);
+// What is already open today is no longer Home's to show: since the H1
+// redesign a planned or running workout is the player bar over the tabs, on
+// every screen (scripts/test-home-sections.js covers the new Home).
 
 /* ------------------------------------------------- a failure looks like one */
 
@@ -649,8 +648,9 @@ assert.ok(
   "the first workout is called that for somebody who has trained"
 );
 assert.ok(
-  /hasTrained=\{daysSinceLastWorkout !== null \|\| firstWorkoutAt !== null\}/.test(homeSource),
-  "Home no longer tells Quick start whether somebody has ever trained"
+  /const hasTrained = daysSinceLastWorkout !== null \|\| firstWorkoutAt !== null;/.test(homeSource) &&
+    /workouts=\{hasTrained \? recentWorkouts : \[\]\}/.test(homeSource),
+  "Home no longer knows whether somebody has ever trained, so a first workout is offered to them"
 );
 
 // iOS draws no shadow outside a view that hides its overflow, and the light
@@ -670,14 +670,15 @@ assert.ok(
 /* ------------------------------------------------------- from Explore --- */
 
 // "Last month" showed somebody new five times 0 %. Explore has something from
-// the first day, so it takes that place for everybody, after the friends.
+// the first day, so it takes that place for everybody, after the friends -
+// who it is handed, for how many of them train at your centre now.
 assert.ok(
   !/MuscleGlance|muscleGlance|getMuscleGroupDeltas/.test(homeSource),
   "Last month is back on Home"
 );
 assert.ok(
-  /<ExploreCarousel refreshKey=\{exploreRefreshKey\} \/>/.test(homeSource) &&
-    homeSource.indexOf("<ExploreCarousel") > homeSource.indexOf("<FriendsActivity"),
+  /<ExploreCarousel refreshKey=\{exploreRefreshKey\} people=\{people\} \/>/.test(homeSource) &&
+    homeSource.indexOf("<ExploreCarousel") > homeSource.indexOf("<FriendsRow"),
   "Home does not show Explore where Last month was"
 );
 
@@ -692,8 +693,8 @@ assert.ok(
 );
 assert.ok(
   /workoutService\.getFirstWorkoutAt\(db\)/.test(homeSource) &&
-    /firstWorkoutAt=\{firstWorkoutAt\}/.test(homeSource),
-  "the split is not told when the first workout was, so it never stops waiting"
+    /setFirstWorkoutAt\(firstWorkout\.value\)/.test(homeSource),
+  "Home does not read when the first workout was, so somebody who has trained is offered a first one"
 );
 
 /* ------------------------------------------ the first finished workout -- */

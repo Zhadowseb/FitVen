@@ -1010,12 +1010,12 @@ function wiringTests() {
   assert.ok(/currentRouteName !== "AskPage"/.test(app), "the chat has its own input bar: no tab bar under it");
   assert.ok(services.includes('askService'), "askService is exported");
 
-  const split = home.indexOf("<SplitCards");
+  const header = home.indexOf("<GreetingHeader");
   const bar = home.indexOf("<AskBar");
-  const friends = home.indexOf("<FriendsActivity");
+  const friends = home.indexOf("<FriendsRow");
 
-  assert.ok(split > 0 && bar > split && friends > bar, "the bar sits under the split cards and above Friends");
-  assert.ok(/askEnabled \? <AskBar \/> : null/.test(home), "and goes when it is turned off");
+  assert.ok(header > 0 && bar > header && friends > bar, "the bar is in Home's top row, above the friends");
+  assert.ok(/askBar=\{askEnabled \? <AskBar[^>]*\/> : null\}/.test(home), "and goes when it is turned off");
   assert.ok(/isAskEntryEnabled/.test(home));
 
   const bar_ = read("src/Pages/HomePage/Components/AskBar/AskBar.js");

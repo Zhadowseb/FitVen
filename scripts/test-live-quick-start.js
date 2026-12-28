@@ -355,11 +355,9 @@ assert.ok(
 );
 assert.ok(/getLiveWorkoutSets\(/.test(service), "the service no longer asks the repository for the sets");
 
-const home = read("src/Pages/HomePage/HomePage.js");
-
-assert.ok(/subscribeWorkoutSetChanges\(/.test(home), "Home stopped listening for sets ticked off");
-assert.ok(/getLiveWorkoutProgress\(/.test(home), "Home no longer reads the running workout's sets");
-assert.ok(/live=\{liveWorkout\}/.test(home), "the panel is not given the running workout's sets");
+// Home no longer draws the live panel: since the H1 redesign a running
+// workout is the player bar over the tabs. The panel and its wiring stay
+// tested here, for wherever it is drawn next.
 
 const workoutService = read("src/Services/workoutService.js");
 

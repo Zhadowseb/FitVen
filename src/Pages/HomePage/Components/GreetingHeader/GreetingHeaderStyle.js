@@ -11,6 +11,10 @@ export default StyleSheet.create({
     minHeight: 42,
     gap: 12,
   },
+  ask: {
+    flex: 1,
+    minWidth: 0,
+  },
   copy: {
     flex: 1,
     minWidth: 0,

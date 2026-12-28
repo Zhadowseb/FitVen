@@ -173,4 +173,39 @@ export default {
     saveFailedMessage: "Inläggets anteckning kunde inte uppdateras.",
     saving: "Sparar...",
   },
+  // The Home sections (design/screens/flow-home.html, H1): who is training
+  // now, the friends row, your centre and the split as a fan of cards.
+  sections: {
+    // The friends training right now; {count} is how many.
+    trainingNow: "Tränar nu · {count}",
+    friends: "Vänner",
+    // Under a face in the friends row: when they last trained.
+    days: { one: "{count} dag", other: "{count} dagar" },
+    followFriends: "Följ dina vänner",
+    followFriendsSub: "Se när de tränar.",
+    followMore: "Följ fler",
+    followMoreFriends: "Följ fler vänner",
+    findFriends: "Hitta vänner",
+    find: "Hitta",
+    openFriend: "Öppna {name}s profil, {when}",
+    // Under the numbers on your centre's card. The first counts only the
+    // people you follow - the app cannot see anybody else's workouts.
+    friendsTrainingNow: { one: "vän tränar nu", other: "vänner tränar nu" },
+    fitvenUsers: { one: "använder FitVen", other: "använder FitVen" },
+    centreA11y: "Ditt gym, {name}, {stats}",
+    // The split cards at the bottom.
+    splitCardA11y: "Starta {name}, {exercises}, cirka {minutes} min",
+    showCard: "Visa {name}",
+    // Without a split: the last few workouts, each with Repeat.
+    recentWorkouts: "Dina senaste pass",
+    freeWorkout: "Fri träning",
+    repeat: "Upprepa",
+    repeatA11y: "Upprepa {name}",
+    recentMeta: "{exercises} · {when}",
+    // Nothing trained yet.
+    firstWorkout: "Ditt första pass",
+    noWorkoutsYet: "Inga pass än",
+    noWorkoutsYetSub: "Starta ett tomt pass och lägg till övningar under tiden.",
+    cheerFailed: "Ditt hejarop kunde inte skickas.",
+  },
 };

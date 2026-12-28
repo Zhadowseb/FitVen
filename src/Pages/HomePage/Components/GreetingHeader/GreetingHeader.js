@@ -34,7 +34,9 @@ function getFirstName(displayName) {
 }
 
 /**
- * The greeting, the bell and the way into your own profile.
+ * The top of Home: Ask FitVen's bar, the bell and the way into your own
+ * profile. `askBar` takes the greeting's place; with Ask turned off under
+ * Profile, the greeting is back.
  *
  * The date line is gone: a phone already shows the date, and the row it took
  * was the one thing on the screen nobody needed. The greeting is two lines
@@ -48,6 +50,7 @@ export default function GreetingHeader({
   onOpenProfile,
   displayName = null,
   avatarUrl = null,
+  askBar = null,
 }) {
   const { t } = useTranslation();
   const colorScheme = useColorScheme();
@@ -60,17 +63,21 @@ export default function GreetingHeader({
   return (
     <View style={styles.container}>
       <View style={styles.row}>
-        <View style={styles.copy}>
-          <ThemedText style={styles.greeting} setColor={theme.quietText} numberOfLines={1}>
-            {`${greeting},`}
-          </ThemedText>
-
-          {firstName ? (
-            <ThemedText style={styles.name} setColor={theme.title} numberOfLines={2}>
-              {firstName}
+        {askBar ? (
+          <View style={styles.ask}>{askBar}</View>
+        ) : (
+          <View style={styles.copy}>
+            <ThemedText style={styles.greeting} setColor={theme.quietText} numberOfLines={1}>
+              {`${greeting},`}
             </ThemedText>
-          ) : null}
-        </View>
+
+            {firstName ? (
+              <ThemedText style={styles.name} setColor={theme.title} numberOfLines={2}>
+                {firstName}
+              </ThemedText>
+            ) : null}
+          </View>
+        )}
 
         <View style={styles.actions}>
           <TouchableOpacity

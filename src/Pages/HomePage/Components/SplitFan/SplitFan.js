@@ -1,0 +1,126 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { PanResponder, View } from "react-native";
+import {
+  Easing,
+  runOnJS,
+  useAnimatedReaction,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
+
+import { fanFrontIndex } from "@utils/homeSections";
+import SplitFanCard from "./SplitFanCard";
+import styles, { CARD_STEP } from "./SplitFanStyle";
+
+// A drag has to go this far sideways, and further sideways than down, before
+// the fan takes it from the page's own scrolling.
+const DRAG_SLOP = 8;
+const SETTLE = { duration: 380, easing: Easing.bezier(0.2, 0.8, 0.2, 1) };
+
+/**
+ * The split as a fan of cards at the bottom of Home: the session that is due
+ * in front, in the accent colour, the others fanned out behind it on both
+ * sides. Drag sideways to turn the fan - it goes round, so the last card
+ * waits to the left of the first - or tap a card behind to bring it forward.
+ * The card in front starts its session. Only the split's sessions: an empty
+ * workout is the New workout button's, not a card on the fan.
+ *
+ * `cards` is [{ key, group, muscles }]: `group` is a split group with a
+ * workout to repeat (splitService.getHomeSplitGroups).
+ */
+export default function SplitFan({ cards, startIndex = 0, isStarting = false, onStart }) {
+  const count = cards.length;
+  const position = useSharedValue(startIndex);
+  const [frontIndex, setFrontIndex] = useState(startIndex);
+  const dragStart = useRef(startIndex);
+  const countRef = useRef(count);
+
+  countRef.current = count;
+
+  // A new split, or a different session due: the fan turns to it.
+  useEffect(() => {
+    position.value = startIndex;
+    setFrontIndex(fanFrontIndex(startIndex, count));
+  }, [count, position, startIndex]);
+
+  useAnimatedReaction(
+    () => fanFrontIndex(position.value, count),
+    (current, previous) => {
+      if (current !== previous) {
+        runOnJS(setFrontIndex)(current);
+      }
+    },
+    [count]
+  );
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_event, gesture) =>
+          countRef.current > 1 &&
+          Math.abs(gesture.dx) > DRAG_SLOP &&
+          Math.abs(gesture.dx) > Math.abs(gesture.dy),
+        // Once the fan has a drag, the page does not get it back halfway.
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderGrant: () => {
+          dragStart.current = position.value;
+        },
+        onPanResponderMove: (_event, gesture) => {
+          position.value = dragStart.current - gesture.dx / CARD_STEP;
+        },
+        onPanResponderRelease: (_event, gesture) => {
+          // A flick carries a card further than the finger moved.
+          const target = Math.round(dragStart.current - gesture.dx / CARD_STEP - gesture.vx * 0.35);
+
+          position.value = withTiming(target, SETTLE);
+        },
+        onPanResponderTerminate: () => {
+          position.value = withTiming(Math.round(position.value), SETTLE);
+        },
+      }),
+    [position]
+  );
+
+  const turnTo = (index) => {
+    // The shortest way round to the card that was tapped.
+    const current = position.value;
+    let step = index - fanFrontIndex(current, count);
+
+    if (step > count / 2) {
+      step -= count;
+    } else if (step < -count / 2) {
+      step += count;
+    }
+
+    position.value = withTiming(Math.round(current) + step, SETTLE);
+  };
+
+  // Drawn back to front, so the card in front is on top on every platform
+  // while the fan rests; while it turns, the cards' own zIndex takes over.
+  const drawOrder = cards
+    .map((card, index) => ({ card, index }))
+    .sort((left, right) => ringDistance(right.index, frontIndex, count) - ringDistance(left.index, frontIndex, count));
+
+  return (
+    <View style={styles.fan} {...panResponder.panHandlers}>
+      {drawOrder.map(({ card, index }) => (
+        <SplitFanCard
+          key={card.key}
+          card={card}
+          index={index}
+          count={count}
+          position={position}
+          isFront={index === frontIndex}
+          isStarting={isStarting}
+          onPress={() => (index === frontIndex ? onStart?.(card.group) : turnTo(index))}
+        />
+      ))}
+    </View>
+  );
+}
+
+function ringDistance(index, front, count) {
+  const distance = Math.abs(index - front) % count;
+
+  return Math.min(distance, count - distance);
+}

@@ -173,4 +173,39 @@ export default {
     saveFailedMessage: "No se pudo actualizar la nota de la publicación.",
     saving: "Guardando...",
   },
+  // The Home sections (design/screens/flow-home.html, H1): who is training
+  // now, the friends row, your centre and the split as a fan of cards.
+  sections: {
+    // The friends training right now; {count} is how many.
+    trainingNow: "Entrenando ahora · {count}",
+    friends: "Amigos",
+    // Under a face in the friends row: when they last trained.
+    days: { one: "{count} día", other: "{count} días" },
+    followFriends: "Sigue a tus amigos",
+    followFriendsSub: "Mira cuándo entrenan.",
+    followMore: "Seguir a más",
+    followMoreFriends: "Sigue a más amigos",
+    findFriends: "Buscar amigos",
+    find: "Buscar",
+    openFriend: "Abrir el perfil de {name}, {when}",
+    // Under the numbers on your centre's card. The first counts only the
+    // people you follow - the app cannot see anybody else's workouts.
+    friendsTrainingNow: { one: "amigo entrenando ahora", other: "amigos entrenando ahora" },
+    fitvenUsers: { one: "usa FitVen", other: "usan FitVen" },
+    centreA11y: "Tu gimnasio, {name}, {stats}",
+    // The split cards at the bottom.
+    splitCardA11y: "Empezar {name}, {exercises}, unos {minutes} min",
+    showCard: "Mostrar {name}",
+    // Without a split: the last few workouts, each with Repeat.
+    recentWorkouts: "Tus últimos entrenamientos",
+    freeWorkout: "Entrenamiento libre",
+    repeat: "Repetir",
+    repeatA11y: "Repetir {name}",
+    recentMeta: "{exercises} · {when}",
+    // Nothing trained yet.
+    firstWorkout: "Tu primer entrenamiento",
+    noWorkoutsYet: "Aún no hay entrenamientos",
+    noWorkoutsYetSub: "Empieza un entrenamiento vacío y añade ejercicios sobre la marcha.",
+    cheerFailed: "No se pudo enviar tu ánimo.",
+  },
 };

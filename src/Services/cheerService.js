@@ -5,10 +5,13 @@ import { t } from "@localization";
 import { supabase } from "../Database/supaBaseClient";
 import {
   CHEER_PRESET_CUSTOM,
+  CHEER_WINDOW_MS,
+  WORKOUT_STARTED_EVENT_TYPE,
   cheerEventIdFromPush,
   cheerFromAction,
   cleanCheerMessage,
   isCheerAction,
+  isCheerableRow,
 } from "../Utils/cheers";
 
 // Sending a cheer, from a button on the workout-started notification or from
@@ -139,6 +142,53 @@ function responseKey(response) {
   return [request?.identifier, response?.actionIdentifier, response?.notification?.date]
     .filter((value) => value !== null && value !== undefined && value !== "")
     .join(":");
+}
+
+/**
+ * The friends' running workouts this person can cheer from Home, as a map of
+ * the cloud workout id -> { eventId, sent }. A cheer answers the
+ * workout-started notification, so only a workout whose start reached this
+ * person - and still takes cheers - is on it; `sent` says the cheer has gone.
+ * A failed read is an empty map, and Home then shows no cheer buttons.
+ */
+export async function getCheerableWorkouts({ user, now = Date.now() } = {}) {
+  if (!user?.id) {
+    return {};
+  }
+
+  const { data, error } = await supabase
+    .from("notification_inbox")
+    .select("event_id, event_type, data, created_at")
+    .eq("user_id", user.id)
+    .eq("event_type", WORKOUT_STARTED_EVENT_TYPE)
+    .gte("created_at", new Date(now - CHEER_WINDOW_MS).toISOString())
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  if (error) {
+    console.warn("Could not read which workouts can be cheered:", error);
+    return {};
+  }
+
+  const rows = (data ?? [])
+    .map((row) => ({
+      eventId: row.event_id ?? null,
+      eventType: row.event_type,
+      data: row.data ?? {},
+      createdAt: row.created_at ?? null,
+    }))
+    .filter((item) => item.data?.workoutId && isCheerableRow(item, { now }));
+  const sent = await getSentCheers({ user, eventIds: rows.map((row) => row.eventId) });
+  const byWorkoutId = {};
+
+  // Newest first: a workout restarted after a pause keeps its newest event.
+  for (const row of rows) {
+    const workoutId = String(row.data.workoutId);
+
+    byWorkoutId[workoutId] ??= { eventId: row.eventId, sent: Boolean(sent[row.eventId]) };
+  }
+
+  return byWorkoutId;
 }
 
 /**

@@ -1,15 +1,25 @@
 import { StyleSheet } from "react-native";
 
 // The rail snaps to this plus the gap, so it lives here with the card.
-export const CARD_WIDTH = 208;
+export const CARD_WIDTH = 200;
+// Every card on the rail is this tall - the cards, your centre and the
+// placeholders - so the rail is one even row (design: the "M" Explore card).
+export const CARD_HEIGHT = 96;
 
 // Layout only. Colours are read from `theme` in the component body:
 // applyAccentTheme() mutates Colors at runtime, and StyleSheet.create runs once.
 export default StyleSheet.create({
-  card: { width: CARD_WIDTH, borderRadius: 16, borderWidth: 1, overflow: "hidden" },
-  media: { height: 100, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  card: {
+    width: CARD_WIDTH,
+    height: CARD_HEIGHT,
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: "hidden",
+    flexDirection: "row",
+  },
+  media: { width: 62, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   fill: { ...StyleSheet.absoluteFillObject },
-  body: { paddingTop: 10, paddingHorizontal: 12, paddingBottom: 12, gap: 3 },
+  body: { flex: 1, minWidth: 0, paddingVertical: 10, paddingHorizontal: 11, gap: 2 },
   kicker: {
     fontSize: 9,
     fontWeight: "800",
@@ -17,10 +27,10 @@ export default StyleSheet.create({
     lineHeight: 12,
     textTransform: "uppercase",
   },
-  // Two lines' room whatever the title, so every card on the rail - and the
-  // placeholders before them - is one height, and the lines under line up.
+  // Two lines' room whatever the title, so the line under it sits in the
+  // same place on every card.
   title: { fontSize: 14, fontWeight: "800", lineHeight: 18, minHeight: 36 },
-  meta: { fontSize: 10.5, fontWeight: "700", lineHeight: 14 },
+  meta: { fontSize: 11, fontWeight: "700", lineHeight: 14 },
 
   // The placeholder: the same boxes, with a bar in each line.
   line: { justifyContent: "center" },
